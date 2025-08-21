@@ -1,0 +1,160 @@
+2025-08-18 16:59:29,982 - werkzeug - INFO - [31m[1mWARNING: This is a development server. Do not use it in a production deployment. Use a production WSGI server instead.[0m
+ * Running on all addresses (0.0.0.0)
+ * Running on http://127.0.0.1:5001
+ * Running on http://192.168.30.82:5001
+2025-08-18 16:59:29,982 - werkzeug - INFO - [33mPress CTRL+C to quit[0m
+2025-08-18 16:59:29,983 - werkzeug - INFO -  * Restarting with stat
+2025-08-18 16:59:31,947 - werkzeug - WARNING -  * Debugger is active!
+2025-08-18 16:59:31,966 - werkzeug - INFO -  * Debugger PIN: 131-754-736
+2025-08-18 16:59:33,459 - app - INFO - GET http://localhost:5001/?ide_webview_request_time=1755507570779 - 127.0.0.1
+2025-08-18 16:59:33,459 - werkzeug - INFO - 127.0.0.1 - - [18/Aug/2025 16:59:33] "GET /?ide_webview_request_time=1755507570779 HTTP/1.1" 200 -
+2025-08-18 16:59:33,527 - app - INFO - GET http://localhost:5001/@vite/client - 127.0.0.1
+2025-08-18 16:59:33,527 - werkzeug - INFO - 127.0.0.1 - - [18/Aug/2025 16:59:33] "[33mGET /@vite/client HTTP/1.1[0m" 404 -
+2025-08-18 17:04:54,901 - app - INFO - GET http://localhost:5001/api/flow/list - 127.0.0.1
+2025-08-18 17:04:54,902 - werkzeug - INFO - 127.0.0.1 - - [18/Aug/2025 17:04:54] "[33mGET /api/flow/list HTTP/1.1[0m" 404 -
+2025-08-18 17:05:27,165 - app - INFO - GET http://localhost:5001/api/flow/list - 127.0.0.1
+2025-08-18 17:05:27,165 - werkzeug - INFO - 127.0.0.1 - - [18/Aug/2025 17:05:27] "[33mGET /api/flow/list HTTP/1.1[0m" 404 -
+2025-08-18 17:12:19,083 - app - INFO - GET http://localhost:5001/?ide_webview_request_time=1755507570779 - 127.0.0.1
+2025-08-18 17:12:19,085 - werkzeug - INFO - 127.0.0.1 - - [18/Aug/2025 17:12:19] "GET /?ide_webview_request_time=1755507570779 HTTP/1.1" 200 -
+2025-08-18 17:12:19,187 - app - INFO - GET http://localhost:5001/@vite/client - 127.0.0.1
+2025-08-18 17:12:19,188 - werkzeug - INFO - 127.0.0.1 - - [18/Aug/2025 17:12:19] "[33mGET /@vite/client HTTP/1.1[0m" 404 -
+2025-08-18 17:25:53,038 - app - INFO - POST http://localhost:5001/api/flow/save - 127.0.0.1
+2025-08-18 17:25:53,039 - werkzeug - INFO - 127.0.0.1 - - [18/Aug/2025 17:25:53] "[33mPOST /api/flow/save HTTP/1.1[0m" 404 -
+2025-08-18 21:31:47,140 - werkzeug - INFO - [31m[1mWARNING: This is a development server. Do not use it in a production deployment. Use a production WSGI server instead.[0m
+ * Running on all addresses (0.0.0.0)
+ * Running on http://127.0.0.1:5001
+ * Running on http://2.0.1.10:5001
+2025-08-18 21:31:47,142 - werkzeug - INFO - [33mPress CTRL+C to quit[0m
+2025-08-18 21:31:47,146 - werkzeug - INFO -  * Restarting with stat
+2025-08-18 21:31:49,668 - werkzeug - WARNING -  * Debugger is active!
+2025-08-18 21:31:49,681 - werkzeug - INFO -  * Debugger PIN: 131-754-736
+2025-08-18 21:39:22,953 - werkzeug - INFO - [31m[1mWARNING: This is a development server. Do not use it in a production deployment. Use a production WSGI server instead.[0m
+ * Running on all addresses (0.0.0.0)
+ * Running on http://127.0.0.1:5002
+ * Running on http://2.0.1.10:5002
+2025-08-18 21:39:22,953 - werkzeug - INFO - [33mPress CTRL+C to quit[0m
+2025-08-18 21:39:22,953 - werkzeug - INFO -  * Restarting with stat
+2025-08-18 21:39:25,345 - werkzeug - WARNING -  * Debugger is active!
+2025-08-18 21:39:25,358 - werkzeug - INFO -  * Debugger PIN: 131-754-736
+2025-08-18 21:55:54,709 - app - INFO - GET http://localhost:5001/api/flow/list - 127.0.0.1
+2025-08-18 21:55:54,710 - werkzeug - INFO - 127.0.0.1 - - [18/Aug/2025 21:55:54] "[33mGET /api/flow/list HTTP/1.1[0m" 404 -
+2025-08-18 21:56:04,403 - app - INFO - GET http://localhost:5001/api/flow/list - 127.0.0.1
+2025-08-18 21:56:04,404 - werkzeug - INFO - 127.0.0.1 - - [18/Aug/2025 21:56:04] "[33mGET /api/flow/list HTTP/1.1[0m" 404 -
+2025-08-18 21:56:17,062 - app - INFO - GET http://localhost:5001/api/flow/list - 127.0.0.1
+2025-08-18 21:56:17,064 - werkzeug - INFO - 127.0.0.1 - - [18/Aug/2025 21:56:17] "[33mGET /api/flow/list HTTP/1.1[0m" 404 -
+2025-08-18 22:18:19,806 - werkzeug - INFO -  * Detected change in '/Users/linzhiyuan/Documents/ZT/product/AI/AI_CRAFT/ai_flow_design/backend/services/flow_service.py', reloading
+2025-08-18 22:18:19,850 - werkzeug - INFO -  * Detected change in '/Users/linzhiyuan/Documents/ZT/product/AI/AI_CRAFT/ai_flow_design/backend/services/flow_service.py', reloading
+2025-08-18 22:18:20,289 - werkzeug - INFO -  * Restarting with stat
+2025-08-18 22:18:20,289 - werkzeug - INFO -  * Restarting with stat
+2025-08-18 22:18:24,583 - werkzeug - WARNING -  * Debugger is active!
+2025-08-18 22:18:24,583 - werkzeug - WARNING -  * Debugger is active!
+2025-08-18 22:18:24,600 - werkzeug - INFO -  * Debugger PIN: 131-754-736
+2025-08-18 22:18:24,600 - werkzeug - INFO -  * Debugger PIN: 131-754-736
+2025-08-18 22:18:36,519 - werkzeug - INFO -  * Detected change in '/Users/linzhiyuan/Documents/ZT/product/AI/AI_CRAFT/ai_flow_design/backend/services/flow_service.py', reloading
+2025-08-18 22:18:36,589 - werkzeug - INFO -  * Detected change in '/Users/linzhiyuan/Documents/ZT/product/AI/AI_CRAFT/ai_flow_design/backend/services/flow_service.py', reloading
+2025-08-18 22:18:36,747 - werkzeug - INFO -  * Restarting with stat
+2025-08-18 22:18:36,814 - werkzeug - INFO -  * Restarting with stat
+2025-08-18 22:18:39,391 - werkzeug - WARNING -  * Debugger is active!
+2025-08-18 22:18:39,391 - werkzeug - WARNING -  * Debugger is active!
+2025-08-18 22:18:39,405 - werkzeug - INFO -  * Debugger PIN: 131-754-736
+2025-08-18 22:18:39,405 - werkzeug - INFO -  * Debugger PIN: 131-754-736
+2025-08-18 22:18:56,528 - werkzeug - INFO -  * Detected change in '/Users/linzhiyuan/Documents/ZT/product/AI/AI_CRAFT/ai_flow_design/backend/services/flow_service.py', reloading
+2025-08-18 22:18:56,600 - werkzeug - INFO -  * Detected change in '/Users/linzhiyuan/Documents/ZT/product/AI/AI_CRAFT/ai_flow_design/backend/services/flow_service.py', reloading
+2025-08-18 22:18:56,794 - werkzeug - INFO -  * Restarting with stat
+2025-08-18 22:18:56,860 - werkzeug - INFO -  * Restarting with stat
+2025-08-18 22:18:59,616 - werkzeug - WARNING -  * Debugger is active!
+2025-08-18 22:18:59,616 - werkzeug - WARNING -  * Debugger is active!
+2025-08-18 22:18:59,630 - werkzeug - INFO -  * Debugger PIN: 131-754-736
+2025-08-18 22:18:59,630 - werkzeug - INFO -  * Debugger PIN: 131-754-736
+2025-08-18 22:19:22,035 - werkzeug - INFO -  * Detected change in '/Users/linzhiyuan/Documents/ZT/product/AI/AI_CRAFT/ai_flow_design/backend/services/flow_service.py', reloading
+2025-08-18 22:19:22,092 - werkzeug - INFO -  * Detected change in '/Users/linzhiyuan/Documents/ZT/product/AI/AI_CRAFT/ai_flow_design/backend/services/flow_service.py', reloading
+2025-08-18 22:19:22,278 - werkzeug - INFO -  * Restarting with stat
+2025-08-18 22:19:22,330 - werkzeug - INFO -  * Restarting with stat
+2025-08-18 22:19:24,891 - werkzeug - WARNING -  * Debugger is active!
+2025-08-18 22:19:24,891 - werkzeug - WARNING -  * Debugger is active!
+2025-08-18 22:19:24,904 - werkzeug - INFO -  * Debugger PIN: 131-754-736
+2025-08-18 22:19:24,904 - werkzeug - INFO -  * Debugger PIN: 131-754-736
+2025-08-18 22:19:47,520 - werkzeug - INFO -  * Detected change in '/Users/linzhiyuan/Documents/ZT/product/AI/AI_CRAFT/ai_flow_design/backend/services/flow_service.py', reloading
+2025-08-18 22:19:47,578 - werkzeug - INFO -  * Detected change in '/Users/linzhiyuan/Documents/ZT/product/AI/AI_CRAFT/ai_flow_design/backend/services/flow_service.py', reloading
+2025-08-18 22:19:47,799 - werkzeug - INFO -  * Restarting with stat
+2025-08-18 22:19:47,847 - werkzeug - INFO -  * Restarting with stat
+2025-08-18 22:19:50,605 - werkzeug - WARNING -  * Debugger is active!
+2025-08-18 22:19:50,605 - werkzeug - WARNING -  * Debugger is active!
+2025-08-18 22:19:50,617 - werkzeug - INFO -  * Debugger PIN: 131-754-736
+2025-08-18 22:19:50,617 - werkzeug - INFO -  * Debugger PIN: 131-754-736
+2025-08-18 22:19:59,287 - werkzeug - INFO -  * Detected change in '/Users/linzhiyuan/Documents/ZT/product/AI/AI_CRAFT/ai_flow_design/backend/services/flow_service.py', reloading
+2025-08-18 22:19:59,293 - werkzeug - INFO -  * Detected change in '/Users/linzhiyuan/Documents/ZT/product/AI/AI_CRAFT/ai_flow_design/backend/services/flow_service.py', reloading
+2025-08-18 22:19:59,546 - werkzeug - INFO -  * Restarting with stat
+2025-08-18 22:19:59,546 - werkzeug - INFO -  * Restarting with stat
+2025-08-18 22:20:02,085 - werkzeug - WARNING -  * Debugger is active!
+2025-08-18 22:20:02,085 - werkzeug - WARNING -  * Debugger is active!
+2025-08-18 22:20:02,099 - werkzeug - INFO -  * Debugger PIN: 131-754-736
+2025-08-18 22:20:02,099 - werkzeug - INFO -  * Debugger PIN: 131-754-736
+2025-08-21 12:40:39,078 - werkzeug - INFO - [31m[1mWARNING: This is a development server. Do not use it in a production deployment. Use a production WSGI server instead.[0m
+ * Running on all addresses (0.0.0.0)
+ * Running on http://127.0.0.1:5001
+ * Running on http://192.168.30.82:5001
+2025-08-21 12:40:39,078 - werkzeug - INFO - [33mPress CTRL+C to quit[0m
+2025-08-21 12:40:39,078 - werkzeug - INFO -  * Restarting with stat
+2025-08-21 12:40:40,698 - werkzeug - WARNING -  * Debugger is active!
+2025-08-21 12:40:40,718 - werkzeug - INFO -  * Debugger PIN: 391-894-698
+2025-08-21 12:45:51,903 - app - INFO - GET http://localhost:5001/api/health - 127.0.0.1
+2025-08-21 12:45:51,908 - werkzeug - INFO - 127.0.0.1 - - [21/Aug/2025 12:45:51] "GET /api/health HTTP/1.1" 200 -
+2025-08-21 12:45:52,606 - app - INFO - GET http://localhost:5001/favicon.ico - 127.0.0.1
+2025-08-21 12:45:52,607 - werkzeug - INFO - 127.0.0.1 - - [21/Aug/2025 12:45:52] "[33mGET /favicon.ico HTTP/1.1[0m" 404 -
+2025-08-21 12:52:12,535 - app - INFO - GET http://localhost:5001/api/flows/execute/node - 127.0.0.1
+2025-08-21 12:52:12,536 - werkzeug - INFO - 127.0.0.1 - - [21/Aug/2025 12:52:12] "[31m[1mGET /api/flows/execute/node HTTP/1.1[0m" 405 -
+2025-08-21 12:54:39,462 - app - INFO - OPTIONS http://localhost:5001/api/flows/execute/node - 127.0.0.1
+2025-08-21 12:54:39,466 - werkzeug - INFO - 127.0.0.1 - - [21/Aug/2025 12:54:39] "OPTIONS /api/flows/execute/node HTTP/1.1" 200 -
+2025-08-21 12:54:39,469 - app - INFO - POST http://localhost:5001/api/flows/execute/node - 127.0.0.1
+2025-08-21 12:54:39,471 - services.flow_service - INFO - 已加载 0 个流程和 0 个模板
+2025-08-21 12:54:39,471 - routes.flow_routes - ERROR - 执行节点失败: 'FlowService' object has no attribute 'execute_node'
+2025-08-21 12:54:39,471 - werkzeug - INFO - 127.0.0.1 - - [21/Aug/2025 12:54:39] "[35m[1mPOST /api/flows/execute/node HTTP/1.1[0m" 500 -
+2025-08-21 12:54:39,912 - werkzeug - INFO -  * Detected change in '/Users/linzhiyuan/Documents/ZT/product/AI/AI_CRAFT/ai_flow_design/backend/app.py', reloading
+2025-08-21 12:54:40,325 - werkzeug - INFO -  * Restarting with stat
+2025-08-21 12:54:42,766 - werkzeug - WARNING -  * Debugger is active!
+2025-08-21 12:54:42,778 - werkzeug - INFO -  * Debugger PIN: 391-894-698
+2025-08-21 12:54:44,429 - app - INFO - OPTIONS http://localhost:5001/api/flows/execute/node - 127.0.0.1
+2025-08-21 12:54:44,430 - werkzeug - INFO - 127.0.0.1 - - [21/Aug/2025 12:54:44] "OPTIONS /api/flows/execute/node HTTP/1.1" 200 -
+2025-08-21 12:54:44,432 - app - INFO - POST http://localhost:5001/api/flows/execute/node - 127.0.0.1
+2025-08-21 12:54:44,433 - services.flow_service - INFO - 已加载 0 个流程和 0 个模板
+2025-08-21 12:54:44,433 - routes.flow_routes - ERROR - 执行节点失败: 'FlowService' object has no attribute 'execute_node'
+2025-08-21 12:54:44,434 - werkzeug - INFO - 127.0.0.1 - - [21/Aug/2025 12:54:44] "[35m[1mPOST /api/flows/execute/node HTTP/1.1[0m" 500 -
+2025-08-21 12:55:34,848 - werkzeug - INFO - [31m[1mWARNING: This is a development server. Do not use it in a production deployment. Use a production WSGI server instead.[0m
+ * Running on all addresses (0.0.0.0)
+ * Running on http://127.0.0.1:5001
+ * Running on http://192.168.30.82:5001
+2025-08-21 12:55:34,849 - werkzeug - INFO - [33mPress CTRL+C to quit[0m
+2025-08-21 12:55:34,850 - werkzeug - INFO -  * Restarting with stat
+2025-08-21 12:55:36,551 - werkzeug - WARNING -  * Debugger is active!
+2025-08-21 12:55:36,607 - werkzeug - INFO -  * Debugger PIN: 391-894-698
+2025-08-21 12:55:37,908 - app - INFO - OPTIONS http://localhost:5001/api/flows/execute/node - 127.0.0.1
+2025-08-21 12:55:37,909 - werkzeug - INFO - 127.0.0.1 - - [21/Aug/2025 12:55:37] "OPTIONS /api/flows/execute/node HTTP/1.1" 200 -
+2025-08-21 12:55:37,912 - app - INFO - POST http://localhost:5001/api/flows/execute/node - 127.0.0.1
+2025-08-21 12:55:37,912 - services.flow_service - INFO - 已加载 0 个流程和 0 个模板
+2025-08-21 12:55:37,912 - routes.flow_routes - ERROR - 执行节点失败: 'FlowService' object has no attribute 'execute_node'
+2025-08-21 12:55:37,912 - werkzeug - INFO - 127.0.0.1 - - [21/Aug/2025 12:55:37] "[35m[1mPOST /api/flows/execute/node HTTP/1.1[0m" 500 -
+2025-08-21 12:58:27,864 - werkzeug - INFO -  * Detected change in '/Users/linzhiyuan/Documents/ZT/product/AI/AI_CRAFT/ai_flow_design/backend/services/flow_service.py', reloading
+2025-08-21 12:58:28,158 - werkzeug - INFO -  * Restarting with stat
+2025-08-21 12:58:30,966 - werkzeug - WARNING -  * Debugger is active!
+2025-08-21 12:58:30,977 - werkzeug - INFO -  * Debugger PIN: 391-894-698
+2025-08-21 12:58:45,450 - werkzeug - INFO -  * Detected change in '/Users/linzhiyuan/Documents/ZT/product/AI/AI_CRAFT/ai_flow_design/backend/services/flow_service.py', reloading
+2025-08-21 12:58:45,707 - werkzeug - INFO -  * Restarting with stat
+2025-08-21 12:58:47,999 - werkzeug - WARNING -  * Debugger is active!
+2025-08-21 12:58:48,009 - werkzeug - INFO -  * Debugger PIN: 391-894-698
+2025-08-21 12:58:59,687 - werkzeug - INFO -  * Detected change in '/Users/linzhiyuan/Documents/ZT/product/AI/AI_CRAFT/ai_flow_design/backend/routes/flow_routes.py', reloading
+2025-08-21 12:58:59,899 - werkzeug - INFO -  * Restarting with stat
+2025-08-21 12:59:02,515 - werkzeug - WARNING -  * Debugger is active!
+2025-08-21 12:59:02,527 - werkzeug - INFO -  * Debugger PIN: 391-894-698
+2025-08-21 12:59:03,076 - app - INFO - OPTIONS http://localhost:5001/api/flows/execute/node - 127.0.0.1
+2025-08-21 12:59:03,077 - werkzeug - INFO - 127.0.0.1 - - [21/Aug/2025 12:59:03] "OPTIONS /api/flows/execute/node HTTP/1.1" 200 -
+2025-08-21 12:59:03,079 - app - INFO - POST http://localhost:5001/api/flows/execute/node - 127.0.0.1
+2025-08-21 12:59:03,079 - services.flow_service - INFO - 已加载 0 个流程和 0 个模板
+2025-08-21 12:59:03,079 - routes.flow_routes - ERROR - 执行节点失败: _execute_node() got an unexpected keyword argument 'node_data'
+2025-08-21 12:59:03,079 - werkzeug - INFO - 127.0.0.1 - - [21/Aug/2025 12:59:03] "[35m[1mPOST /api/flows/execute/node HTTP/1.1[0m" 500 -
+2025-08-21 12:59:06,742 - app - INFO - OPTIONS http://localhost:5001/api/flows/execute/node - 127.0.0.1
+2025-08-21 12:59:06,743 - werkzeug - INFO - 127.0.0.1 - - [21/Aug/2025 12:59:06] "OPTIONS /api/flows/execute/node HTTP/1.1" 200 -
+2025-08-21 12:59:06,745 - app - INFO - POST http://localhost:5001/api/flows/execute/node - 127.0.0.1
+2025-08-21 12:59:06,745 - services.flow_service - INFO - 已加载 0 个流程和 0 个模板
+2025-08-21 12:59:06,745 - routes.flow_routes - ERROR - 执行节点失败: _execute_node() got an unexpected keyword argument 'node_data'
+2025-08-21 12:59:06,745 - werkzeug - INFO - 127.0.0.1 - - [21/Aug/2025 12:59:06] "[35m[1mPOST /api/flows/execute/node HTTP/1.1[0m" 500 -
