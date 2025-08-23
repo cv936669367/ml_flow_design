@@ -171,7 +171,7 @@ def execute_node():
 
         # 执行单个节点
         flow_service = FlowService()
-        result = flow_service._execute_node(node_data=node_data, input_data=input_data)
+        result = flow_service.execute_node(node_data=node_data, input_data=input_data)
 
         logger.info(f"节点执行完成: {node_data.get('type', 'unknown')}")
 

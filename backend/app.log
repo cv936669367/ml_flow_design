@@ -158,3 +158,302 @@
 2025-08-21 12:59:06,745 - services.flow_service - INFO - 已加载 0 个流程和 0 个模板
 2025-08-21 12:59:06,745 - routes.flow_routes - ERROR - 执行节点失败: _execute_node() got an unexpected keyword argument 'node_data'
 2025-08-21 12:59:06,745 - werkzeug - INFO - 127.0.0.1 - - [21/Aug/2025 12:59:06] "[35m[1mPOST /api/flows/execute/node HTTP/1.1[0m" 500 -
+2025-08-21 13:14:31,209 - app - INFO - OPTIONS http://localhost:5001/api/flows/execute/node - 127.0.0.1
+2025-08-21 13:14:31,211 - werkzeug - INFO - 127.0.0.1 - - [21/Aug/2025 13:14:31] "OPTIONS /api/flows/execute/node HTTP/1.1" 200 -
+2025-08-21 13:14:31,216 - app - INFO - POST http://localhost:5001/api/flows/execute/node - 127.0.0.1
+2025-08-21 13:14:31,217 - services.flow_service - INFO - 已加载 0 个流程和 0 个模板
+2025-08-21 13:14:31,217 - routes.flow_routes - ERROR - 执行节点失败: _execute_node() got an unexpected keyword argument 'node_data'
+2025-08-21 13:14:31,217 - werkzeug - INFO - 127.0.0.1 - - [21/Aug/2025 13:14:31] "[35m[1mPOST /api/flows/execute/node HTTP/1.1[0m" 500 -
+2025-08-21 13:15:08,873 - werkzeug - INFO -  * Detected change in '/Users/linzhiyuan/Documents/ZT/product/AI/AI_CRAFT/ai_flow_design/backend/routes/flow_routes.py', reloading
+2025-08-21 13:15:09,302 - werkzeug - INFO -  * Restarting with stat
+2025-08-21 13:15:11,823 - werkzeug - WARNING -  * Debugger is active!
+2025-08-21 13:15:11,836 - werkzeug - INFO -  * Debugger PIN: 391-894-698
+2025-08-21 13:15:13,886 - app - INFO - OPTIONS http://localhost:5001/api/flows/execute/node - 127.0.0.1
+2025-08-21 13:15:13,887 - werkzeug - INFO - 127.0.0.1 - - [21/Aug/2025 13:15:13] "OPTIONS /api/flows/execute/node HTTP/1.1" 200 -
+2025-08-21 13:15:13,890 - app - INFO - POST http://localhost:5001/api/flows/execute/node - 127.0.0.1
+2025-08-21 13:15:13,890 - services.flow_service - INFO - 已加载 0 个流程和 0 个模板
+2025-08-21 13:15:13,890 - routes.flow_routes - ERROR - 执行节点失败: 'FlowService' object has no attribute 'execute_node'
+2025-08-21 13:15:13,891 - werkzeug - INFO - 127.0.0.1 - - [21/Aug/2025 13:15:13] "[35m[1mPOST /api/flows/execute/node HTTP/1.1[0m" 500 -
+2025-08-21 13:17:29,793 - werkzeug - INFO -  * Detected change in '/Users/linzhiyuan/Documents/ZT/product/AI/AI_CRAFT/ai_flow_design/backend/services/flow_service.py', reloading
+2025-08-21 13:17:30,006 - werkzeug - INFO -  * Restarting with stat
+2025-08-21 13:17:31,980 - werkzeug - WARNING -  * Debugger is active!
+2025-08-21 13:17:31,994 - werkzeug - INFO -  * Debugger PIN: 391-894-698
+2025-08-21 13:18:02,203 - werkzeug - INFO -  * Detected change in '/Users/linzhiyuan/Documents/ZT/product/AI/AI_CRAFT/ai_flow_design/backend/services/flow_service.py', reloading
+2025-08-21 13:18:02,389 - werkzeug - INFO -  * Restarting with stat
+2025-08-21 13:18:04,440 - werkzeug - WARNING -  * Debugger is active!
+2025-08-21 13:18:04,453 - werkzeug - INFO -  * Debugger PIN: 391-894-698
+2025-08-21 13:18:35,975 - werkzeug - INFO -  * Detected change in '/Users/linzhiyuan/Documents/ZT/product/AI/AI_CRAFT/ai_flow_design/backend/services/data_service.py', reloading
+2025-08-21 13:18:36,160 - werkzeug - INFO -  * Restarting with stat
+2025-08-21 13:18:38,240 - werkzeug - WARNING -  * Debugger is active!
+2025-08-21 13:18:38,254 - werkzeug - INFO -  * Debugger PIN: 391-894-698
+2025-08-21 13:25:03,312 - app - INFO - OPTIONS http://localhost:5001/api/flows/execute/node - 127.0.0.1
+2025-08-21 13:25:03,314 - werkzeug - INFO - 127.0.0.1 - - [21/Aug/2025 13:25:03] "OPTIONS /api/flows/execute/node HTTP/1.1" 200 -
+2025-08-21 13:25:03,317 - app - INFO - POST http://localhost:5001/api/flows/execute/node - 127.0.0.1
+2025-08-21 13:25:03,318 - services.flow_service - INFO - 已加载 0 个流程和 0 个模板
+2025-08-21 13:25:03,318 - services.flow_service - ERROR - 执行节点 node_1755750396891_ckkc2qcrq 失败: 不支持的节点类型: node
+2025-08-21 13:25:03,319 - services.flow_service - ERROR - 节点执行失败: 不支持的节点类型: node
+2025-08-21 13:25:03,319 - routes.flow_routes - INFO - 节点执行完成: node
+2025-08-21 13:25:03,320 - werkzeug - INFO - 127.0.0.1 - - [21/Aug/2025 13:25:03] "POST /api/flows/execute/node HTTP/1.1" 200 -
+2025-08-21 13:25:10,401 - app - INFO - OPTIONS http://localhost:5001/api/flows/execute/node - 127.0.0.1
+2025-08-21 13:25:10,402 - werkzeug - INFO - 127.0.0.1 - - [21/Aug/2025 13:25:10] "OPTIONS /api/flows/execute/node HTTP/1.1" 200 -
+2025-08-21 13:25:10,406 - app - INFO - POST http://localhost:5001/api/flows/execute/node - 127.0.0.1
+2025-08-21 13:25:10,407 - services.flow_service - INFO - 已加载 0 个流程和 0 个模板
+2025-08-21 13:25:10,408 - services.flow_service - ERROR - 执行节点 node_1755750396891_ckkc2qcrq 失败: 不支持的节点类型: node
+2025-08-21 13:25:10,408 - services.flow_service - ERROR - 节点执行失败: 不支持的节点类型: node
+2025-08-21 13:25:10,408 - routes.flow_routes - INFO - 节点执行完成: node
+2025-08-21 13:25:10,409 - werkzeug - INFO - 127.0.0.1 - - [21/Aug/2025 13:25:10] "POST /api/flows/execute/node HTTP/1.1" 200 -
+2025-08-21 13:25:26,286 - app - INFO - OPTIONS http://localhost:5001/api/flows/execute/node - 127.0.0.1
+2025-08-21 13:25:26,288 - werkzeug - INFO - 127.0.0.1 - - [21/Aug/2025 13:25:26] "OPTIONS /api/flows/execute/node HTTP/1.1" 200 -
+2025-08-21 13:25:26,292 - app - INFO - POST http://localhost:5001/api/flows/execute/node - 127.0.0.1
+2025-08-21 13:25:26,293 - services.flow_service - INFO - 已加载 0 个流程和 0 个模板
+2025-08-21 13:25:26,293 - services.flow_service - ERROR - 执行节点 node_1755750396891_ckkc2qcrq 失败: 不支持的节点类型: node
+2025-08-21 13:25:26,293 - services.flow_service - ERROR - 节点执行失败: 不支持的节点类型: node
+2025-08-21 13:25:26,293 - routes.flow_routes - INFO - 节点执行完成: node
+2025-08-21 13:25:26,293 - werkzeug - INFO - 127.0.0.1 - - [21/Aug/2025 13:25:26] "POST /api/flows/execute/node HTTP/1.1" 200 -
+2025-08-21 13:27:46,240 - app - INFO - OPTIONS http://localhost:5001/api/flows/execute/node - 127.0.0.1
+2025-08-21 13:27:46,245 - werkzeug - INFO - 127.0.0.1 - - [21/Aug/2025 13:27:46] "OPTIONS /api/flows/execute/node HTTP/1.1" 200 -
+2025-08-21 13:27:46,247 - app - INFO - POST http://localhost:5001/api/flows/execute/node - 127.0.0.1
+2025-08-21 13:27:46,247 - services.flow_service - INFO - 已加载 0 个流程和 0 个模板
+2025-08-21 13:27:46,247 - services.flow_service - ERROR - 执行节点 node_1755750396891_ckkc2qcrq 失败: 不支持的节点类型: node
+2025-08-21 13:27:46,247 - services.flow_service - ERROR - 节点执行失败: 不支持的节点类型: node
+2025-08-21 13:27:46,247 - routes.flow_routes - INFO - 节点执行完成: node
+2025-08-21 13:27:46,248 - werkzeug - INFO - 127.0.0.1 - - [21/Aug/2025 13:27:46] "POST /api/flows/execute/node HTTP/1.1" 200 -
+2025-08-21 13:29:41,335 - app - INFO - OPTIONS http://localhost:5001/api/flows/execute/node - 127.0.0.1
+2025-08-21 13:29:41,350 - werkzeug - INFO - 127.0.0.1 - - [21/Aug/2025 13:29:41] "OPTIONS /api/flows/execute/node HTTP/1.1" 200 -
+2025-08-21 13:29:41,353 - app - INFO - POST http://localhost:5001/api/flows/execute/node - 127.0.0.1
+2025-08-21 13:29:41,353 - services.flow_service - INFO - 已加载 0 个流程和 0 个模板
+2025-08-21 13:29:41,353 - services.flow_service - ERROR - 执行节点 node_1755750396891_ckkc2qcrq 失败: 不支持的节点类型: node
+2025-08-21 13:29:41,353 - services.flow_service - ERROR - 节点执行失败: 不支持的节点类型: node
+2025-08-21 13:29:41,353 - routes.flow_routes - INFO - 节点执行完成: node
+2025-08-21 13:29:41,353 - werkzeug - INFO - 127.0.0.1 - - [21/Aug/2025 13:29:41] "POST /api/flows/execute/node HTTP/1.1" 200 -
+2025-08-21 13:29:49,377 - app - INFO - OPTIONS http://localhost:5001/api/flows/execute/node - 127.0.0.1
+2025-08-21 13:29:49,378 - werkzeug - INFO - 127.0.0.1 - - [21/Aug/2025 13:29:49] "OPTIONS /api/flows/execute/node HTTP/1.1" 200 -
+2025-08-21 13:29:49,380 - app - INFO - POST http://localhost:5001/api/flows/execute/node - 127.0.0.1
+2025-08-21 13:29:49,380 - services.flow_service - INFO - 已加载 0 个流程和 0 个模板
+2025-08-21 13:29:49,380 - services.flow_service - ERROR - 执行节点 node_1755750396891_ckkc2qcrq 失败: 不支持的节点类型: node
+2025-08-21 13:29:49,380 - services.flow_service - ERROR - 节点执行失败: 不支持的节点类型: node
+2025-08-21 13:29:49,381 - routes.flow_routes - INFO - 节点执行完成: node
+2025-08-21 13:29:49,381 - werkzeug - INFO - 127.0.0.1 - - [21/Aug/2025 13:29:49] "POST /api/flows/execute/node HTTP/1.1" 200 -
+2025-08-21 13:30:35,990 - app - INFO - OPTIONS http://localhost:5001/api/flows/execute/node - 127.0.0.1
+2025-08-21 13:30:35,991 - werkzeug - INFO - 127.0.0.1 - - [21/Aug/2025 13:30:35] "OPTIONS /api/flows/execute/node HTTP/1.1" 200 -
+2025-08-21 13:30:35,995 - app - INFO - POST http://localhost:5001/api/flows/execute/node - 127.0.0.1
+2025-08-21 13:30:35,995 - services.flow_service - INFO - 已加载 0 个流程和 0 个模板
+2025-08-21 13:30:35,995 - services.flow_service - ERROR - 执行节点 node_1755750396891_ckkc2qcrq 失败: 不支持的节点类型: node
+2025-08-21 13:30:35,995 - services.flow_service - ERROR - 节点执行失败: 不支持的节点类型: node
+2025-08-21 13:30:35,995 - routes.flow_routes - INFO - 节点执行完成: node
+2025-08-21 13:30:35,998 - werkzeug - INFO - 127.0.0.1 - - [21/Aug/2025 13:30:35] "POST /api/flows/execute/node HTTP/1.1" 200 -
+2025-08-21 16:13:02,335 - app - INFO - OPTIONS http://localhost:5001/api/flows/execute/node - 127.0.0.1
+2025-08-21 16:13:02,337 - werkzeug - INFO - 127.0.0.1 - - [21/Aug/2025 16:13:02] "OPTIONS /api/flows/execute/node HTTP/1.1" 200 -
+2025-08-21 16:13:02,341 - app - INFO - POST http://localhost:5001/api/flows/execute/node - 127.0.0.1
+2025-08-21 16:13:02,343 - services.flow_service - INFO - 已加载 0 个流程和 0 个模板
+2025-08-21 16:13:02,343 - services.flow_service - ERROR - 执行节点 node_1755750396891_ckkc2qcrq 失败: 不支持的节点类型: node
+2025-08-21 16:13:02,343 - services.flow_service - ERROR - 节点执行失败: 不支持的节点类型: node
+2025-08-21 16:13:02,343 - routes.flow_routes - INFO - 节点执行完成: node
+2025-08-21 16:13:02,343 - werkzeug - INFO - 127.0.0.1 - - [21/Aug/2025 16:13:02] "POST /api/flows/execute/node HTTP/1.1" 200 -
+2025-08-21 16:13:06,557 - app - INFO - OPTIONS http://localhost:5001/api/flows/execute/node - 127.0.0.1
+2025-08-21 16:13:06,558 - werkzeug - INFO - 127.0.0.1 - - [21/Aug/2025 16:13:06] "OPTIONS /api/flows/execute/node HTTP/1.1" 200 -
+2025-08-21 16:13:06,561 - app - INFO - POST http://localhost:5001/api/flows/execute/node - 127.0.0.1
+2025-08-21 16:13:06,562 - services.flow_service - INFO - 已加载 0 个流程和 0 个模板
+2025-08-21 16:13:06,562 - services.flow_service - ERROR - 执行节点 node_1755750396891_ckkc2qcrq 失败: 不支持的节点类型: node
+2025-08-21 16:13:06,562 - services.flow_service - ERROR - 节点执行失败: 不支持的节点类型: node
+2025-08-21 16:13:06,562 - routes.flow_routes - INFO - 节点执行完成: node
+2025-08-21 16:13:06,566 - werkzeug - INFO - 127.0.0.1 - - [21/Aug/2025 16:13:06] "POST /api/flows/execute/node HTTP/1.1" 200 -
+2025-08-21 16:13:54,528 - app - INFO - OPTIONS http://localhost:5001/api/flows/execute/node - 127.0.0.1
+2025-08-21 16:13:54,529 - werkzeug - INFO - 127.0.0.1 - - [21/Aug/2025 16:13:54] "OPTIONS /api/flows/execute/node HTTP/1.1" 200 -
+2025-08-21 16:13:54,534 - app - INFO - POST http://localhost:5001/api/flows/execute/node - 127.0.0.1
+2025-08-21 16:13:54,535 - services.flow_service - INFO - 已加载 0 个流程和 0 个模板
+2025-08-21 16:13:54,536 - services.flow_service - ERROR - 执行节点 node_1755750396891_ckkc2qcrq 失败: 不支持的节点类型: node
+2025-08-21 16:13:54,536 - services.flow_service - ERROR - 节点执行失败: 不支持的节点类型: node
+2025-08-21 16:13:54,537 - routes.flow_routes - INFO - 节点执行完成: node
+2025-08-21 16:13:54,537 - werkzeug - INFO - 127.0.0.1 - - [21/Aug/2025 16:13:54] "POST /api/flows/execute/node HTTP/1.1" 200 -
+2025-08-21 16:15:01,464 - app - INFO - OPTIONS http://localhost:5001/api/flows/execute/node - 127.0.0.1
+2025-08-21 16:15:01,466 - werkzeug - INFO - 127.0.0.1 - - [21/Aug/2025 16:15:01] "OPTIONS /api/flows/execute/node HTTP/1.1" 200 -
+2025-08-21 16:15:01,468 - app - INFO - POST http://localhost:5001/api/flows/execute/node - 127.0.0.1
+2025-08-21 16:15:01,469 - services.flow_service - INFO - 已加载 0 个流程和 0 个模板
+2025-08-21 16:15:01,469 - services.flow_service - ERROR - 节点执行失败: 'id'
+2025-08-21 16:15:01,469 - routes.flow_routes - INFO - 节点执行完成: excel_import
+2025-08-21 16:15:01,470 - werkzeug - INFO - 127.0.0.1 - - [21/Aug/2025 16:15:01] "POST /api/flows/execute/node HTTP/1.1" 200 -
+2025-08-21 16:15:04,270 - app - INFO - OPTIONS http://localhost:5001/api/flows/execute/node - 127.0.0.1
+2025-08-21 16:15:04,279 - werkzeug - INFO - 127.0.0.1 - - [21/Aug/2025 16:15:04] "OPTIONS /api/flows/execute/node HTTP/1.1" 200 -
+2025-08-21 16:15:04,284 - app - INFO - POST http://localhost:5001/api/flows/execute/node - 127.0.0.1
+2025-08-21 16:15:04,284 - services.flow_service - INFO - 已加载 0 个流程和 0 个模板
+2025-08-21 16:15:04,284 - services.flow_service - ERROR - 节点执行失败: 'id'
+2025-08-21 16:15:04,284 - routes.flow_routes - INFO - 节点执行完成: excel_import
+2025-08-21 16:15:04,285 - werkzeug - INFO - 127.0.0.1 - - [21/Aug/2025 16:15:04] "POST /api/flows/execute/node HTTP/1.1" 200 -
+2025-08-21 16:17:19,537 - app - INFO - OPTIONS http://localhost:5001/api/flows/execute/node - 127.0.0.1
+2025-08-21 16:17:19,539 - werkzeug - INFO - 127.0.0.1 - - [21/Aug/2025 16:17:19] "OPTIONS /api/flows/execute/node HTTP/1.1" 200 -
+2025-08-21 16:17:19,542 - app - INFO - POST http://localhost:5001/api/flows/execute/node - 127.0.0.1
+2025-08-21 16:17:19,543 - services.flow_service - INFO - 已加载 0 个流程和 0 个模板
+2025-08-21 16:17:19,543 - services.flow_service - ERROR - 执行节点 node_1755750396891_ckkc2qcrq 失败: 不支持的节点类型: node
+2025-08-21 16:17:19,544 - services.flow_service - ERROR - 节点执行失败: 不支持的节点类型: node
+2025-08-21 16:17:19,544 - routes.flow_routes - INFO - 节点执行完成: node
+2025-08-21 16:17:19,546 - werkzeug - INFO - 127.0.0.1 - - [21/Aug/2025 16:17:19] "POST /api/flows/execute/node HTTP/1.1" 200 -
+2025-08-21 17:53:28,627 - app - INFO - GET http://localhost:5001/api/flows/list - 127.0.0.1
+2025-08-21 17:53:28,629 - services.flow_service - INFO - 已加载 0 个流程和 0 个模板
+2025-08-21 17:53:28,630 - werkzeug - INFO - 127.0.0.1 - - [21/Aug/2025 17:53:28] "GET /api/flows/list HTTP/1.1" 200 -
+2025-08-21 17:53:49,970 - app - INFO - GET http://localhost:5001/api/flows/list - 127.0.0.1
+2025-08-21 17:53:49,971 - services.flow_service - INFO - 已加载 0 个流程和 0 个模板
+2025-08-21 17:53:49,971 - werkzeug - INFO - 127.0.0.1 - - [21/Aug/2025 17:53:49] "GET /api/flows/list HTTP/1.1" 200 -
+2025-08-21 18:24:25,672 - app - INFO - GET http://localhost:5001/api/flows/list - 127.0.0.1
+2025-08-21 18:24:25,674 - services.flow_service - INFO - 已加载 0 个流程和 0 个模板
+2025-08-21 18:24:25,675 - werkzeug - INFO - 127.0.0.1 - - [21/Aug/2025 18:24:25] "GET /api/flows/list HTTP/1.1" 200 -
+2025-08-21 18:28:16,804 - werkzeug - INFO -  * Detected change in '/Users/linzhiyuan/Documents/ZT/product/AI/AI_CRAFT/ai_flow_design/backend/models/__init__.py', reloading
+2025-08-21 18:28:17,247 - werkzeug - INFO -  * Restarting with stat
+2025-08-21 18:28:19,706 - werkzeug - WARNING -  * Debugger is active!
+2025-08-21 18:28:19,718 - werkzeug - INFO -  * Debugger PIN: 391-894-698
+2025-08-21 18:28:43,877 - werkzeug - INFO -  * Detected change in '/Users/linzhiyuan/Documents/ZT/product/AI/AI_CRAFT/ai_flow_design/backend/models/base.py', reloading
+2025-08-21 18:28:44,084 - werkzeug - INFO -  * Restarting with stat
+2025-08-21 18:28:46,189 - werkzeug - WARNING -  * Debugger is active!
+2025-08-21 18:28:46,199 - werkzeug - INFO -  * Debugger PIN: 391-894-698
+2025-08-21 18:29:06,388 - werkzeug - INFO -  * Detected change in '/Users/linzhiyuan/Documents/ZT/product/AI/AI_CRAFT/ai_flow_design/backend/models/database.py', reloading
+2025-08-21 18:29:06,623 - werkzeug - INFO -  * Restarting with stat
+2025-08-21 18:29:08,843 - werkzeug - WARNING -  * Debugger is active!
+2025-08-21 18:29:08,854 - werkzeug - INFO -  * Debugger PIN: 391-894-698
+2025-08-21 18:29:09,698 - werkzeug - INFO -  * Detected change in '/Users/linzhiyuan/Documents/ZT/product/AI/AI_CRAFT/ai_flow_design/backend/models/database.py', reloading
+2025-08-21 18:29:09,888 - werkzeug - INFO -  * Restarting with stat
+2025-08-21 18:29:11,722 - werkzeug - WARNING -  * Debugger is active!
+2025-08-21 18:29:11,732 - werkzeug - INFO -  * Debugger PIN: 391-894-698
+2025-08-21 18:29:12,538 - werkzeug - INFO -  * Detected change in '/Users/linzhiyuan/Documents/ZT/product/AI/AI_CRAFT/ai_flow_design/backend/models/database.py', reloading
+2025-08-21 18:29:12,720 - werkzeug - INFO -  * Restarting with stat
+2025-08-21 18:29:14,561 - werkzeug - WARNING -  * Debugger is active!
+2025-08-21 18:29:14,572 - werkzeug - INFO -  * Debugger PIN: 391-894-698
+2025-08-21 18:29:15,499 - werkzeug - INFO -  * Detected change in '/Users/linzhiyuan/Documents/ZT/product/AI/AI_CRAFT/ai_flow_design/backend/models/database.py', reloading
+2025-08-21 18:29:15,689 - werkzeug - INFO -  * Restarting with stat
+2025-08-21 18:29:17,506 - werkzeug - WARNING -  * Debugger is active!
+2025-08-21 18:29:17,517 - werkzeug - INFO -  * Debugger PIN: 391-894-698
+2025-08-21 18:29:18,403 - werkzeug - INFO -  * Detected change in '/Users/linzhiyuan/Documents/ZT/product/AI/AI_CRAFT/ai_flow_design/backend/models/database.py', reloading
+2025-08-21 18:29:18,588 - werkzeug - INFO -  * Restarting with stat
+2025-08-21 18:29:20,546 - werkzeug - WARNING -  * Debugger is active!
+2025-08-21 18:29:20,558 - werkzeug - INFO -  * Debugger PIN: 391-894-698
+2025-08-21 18:29:40,408 - werkzeug - INFO -  * Detected change in '/Users/linzhiyuan/Documents/ZT/product/AI/AI_CRAFT/ai_flow_design/backend/config.py', reloading
+2025-08-21 18:29:40,676 - werkzeug - INFO -  * Restarting with stat
+2025-08-21 18:29:43,373 - werkzeug - WARNING -  * Debugger is active!
+2025-08-21 18:29:43,385 - werkzeug - INFO -  * Debugger PIN: 391-894-698
+2025-08-21 18:29:44,270 - werkzeug - INFO -  * Detected change in '/Users/linzhiyuan/Documents/ZT/product/AI/AI_CRAFT/ai_flow_design/backend/config.py', reloading
+2025-08-21 18:29:44,455 - werkzeug - INFO -  * Restarting with stat
+2025-08-21 18:29:46,399 - werkzeug - WARNING -  * Debugger is active!
+2025-08-21 18:29:46,409 - werkzeug - INFO -  * Debugger PIN: 391-894-698
+2025-08-21 18:29:47,430 - werkzeug - INFO -  * Detected change in '/Users/linzhiyuan/Documents/ZT/product/AI/AI_CRAFT/ai_flow_design/backend/config.py', reloading
+2025-08-21 18:29:47,616 - werkzeug - INFO -  * Restarting with stat
+2025-08-21 18:29:49,694 - werkzeug - WARNING -  * Debugger is active!
+2025-08-21 18:29:49,705 - werkzeug - INFO -  * Debugger PIN: 391-894-698
+2025-08-21 18:29:50,611 - werkzeug - INFO -  * Detected change in '/Users/linzhiyuan/Documents/ZT/product/AI/AI_CRAFT/ai_flow_design/backend/config.py', reloading
+2025-08-21 18:29:50,801 - werkzeug - INFO -  * Restarting with stat
+2025-08-21 18:29:52,650 - werkzeug - WARNING -  * Debugger is active!
+2025-08-21 18:29:52,662 - werkzeug - INFO -  * Debugger PIN: 391-894-698
+2025-08-21 18:29:53,540 - werkzeug - INFO -  * Detected change in '/Users/linzhiyuan/Documents/ZT/product/AI/AI_CRAFT/ai_flow_design/backend/config.py', reloading
+2025-08-21 18:29:53,738 - werkzeug - INFO -  * Restarting with stat
+2025-08-21 18:29:55,635 - werkzeug - WARNING -  * Debugger is active!
+2025-08-21 18:29:55,653 - werkzeug - INFO -  * Debugger PIN: 391-894-698
+2025-08-21 18:29:56,538 - werkzeug - INFO -  * Detected change in '/Users/linzhiyuan/Documents/ZT/product/AI/AI_CRAFT/ai_flow_design/backend/config.py', reloading
+2025-08-21 18:29:56,736 - werkzeug - INFO -  * Restarting with stat
+2025-08-21 18:29:58,914 - werkzeug - WARNING -  * Debugger is active!
+2025-08-21 18:29:58,924 - werkzeug - INFO -  * Debugger PIN: 391-894-698
+2025-08-21 18:30:23,624 - werkzeug - INFO -  * Detected change in '/Users/linzhiyuan/Documents/ZT/product/AI/AI_CRAFT/ai_flow_design/backend/models/node_config_type.py', reloading
+2025-08-21 18:30:23,885 - werkzeug - INFO -  * Restarting with stat
+2025-08-21 18:30:26,546 - werkzeug - WARNING -  * Debugger is active!
+2025-08-21 18:30:26,558 - werkzeug - INFO -  * Debugger PIN: 391-894-698
+2025-08-21 18:30:45,680 - werkzeug - INFO -  * Detected change in '/Users/linzhiyuan/Documents/ZT/product/AI/AI_CRAFT/ai_flow_design/backend/models/node_config_type.py', reloading
+2025-08-21 18:30:45,906 - werkzeug - INFO -  * Restarting with stat
+2025-08-21 18:30:48,105 - werkzeug - WARNING -  * Debugger is active!
+2025-08-21 18:30:48,116 - werkzeug - INFO -  * Debugger PIN: 391-894-698
+2025-08-21 18:31:41,298 - werkzeug - INFO -  * Detected change in '/Users/linzhiyuan/Documents/ZT/product/AI/AI_CRAFT/ai_flow_design/backend/models/node_config.py', reloading
+2025-08-21 18:31:41,516 - werkzeug - INFO -  * Restarting with stat
+2025-08-21 18:31:43,649 - werkzeug - WARNING -  * Debugger is active!
+2025-08-21 18:31:43,660 - werkzeug - INFO -  * Debugger PIN: 391-894-698
+2025-08-21 18:32:35,671 - werkzeug - INFO -  * Detected change in '/Users/linzhiyuan/Documents/ZT/product/AI/AI_CRAFT/ai_flow_design/backend/models/flow.py', reloading
+2025-08-21 18:32:35,910 - werkzeug - INFO -  * Restarting with stat
+2025-08-21 18:32:38,072 - werkzeug - WARNING -  * Debugger is active!
+2025-08-21 18:32:38,084 - werkzeug - INFO -  * Debugger PIN: 391-894-698
+2025-08-21 18:33:35,647 - werkzeug - INFO -  * Detected change in '/Users/linzhiyuan/Documents/ZT/product/AI/AI_CRAFT/ai_flow_design/backend/models/data_storage.py', reloading
+2025-08-21 18:33:35,868 - werkzeug - INFO -  * Restarting with stat
+2025-08-21 18:33:38,213 - werkzeug - WARNING -  * Debugger is active!
+2025-08-21 18:33:38,224 - werkzeug - INFO -  * Debugger PIN: 391-894-698
+2025-08-21 18:34:01,254 - werkzeug - INFO -  * Detected change in '/Users/linzhiyuan/Documents/ZT/product/AI/AI_CRAFT/ai_flow_design/backend/init_db.py', reloading
+2025-08-21 18:34:01,467 - werkzeug - INFO -  * Restarting with stat
+2025-08-21 18:34:03,659 - werkzeug - WARNING -  * Debugger is active!
+2025-08-21 18:34:03,669 - werkzeug - INFO -  * Debugger PIN: 391-894-698
+2025-08-21 18:34:04,470 - werkzeug - INFO -  * Detected change in '/Users/linzhiyuan/Documents/ZT/product/AI/AI_CRAFT/ai_flow_design/backend/init_db.py', reloading
+2025-08-21 18:34:04,668 - werkzeug - INFO -  * Restarting with stat
+2025-08-21 18:34:06,579 - werkzeug - WARNING -  * Debugger is active!
+2025-08-21 18:34:06,589 - werkzeug - INFO -  * Debugger PIN: 391-894-698
+2025-08-21 18:34:07,487 - werkzeug - INFO -  * Detected change in '/Users/linzhiyuan/Documents/ZT/product/AI/AI_CRAFT/ai_flow_design/backend/init_db.py', reloading
+2025-08-21 18:34:07,683 - werkzeug - INFO -  * Restarting with stat
+2025-08-21 18:34:09,604 - werkzeug - WARNING -  * Debugger is active!
+2025-08-21 18:34:09,614 - werkzeug - INFO -  * Debugger PIN: 391-894-698
+2025-08-21 18:34:10,470 - werkzeug - INFO -  * Detected change in '/Users/linzhiyuan/Documents/ZT/product/AI/AI_CRAFT/ai_flow_design/backend/init_db.py', reloading
+2025-08-21 18:34:10,673 - werkzeug - INFO -  * Restarting with stat
+2025-08-21 18:34:12,687 - werkzeug - WARNING -  * Debugger is active!
+2025-08-21 18:34:12,697 - werkzeug - INFO -  * Debugger PIN: 391-894-698
+2025-08-21 18:34:13,593 - werkzeug - INFO -  * Detected change in '/Users/linzhiyuan/Documents/ZT/product/AI/AI_CRAFT/ai_flow_design/backend/init_db.py', reloading
+2025-08-21 18:34:13,785 - werkzeug - INFO -  * Restarting with stat
+2025-08-21 18:34:15,915 - werkzeug - WARNING -  * Debugger is active!
+2025-08-21 18:34:15,930 - werkzeug - INFO -  * Debugger PIN: 391-894-698
+2025-08-21 18:34:16,756 - werkzeug - INFO -  * Detected change in '/Users/linzhiyuan/Documents/ZT/product/AI/AI_CRAFT/ai_flow_design/backend/init_db.py', reloading
+2025-08-21 18:34:16,942 - werkzeug - INFO -  * Restarting with stat
+2025-08-21 18:34:18,967 - werkzeug - WARNING -  * Debugger is active!
+2025-08-21 18:34:18,977 - werkzeug - INFO -  * Debugger PIN: 391-894-698
+2025-08-21 18:34:19,775 - werkzeug - INFO -  * Detected change in '/Users/linzhiyuan/Documents/ZT/product/AI/AI_CRAFT/ai_flow_design/backend/init_db.py', reloading
+2025-08-21 18:34:19,966 - werkzeug - INFO -  * Restarting with stat
+2025-08-21 18:34:22,160 - werkzeug - WARNING -  * Debugger is active!
+2025-08-21 18:34:22,172 - werkzeug - INFO -  * Debugger PIN: 391-894-698
+2025-08-21 18:50:17,632 - werkzeug - INFO -  * Detected change in '/Users/linzhiyuan/Documents/ZT/product/AI/AI_CRAFT/ai_flow_design/backend/services/flow_service.py', reloading
+2025-08-21 18:50:17,995 - werkzeug - INFO -  * Restarting with stat
+2025-08-21 18:50:20,475 - werkzeug - WARNING -  * Debugger is active!
+2025-08-21 18:50:20,488 - werkzeug - INFO -  * Debugger PIN: 391-894-698
+2025-08-21 18:50:26,709 - werkzeug - INFO -  * Detected change in '/Users/linzhiyuan/Documents/ZT/product/AI/AI_CRAFT/ai_flow_design/backend/models/database.py', reloading
+2025-08-21 18:50:27,240 - werkzeug - INFO -  * Restarting with stat
+2025-08-21 18:50:31,432 - werkzeug - WARNING -  * Debugger is active!
+2025-08-21 18:50:31,443 - werkzeug - INFO -  * Debugger PIN: 391-894-698
+2025-08-21 18:50:41,768 - werkzeug - INFO -  * Detected change in '/Users/linzhiyuan/Documents/ZT/product/AI/AI_CRAFT/ai_flow_design/backend/services/data_service.py', reloading
+2025-08-21 18:50:42,190 - werkzeug - INFO -  * Restarting with stat
+2025-08-21 18:50:44,251 - werkzeug - WARNING -  * Debugger is active!
+2025-08-21 18:50:44,261 - werkzeug - INFO -  * Debugger PIN: 391-894-698
+2025-08-21 18:52:43,942 - werkzeug - INFO -  * Detected change in '/Users/linzhiyuan/Documents/ZT/product/AI/AI_CRAFT/ai_flow_design/backend/app.py', reloading
+2025-08-21 18:52:44,255 - werkzeug - INFO -  * Restarting with stat
+2025-08-21 20:53:25,440 - werkzeug - INFO - [31m[1mWARNING: This is a development server. Do not use it in a production deployment. Use a production WSGI server instead.[0m
+ * Running on all addresses (0.0.0.0)
+ * Running on http://127.0.0.1:5001
+ * Running on http://192.168.30.82:5001
+2025-08-21 20:53:25,441 - werkzeug - INFO - [33mPress CTRL+C to quit[0m
+2025-08-21 20:53:25,441 - werkzeug - INFO -  * Restarting with stat
+2025-08-21 20:53:27,343 - werkzeug - WARNING -  * Debugger is active!
+2025-08-21 20:53:27,360 - werkzeug - INFO -  * Debugger PIN: 391-894-698
+2025-08-21 20:55:13,411 - werkzeug - INFO -  * Detected change in '/Users/linzhiyuan/Documents/ZT/product/AI/AI_CRAFT/ai_flow_design/backend/app.py', reloading
+2025-08-21 20:55:13,770 - werkzeug - INFO -  * Restarting with stat
+2025-08-21 20:55:16,183 - werkzeug - WARNING -  * Debugger is active!
+2025-08-21 20:55:16,195 - werkzeug - INFO -  * Debugger PIN: 391-894-698
+2025-08-21 20:56:11,446 - werkzeug - INFO -  * Detected change in '/Users/linzhiyuan/Documents/ZT/product/AI/AI_CRAFT/ai_flow_design/backend/routes/node_config.py', reloading
+2025-08-21 20:56:11,715 - werkzeug - INFO -  * Restarting with stat
+2025-08-21 20:56:14,393 - werkzeug - WARNING -  * Debugger is active!
+2025-08-21 20:56:14,407 - werkzeug - INFO -  * Debugger PIN: 391-894-698
+2025-08-21 21:01:11,980 - werkzeug - INFO -  * Detected change in '/Users/linzhiyuan/Documents/ZT/product/AI/AI_CRAFT/ai_flow_design/backend/models/base.py', reloading
+2025-08-21 21:01:12,331 - werkzeug - INFO -  * Restarting with stat
+2025-08-21 21:01:14,962 - werkzeug - WARNING -  * Debugger is active!
+2025-08-21 21:01:14,973 - werkzeug - INFO -  * Debugger PIN: 391-894-698
+2025-08-21 21:02:06,034 - werkzeug - INFO -  * Detected change in '/Users/linzhiyuan/Documents/ZT/product/AI/AI_CRAFT/ai_flow_design/backend/migrations/env.py', reloading
+2025-08-21 21:02:06,285 - werkzeug - INFO -  * Restarting with stat
+2025-08-21 21:02:08,205 - werkzeug - WARNING -  * Debugger is active!
+2025-08-21 21:02:08,216 - werkzeug - INFO -  * Debugger PIN: 391-894-698
+2025-08-21 22:37:04,855 - app - INFO - GET http://localhost:5001/api/node_config/node_config_tree - 127.0.0.1
+2025-08-21 22:37:04,887 - routes.node_config - ERROR - 获取节点配置树形结构失败: When initializing mapper Mapper[NodeConfigInfo(node_config_info)], expression 'NodeConfig.type_code == NodeConfigType.type_code' failed to locate a name ("name 'NodeConfig' is not defined"). If this is a class name, consider adding this relationship() to the <class 'models.node_config_info.NodeConfigInfo'> class after both dependent classes have been defined.
+2025-08-21 22:37:04,889 - werkzeug - INFO - 127.0.0.1 - - [21/Aug/2025 22:37:04] "[35m[1mGET /api/node_config/node_config_tree HTTP/1.1[0m" 500 -
+2025-08-21 22:38:02,147 - werkzeug - INFO -  * Detected change in '/Users/linzhiyuan/Documents/ZT/product/AI/AI_CRAFT/ai_flow_design/backend/models/node_config_info.py', reloading
+2025-08-21 22:38:02,651 - werkzeug - INFO -  * Restarting with stat
+2025-08-21 22:38:05,972 - werkzeug - WARNING -  * Debugger is active!
+2025-08-21 22:38:05,986 - werkzeug - INFO -  * Debugger PIN: 391-894-698
+2025-08-21 22:38:06,467 - app - INFO - GET http://localhost:5001/api/node_config/node_config_tree - 127.0.0.1
+2025-08-21 22:38:06,706 - routes.node_config - INFO - 获取节点配置树形结构成功，共 5 个类型节点
+2025-08-21 22:38:06,708 - werkzeug - INFO - 127.0.0.1 - - [21/Aug/2025 22:38:06] "GET /api/node_config/node_config_tree HTTP/1.1" 200 -
+2025-08-21 22:40:08,334 - app - INFO - GET http://localhost:5001/api/flows/list - 127.0.0.1
+2025-08-21 22:40:08,334 - services.flow_service - INFO - 已加载 0 个流程和 0 个模板
+2025-08-21 22:40:08,335 - werkzeug - INFO - 127.0.0.1 - - [21/Aug/2025 22:40:08] "GET /api/flows/list HTTP/1.1" 200 -
+2025-08-21 22:40:14,752 - app - INFO - GET http://localhost:5001/api/flows/list - 127.0.0.1
+2025-08-21 22:40:14,752 - services.flow_service - INFO - 已加载 0 个流程和 0 个模板
+2025-08-21 22:40:14,752 - werkzeug - INFO - 127.0.0.1 - - [21/Aug/2025 22:40:14] "GET /api/flows/list HTTP/1.1" 200 -
+2025-08-24 00:46:59,586 - werkzeug - INFO -  * Detected change in '/Users/linzhiyuan/Documents/ZT/product/AI/AI_CRAFT/ai_flow_design/backend/models/database.py', reloading
+2025-08-24 00:47:00,137 - werkzeug - INFO -  * Restarting with stat
+2025-08-24 00:47:03,034 - werkzeug - WARNING -  * Debugger is active!
+2025-08-24 00:47:03,046 - werkzeug - INFO -  * Debugger PIN: 391-894-698
+2025-08-24 00:47:22,461 - werkzeug - INFO -  * Detected change in '/Users/linzhiyuan/Documents/ZT/product/AI/AI_CRAFT/ai_flow_design/backend/models/database.py', reloading
+2025-08-24 00:47:22,725 - werkzeug - INFO -  * Restarting with stat

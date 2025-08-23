@@ -357,6 +357,10 @@ class DataService:
             logger.error(f"数据补全失败: {str(e)}")
             raise Exception(f"数据补全失败: {str(e)}")
     
+    def fill_missing_values(self, data_id, method='mean', columns=None):
+        """数据补全（别名方法，兼容API调用）"""
+        return self.fill_missing_data(data_id, strategy=method, columns=columns)
+    
     def clean_data(self, data_id, remove_duplicates=True, remove_outliers=False, outlier_method='iqr'):
         """数据清洗"""
         try:

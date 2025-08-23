@@ -535,7 +535,7 @@ class FlowService:
                 if not self.data_service:
                     raise Exception("数据服务未初始化")
                 data_id = self._get_input_data_id(node, execution_state)
-                return self.data_service.complete_data(
+                return self.data_service.fill_missing_values(
                     data_id,
                     resolved_params.get('method', 'mean'),
                     resolved_params.get('columns')
@@ -548,15 +548,14 @@ class FlowService:
                 return self.data_service.clean_data(
                     data_id,
                     resolved_params.get('remove_duplicates', True),
-                    resolved_params.get('handle_outliers', False),
-                    resolved_params.get('outlier_method', 'iqr')
+                    resolved_params.get('handle_outliers', False)
                 )
             
             elif node_type == 'train_test_split':
                 if not self.data_service:
                     raise Exception("数据服务未初始化")
                 data_id = self._get_input_data_id(node, execution_state)
-                return self.data_service.train_test_split(
+                return self.data_service.split_train_test(
                     data_id,
                     resolved_params.get('target_column'),
                     resolved_params.get('test_size', 0.2),
@@ -846,6 +845,48 @@ class FlowService:
         except Exception as e:
             logger.error(f"停止执行失败: {str(e)}")
             raise Exception(f"停止执行失败: {str(e)}")
+    
+    def execute_node(self, node_data, input_data=None):
+        """执行单个节点（API接口用）"""
+        try:
+            start_time = datetime.now()
+            
+            # 创建简化的执行状态
+            execution_state = {
+                'flow_data': {'nodes': [node_data], 'edges': []},
+                'results': {},
+                'node_states': {}
+            }
+            
+            # 如果有输入数据，将其添加到结果中
+            if input_data:
+                execution_state['results'].update(input_data)
+            
+            # 直接执行节点
+            result = self._execute_node_by_type(node_data, execution_state)
+            
+            end_time = datetime.now()
+            execution_time = (end_time - start_time).total_seconds()
+            
+            logger.info(f"节点执行成功: {node_data.get('id', 'unknown')}")
+            
+            return {
+                'node_id': node_data.get('id'),
+                'status': 'success',
+                'output_data': result,
+                'execution_time': execution_time,
+                'metrics': {}
+            }
+            
+        except Exception as e:
+            logger.error(f"节点执行失败: {str(e)}")
+            return {
+                'node_id': node_data.get('id'),
+                'status': 'error',
+                'error': str(e),
+                'execution_time': 0,
+                'metrics': {}
+            }
     
     def list_flows(self):
         """列出所有流程"""

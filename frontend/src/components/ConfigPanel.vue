@@ -13,8 +13,11 @@
         <div class="config-section">
           <h4>基本信息</h4>
           <el-form :model="nodeConfig" label-width="80px" size="small">
+            <el-form-item label="节点id">
+              <el-input v-model="nodeConfig.id" disabled @input="updateNodeConfig" placeholder="请输入节点id" />
+            </el-form-item>
             <el-form-item label="节点名称">
-              <el-input v-model="nodeConfig.name" @input="updateNodeConfig" placeholder="请输入节点名称" />
+              <el-input v-model="nodeConfig.name" disabled @input="updateNodeConfig" placeholder="请输入节点名称" />
             </el-form-item>
             <el-form-item label="节点类型">
               <el-input :value="nodeConfig.type" disabled />
@@ -252,6 +255,7 @@ const flowStore = useFlowStore();
 
 // 节点配置数据
 const nodeConfig = ref({
+  id: "",
   name: "",
   type: "",
   description: "",
@@ -307,6 +311,7 @@ watch(
   (newNode) => {
     if (newNode) {
       nodeConfig.value = {
+        id: newNode.id || "",
         name: newNode.text || "",
         type: newNode.data.type || "",
         description: newNode.data.description || "",
@@ -506,18 +511,14 @@ const selectFile = (param) => {
   input.type = "file";
   input.accept = param.accept || "*";
   input.multiple = param.multiple || false;
-
   input.onchange = (event) => {
     const files = event.target.files;
-    if (files && files.length > 0) {
-      if (param.multiple) {
-        nodeConfig.value.config[param.name] = Array.from(files)
-          .map((f) => f.name)
-          .join(", ");
-      } else {
-        nodeConfig.value.config[param.name] = files[0].name;
-      }
+    console.log(files, 'files');
+    if (files && files.length == 1) {
+      nodeConfig.value.config[param.name] = files[0].name;
       updateNodeConfig();
+    } else {
+      ElMessage.error("请选择一个文件");
     }
   };
 

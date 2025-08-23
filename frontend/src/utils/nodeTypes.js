@@ -35,7 +35,7 @@ export const DATA_IMPORT_NODES = [
     category: NODE_CATEGORIES.DATA_IMPORT,
     color: "#52c41a",
     inputs: [],
-    outputs: [{ name: "data", label: "DataFrame", type: "dataframe" }],
+    outputs: [{ name: "columnNames", label: "Array", type: "array" }, { name: "columns", label: "Array", type: "array" }, { name: "data", label: "DataFrame", type: "dataframe" }],
     config: {
       file_path: {
         type: "file",
@@ -43,7 +43,12 @@ export const DATA_IMPORT_NODES = [
         required: true,
         accept: ".xlsx,.xls",
       },
-      sheet_name: { type: "string", label: "工作表名", default: "0" },
+      sheet_name: { type: "string", label: "工作表名", required: true, default: "Sheet1" },
+      data_start_col: { type: "number", label: "数据起始列", required: true, default: 0 },
+      data_start_row: { type: "number", label: "数据起始行", required: true, default: 3 },
+      column_row: { type: "number", label: "标题行", required: true, default: 1 },
+      column_name_row: { type: "number", label: "标题名称行", default: 2 },
+
     },
   },
   {

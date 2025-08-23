@@ -124,7 +124,7 @@ export const flowApi = {
   importFlow(file) {
     const formData = new FormData();
     formData.append('file', file);
-    
+
     return upload('/flows/import', formData);
   },
 

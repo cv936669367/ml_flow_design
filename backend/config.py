@@ -1,0 +1,166 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""
+Application configuration settings.
+"""
+
+import os
+from typing import Optional
+
+
+class Config:
+    """
+    基础配置类
+    """
+
+    # Flask配置
+    SECRET_KEY = os.getenv("SECRET_KEY", "ai-flow-design-secret-key-2024")
+    DEBUG = os.getenv("DEBUG", "False").lower() == "true"
+
+    # 数据库配置
+    DB_HOST = os.getenv("DB_HOST", "localhost")
+    DB_PORT = os.getenv("DB_PORT", "5432")
+    DB_NAME = os.getenv("DB_NAME", "ai_flow_design")
+    DB_USER = os.getenv("DB_USER", "postgres")
+    DB_PASSWORD = os.getenv("DB_PASSWORD", "ai_flow_design")
+
+    # SQLAlchemy配置
+    SQLALCHEMY_DATABASE_URI = (
+        f"postgresql://{DB_USER}:{DB_PASSWORD}@{DB_HOST}:{DB_PORT}/{DB_NAME}"
+    )
+    SQLALCHEMY_TRACK_MODIFICATIONS = False
+    SQLALCHEMY_ENGINE_OPTIONS = {
+        "pool_size": 10,
+        "max_overflow": 20,
+        "pool_pre_ping": True,
+        "pool_recycle": 3600,
+    }
+
+    # 文件上传配置
+    UPLOAD_FOLDER = os.getenv("UPLOAD_FOLDER", "uploads")
+    MAX_CONTENT_LENGTH = int(os.getenv("MAX_CONTENT_LENGTH", 16 * 1024 * 1024))  # 16MB
+    ALLOWED_EXTENSIONS = {"csv", "xlsx", "xls", "json", "txt"}
+
+    # 数据存储配置
+    DATA_FOLDER = os.getenv("DATA_FOLDER", "data")
+    FLOWS_FOLDER = os.getenv("FLOWS_FOLDER", "flows")
+    MODELS_FOLDER = os.getenv("MODELS_FOLDER", "models")
+    VISUALIZATIONS_FOLDER = os.getenv("VISUALIZATIONS_FOLDER", "visualizations")
+
+    # 日志配置
+    LOG_LEVEL = os.getenv("LOG_LEVEL", "INFO")
+    LOG_FILE = os.getenv("LOG_FILE", "app.log")
+
+    # CORS配置
+    CORS_ORIGINS = os.getenv("CORS_ORIGINS", "*")
+
+    # 缓存配置
+    CACHE_TYPE = os.getenv("CACHE_TYPE", "simple")
+    CACHE_DEFAULT_TIMEOUT = int(os.getenv("CACHE_DEFAULT_TIMEOUT", 300))
+
+    # 任务队列配置
+    CELERY_BROKER_URL = os.getenv("CELERY_BROKER_URL", "redis://localhost:6379/0")
+    CELERY_RESULT_BACKEND = os.getenv(
+        "CELERY_RESULT_BACKEND", "redis://localhost:6379/0"
+    )
+
+    # API配置
+    API_VERSION = os.getenv("API_VERSION", "v1")
+    API_PREFIX = f"/api/{API_VERSION}"
+
+    # 分页配置
+    DEFAULT_PAGE_SIZE = int(os.getenv("DEFAULT_PAGE_SIZE", 20))
+    MAX_PAGE_SIZE = int(os.getenv("MAX_PAGE_SIZE", 100))
+
+    @staticmethod
+    def init_app(app):
+        """
+        初始化应用配置
+        """
+        pass
+
+
+class DevelopmentConfig(Config):
+    """
+    开发环境配置
+    """
+
+    DEBUG = True
+    SQLALCHEMY_ECHO = True
+    LOG_LEVEL = "DEBUG"
+
+
+class ProductionConfig(Config):
+    """
+    生产环境配置
+    """
+
+    DEBUG = False
+    SQLALCHEMY_ECHO = False
+
+
+class TestingConfig(Config):
+    """
+    测试环境配置
+    """
+
+    DEBUG = True
+    SQLALCHEMY_ECHO = True
+    LOG_LEVEL = "DEBUG"
+
+
+# 配置字典
+config = {
+    "development": DevelopmentConfig,
+    "production": ProductionConfig,
+    "testing": TestingConfig,
+    "default": DevelopmentConfig,
+}
+
+
+def get_config(config_name: Optional[str] = None) -> Config:
+    """
+    获取配置对象
+
+    Args:
+        config_name: 配置名称，如果为None则从环境变量获取
+
+    Returns:
+        配置对象
+    """
+    if config_name is None:
+        config_name = os.getenv("FLASK_ENV", "default")
+
+    return config.get(config_name, config["default"])
+
+
+# 数据库配置函数
+def get_database_config():
+    """
+    获取数据库配置
+    """
+    return {
+        "host": Config.DB_HOST,
+        "port": Config.DB_PORT,
+        "database": Config.DB_NAME,
+        "user": Config.DB_USER,
+        "password": Config.DB_PASSWORD,
+        "uri": Config.SQLALCHEMY_DATABASE_URI,
+    }
+
+
+# 创建目录函数
+def create_directories():
+    """
+    创建必要的目录
+    """
+    directories = [
+        Config.UPLOAD_FOLDER,
+        Config.DATA_FOLDER,
+        Config.FLOWS_FOLDER,
+        Config.MODELS_FOLDER,
+        Config.VISUALIZATIONS_FOLDER,
+    ]
+
+    for directory in directories:
+        os.makedirs(directory, exist_ok=True)

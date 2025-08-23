@@ -40,8 +40,7 @@
 
       <!-- 中央画布 -->
       <div class="center-canvas">
-        <FlowCanvasRelation ref="flowCanvasRef" @node-click="handleNodeClick" @edge-click="handleEdgeClick"
-          @canvas-click="handleCanvasClick" />
+        <FlowCanvasRelation ref="flowCanvasRef" />
       </div>
 
       <!-- 右侧配置面板 -->
@@ -161,19 +160,7 @@ const handleAddNode = (nodeData, position) => {
   }
 };
 
-const handleNodeClick = (node) => {
-  console.log("Node clicked:", node);
-  flowStore.selectNode(node);
-  console.log("Selected node after click:", flowStore.selectedNode);
-};
 
-const handleEdgeClick = (edge) => {
-  flowStore.selectEdge(edge);
-};
-
-const handleCanvasClick = () => {
-  flowStore.clearSelection();
-};
 
 // 面板切换函数
 const toggleLeftPanel = () => {
@@ -192,25 +179,20 @@ const handleExecuteNode = async (node) => {
   try {
     // 显示执行开始消息
     ElMessage.info(`开始执行节点: ${node.text}`);
-    
+    console.log(node, 'node')
     // 准备节点数据
-    const nodeData = {
-      id: node.id,
-      type: node.type,
-      config: node.config || {},
-      position: node.position || { x: 0, y: 0 }
-    };
-    
+    const nodeData = node
+
     // 获取输入数据（从连接的上游节点）
     const inputData = getNodeInputData(node);
-    
+
     // 调用后端API执行节点
     const result = await flowApi.executeNode(nodeData, inputData);
-    
+
     if (result.success) {
       // 执行成功
       ElMessage.success(`节点 ${node.text} 执行成功`);
-      
+
       // 更新节点状态
       const updatedNode = {
         ...node,
@@ -220,19 +202,19 @@ const handleExecuteNode = async (node) => {
         metrics: result.metrics,
         last_executed: new Date().toISOString()
       };
-      
+
       // 更新store中的节点
       flowStore.updateNode(updatedNode);
-      
+
       // 如果有输出数据，可以显示预览
       if (result.output_data && Object.keys(result.output_data).length > 0) {
         console.log('节点输出数据:', result.output_data);
       }
-      
+
     } else {
       // 执行失败
       ElMessage.error(`节点 ${node.text} 执行失败: ${result.error || '未知错误'}`);
-      
+
       // 更新节点状态为错误
       const updatedNode = {
         ...node,
@@ -240,14 +222,14 @@ const handleExecuteNode = async (node) => {
         error: result.error,
         last_executed: new Date().toISOString()
       };
-      
+
       flowStore.updateNode(updatedNode);
     }
-    
+
   } catch (error) {
     console.error('执行节点时发生错误:', error);
     ElMessage.error(`执行节点失败: ${error.message || '网络错误'}`);
-    
+
     // 更新节点状态为错误
     const updatedNode = {
       ...node,
@@ -255,7 +237,7 @@ const handleExecuteNode = async (node) => {
       error: error.message || '执行失败',
       last_executed: new Date().toISOString()
     };
-    
+
     flowStore.updateNode(updatedNode);
   }
 };
@@ -263,10 +245,10 @@ const handleExecuteNode = async (node) => {
 // 获取节点的输入数据
 const getNodeInputData = (node) => {
   const inputData = {};
-  
+
   // 获取连接到当前节点的边
   const incomingEdges = flowStore.edges.filter(edge => edge.target === node.id);
-  
+
   // 遍历每个输入连接
   incomingEdges.forEach(edge => {
     // 找到源节点
@@ -275,13 +257,13 @@ const getNodeInputData = (node) => {
       // 根据端口映射输入数据
       const inputPort = edge.targetPort || 'data';
       const outputPort = edge.sourcePort || 'data';
-      
+
       if (sourceNode.output_data[outputPort]) {
         inputData[inputPort] = sourceNode.output_data[outputPort];
       }
     }
   });
-  
+
   return inputData;
 };
 

@@ -35,7 +35,6 @@ import { useFlowStore } from "@/stores/flowStore";
 import { getNodeDefinition } from "@/utils/nodeTypes";
 import VipDemo4AIModel from "./VipDemo4AIModel.vue";
 
-const emit = defineEmits(["node-click", "edge-click", "canvas-click"]);
 
 // 组件引用
 const relationGraphRef = ref(null);
@@ -348,7 +347,6 @@ const handleNodeClick = (node, event) => {
     line.animation = refed ? 2 : undefined;
   });
   flowStore.selectNode(node);
-  emit("node-click", node);
 };
 
 // 处理连线点击
@@ -378,7 +376,6 @@ const handleCanvasClick = (event) => {
   elLines.forEach((line) => {
     line.animation = undefined;
   });
-  emit("canvas-click");
 };
 
 // 处理端口鼠标按下事件
