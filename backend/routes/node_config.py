@@ -10,9 +10,9 @@ import logging
 from datetime import datetime
 
 # 导入模型
-from models.node_config_type import NodeConfigType
+from models import NodeType
 from models.node_config_info import NodeConfigInfo
-from models.database import db
+from app import db
 
 node_config_bp = Blueprint("node_config", __name__)
 logger = logging.getLogger(__name__)
@@ -28,7 +28,7 @@ def get_node_config_tree():
     """
     try:
         # 查询所有正常状态的节点配置类型，按order排序
-        config_types = NodeConfigType.filter_by(status=1).order_by("order").all()
+        config_types = NodeType.query.filter_by(status=1).order_by("order").all()
 
         tree_data = []
 

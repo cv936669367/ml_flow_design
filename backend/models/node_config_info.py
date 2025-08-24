@@ -18,7 +18,7 @@ from sqlalchemy import Column, String, Text, ForeignKey, Index
 from sqlalchemy.orm import relationship
 from sqlalchemy.dialects.postgresql import JSON
 from .base import BaseModel
-from .node_config_type import NodeConfigType
+from .node_config_type import NodeType
 
 
 class NodeConfigInfo(BaseModel):
@@ -38,12 +38,12 @@ class NodeConfigInfo(BaseModel):
         String(50), nullable=False, unique=True, comment="节点配置编码，唯一标识"
     )
 
-    # 类型编码，关联节点配置类型表
-    type_code = Column(
-        String(50),
-        ForeignKey("node_config_type.type_code"),
+    # 节点类型ID，关联节点类型表
+    node_type_id = Column(
+        String(32),
+        ForeignKey("node_types.id"),
         nullable=False,
-        comment="节点类型编码，关联node_config_type表",
+        comment="节点类型ID，关联node_types表",
     )
 
     # 节点配置JSON数据
@@ -55,11 +55,11 @@ class NodeConfigInfo(BaseModel):
     # 配置标签
     tags = Column(Text, nullable=True, comment="配置标签，多个标签用逗号分隔")
 
-    # 关联节点配置类型
-    node_config_type = relationship(
-        "NodeConfigType",
-        foreign_keys=[type_code],
-        primaryjoin="NodeConfigInfo.type_code == NodeConfigType.type_code",
+    # 关联节点类型
+    node_type = relationship(
+        "NodeType",
+        foreign_keys=[node_type_id],
+        primaryjoin="NodeConfigInfo.node_type_id == NodeType.id",
     )
 
     def to_dict(self):
@@ -77,10 +77,10 @@ class NodeConfigInfo(BaseModel):
             result["config_data"] = self.config_data or {}
 
         # 添加节点类型信息
-        if self.node_config_type:
-            result["type_name"] = self.node_config_type.type_name
+        if self.node_type:
+            result["type_name"] = self.node_type.name
 
         return result
 
     def __repr__(self):
-        return f"<NodeConfig(id='{self.id}', config_code='{self.config_code}', type_code='{self.type_code}')>"
+        return f"<NodeConfig(id='{self.id}', config_code='{self.config_code}', node_type_id='{self.node_type_id}')>"

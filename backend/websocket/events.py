@@ -1,0 +1,519 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""
+WebSocket事件处理器，实现实时状态推送。
+"""
+
+import json
+import logging
+from typing import Dict, List, Set, Any
+from flask_socketio import SocketIO, emit, join_room, leave_room, disconnect
+from flask import request
+
+from utils.redis_manager import get_redis_manager
+from services.flow_execution_service import FlowExecutionService
+from services.flow_instance_service import FlowInstanceService
+
+logger = logging.getLogger(__name__)
+
+
+class WebSocketManager:
+    """
+    WebSocket管理器
+    
+    负责管理WebSocket连接、房间订阅和消息推送
+    """
+    
+    def __init__(self, socketio: SocketIO):
+        """
+        初始化WebSocket管理器
+        
+        Args:
+            socketio: SocketIO实例
+        """
+        self.socketio = socketio
+        self.redis_manager = get_redis_manager()
+        self.execution_service = FlowExecutionService()
+        self.instance_service = FlowInstanceService()
+        
+        # 连接管理
+        self.connections: Dict[str, Dict[str, Any]] = {}  # session_id -> connection_info
+        self.subscriptions: Dict[str, Set[str]] = {}  # room -> set of session_ids
+        
+        # 注册事件处理器
+        self._register_events()
+        
+        logger.info("WebSocket管理器初始化完成")
+    
+    def _register_events(self):
+        """
+        注册WebSocket事件处理器
+        """
+        
+        @self.socketio.on('connect')
+        def handle_connect():
+            """
+            处理客户端连接
+            """
+            session_id = request.sid
+            client_info = {
+                'session_id': session_id,
+                'connected_at': self._get_current_time(),
+                'subscriptions': set()
+            }
+            
+            self.connections[session_id] = client_info
+            
+            logger.info(f"客户端连接: {session_id}")
+            
+            # 发送连接确认
+            emit('connected', {
+                'session_id': session_id,
+                'message': '连接成功',
+                'timestamp': self._get_current_time()
+            })
+        
+        @self.socketio.on('disconnect')
+        def handle_disconnect():
+            """
+            处理客户端断开连接
+            """
+            session_id = request.sid
+            
+            if session_id in self.connections:
+                # 清理订阅
+                client_info = self.connections[session_id]
+                for room in client_info.get('subscriptions', set()):
+                    self._leave_room(session_id, room)
+                
+                # 移除连接记录
+                del self.connections[session_id]
+                
+                logger.info(f"客户端断开连接: {session_id}")
+        
+        @self.socketio.on('subscribe_flow')
+        def handle_subscribe_flow(data):
+            """
+            订阅流程执行状态
+            
+            Args:
+                data: {'instance_id': 'xxx', 'execution_id': 'xxx'}
+            """
+            session_id = request.sid
+            instance_id = data.get('instance_id')
+            execution_id = data.get('execution_id')
+            
+            if not instance_id:
+                emit('error', {'message': '缺少instance_id参数'})
+                return
+            
+            # 验证流程实例是否存在
+            instance = self.instance_service.get_instance(instance_id)
+            if not instance:
+                emit('error', {'message': '流程实例不存在'})
+                return
+            
+            # 加入房间
+            room = f"flow:{instance_id}"
+            if execution_id:
+                room = f"execution:{execution_id}"
+            
+            self._join_room(session_id, room)
+            
+            logger.info(f"客户端订阅流程: {session_id} -> {room}")
+            
+            # 发送当前状态
+            if execution_id:
+                current_status = self.execution_service.get_execution_status(execution_id)
+                if current_status:
+                    emit('flow_status_update', current_status)
+            
+            emit('subscribed', {
+                'room': room,
+                'message': '订阅成功',
+                'timestamp': self._get_current_time()
+            })
+        
+        @self.socketio.on('unsubscribe_flow')
+        def handle_unsubscribe_flow(data):
+            """
+            取消订阅流程执行状态
+            
+            Args:
+                data: {'instance_id': 'xxx', 'execution_id': 'xxx'}
+            """
+            session_id = request.sid
+            instance_id = data.get('instance_id')
+            execution_id = data.get('execution_id')
+            
+            room = f"flow:{instance_id}" if instance_id else None
+            if execution_id:
+                room = f"execution:{execution_id}"
+            
+            if room:
+                self._leave_room(session_id, room)
+                
+                logger.info(f"客户端取消订阅流程: {session_id} -> {room}")
+                
+                emit('unsubscribed', {
+                    'room': room,
+                    'message': '取消订阅成功',
+                    'timestamp': self._get_current_time()
+                })
+        
+        @self.socketio.on('subscribe_node')
+        def handle_subscribe_node(data):
+            """
+            订阅节点执行状态
+            
+            Args:
+                data: {'node_id': 'xxx', 'execution_id': 'xxx'}
+            """
+            session_id = request.sid
+            node_id = data.get('node_id')
+            execution_id = data.get('execution_id')
+            
+            if not node_id or not execution_id:
+                emit('error', {'message': '缺少node_id或execution_id参数'})
+                return
+            
+            # 加入房间
+            room = f"node:{execution_id}:{node_id}"
+            self._join_room(session_id, room)
+            
+            logger.info(f"客户端订阅节点: {session_id} -> {room}")
+            
+            # 发送当前状态
+            current_status = self.redis_manager.get_node_status(node_id, execution_id)
+            if current_status:
+                emit('node_status_update', {
+                    'node_id': node_id,
+                    'execution_id': execution_id,
+                    **current_status
+                })
+            
+            emit('subscribed', {
+                'room': room,
+                'message': '订阅成功',
+                'timestamp': self._get_current_time()
+            })
+        
+        @self.socketio.on('unsubscribe_node')
+        def handle_unsubscribe_node(data):
+            """
+            取消订阅节点执行状态
+            
+            Args:
+                data: {'node_id': 'xxx', 'execution_id': 'xxx'}
+            """
+            session_id = request.sid
+            node_id = data.get('node_id')
+            execution_id = data.get('execution_id')
+            
+            if node_id and execution_id:
+                room = f"node:{execution_id}:{node_id}"
+                self._leave_room(session_id, room)
+                
+                logger.info(f"客户端取消订阅节点: {session_id} -> {room}")
+                
+                emit('unsubscribed', {
+                    'room': room,
+                    'message': '取消订阅成功',
+                    'timestamp': self._get_current_time()
+                })
+        
+        @self.socketio.on('get_execution_status')
+        def handle_get_execution_status(data):
+            """
+            获取执行状态
+            
+            Args:
+                data: {'execution_id': 'xxx'}
+            """
+            execution_id = data.get('execution_id')
+            
+            if not execution_id:
+                emit('error', {'message': '缺少execution_id参数'})
+                return
+            
+            status = self.execution_service.get_execution_status(execution_id)
+            if status:
+                emit('execution_status_response', status)
+            else:
+                emit('error', {'message': '执行记录不存在'})
+        
+        @self.socketio.on('get_node_status')
+        def handle_get_node_status(data):
+            """
+            获取节点状态
+            
+            Args:
+                data: {'node_id': 'xxx', 'execution_id': 'xxx'}
+            """
+            node_id = data.get('node_id')
+            execution_id = data.get('execution_id')
+            
+            if not node_id or not execution_id:
+                emit('error', {'message': '缺少node_id或execution_id参数'})
+                return
+            
+            status = self.redis_manager.get_node_status(node_id, execution_id)
+            if status:
+                emit('node_status_response', {
+                    'node_id': node_id,
+                    'execution_id': execution_id,
+                    **status
+                })
+            else:
+                emit('error', {'message': '节点状态不存在'})
+    
+    def _join_room(self, session_id: str, room: str):
+        """
+        加入房间
+        
+        Args:
+            session_id: 会话ID
+            room: 房间名
+        """
+        join_room(room)
+        
+        # 更新连接信息
+        if session_id in self.connections:
+            self.connections[session_id]['subscriptions'].add(room)
+        
+        # 更新订阅信息
+        if room not in self.subscriptions:
+            self.subscriptions[room] = set()
+        self.subscriptions[room].add(session_id)
+    
+    def _leave_room(self, session_id: str, room: str):
+        """
+        离开房间
+        
+        Args:
+            session_id: 会话ID
+            room: 房间名
+        """
+        leave_room(room)
+        
+        # 更新连接信息
+        if session_id in self.connections:
+            self.connections[session_id]['subscriptions'].discard(room)
+        
+        # 更新订阅信息
+        if room in self.subscriptions:
+            self.subscriptions[room].discard(session_id)
+            if not self.subscriptions[room]:
+                del self.subscriptions[room]
+    
+    def _get_current_time(self) -> str:
+        """
+        获取当前时间字符串
+        
+        Returns:
+            ISO格式时间字符串
+        """
+        from datetime import datetime
+        return datetime.utcnow().isoformat()
+    
+    # ==================== 消息推送方法 ====================
+    
+    def broadcast_flow_status_update(self, execution_id: str, status_data: Dict[str, Any]):
+        """
+        广播流程状态更新
+        
+        Args:
+            execution_id: 执行ID
+            status_data: 状态数据
+        """
+        try:
+            room = f"execution:{execution_id}"
+            
+            # 添加时间戳
+            message = {
+                'execution_id': execution_id,
+                'timestamp': self._get_current_time(),
+                **status_data
+            }
+            
+            self.socketio.emit('flow_status_update', message, room=room)
+            
+            logger.debug(f"广播流程状态更新: {execution_id} -> {status_data.get('status')}")
+            
+        except Exception as e:
+            logger.error(f"广播流程状态更新失败: {str(e)}")
+    
+    def broadcast_node_status_update(self, node_id: str, execution_id: str, status_data: Dict[str, Any]):
+        """
+        广播节点状态更新
+        
+        Args:
+            node_id: 节点ID
+            execution_id: 执行ID
+            status_data: 状态数据
+        """
+        try:
+            room = f"node:{execution_id}:{node_id}"
+            
+            # 添加时间戳
+            message = {
+                'node_id': node_id,
+                'execution_id': execution_id,
+                'timestamp': self._get_current_time(),
+                **status_data
+            }
+            
+            self.socketio.emit('node_status_update', message, room=room)
+            
+            logger.debug(f"广播节点状态更新: {node_id} -> {status_data.get('status')}")
+            
+        except Exception as e:
+            logger.error(f"广播节点状态更新失败: {str(e)}")
+    
+    def broadcast_execution_log(self, execution_id: str, log_data: Dict[str, Any]):
+        """
+        广播执行日志
+        
+        Args:
+            execution_id: 执行ID
+            log_data: 日志数据
+        """
+        try:
+            room = f"execution:{execution_id}"
+            
+            message = {
+                'execution_id': execution_id,
+                'timestamp': self._get_current_time(),
+                **log_data
+            }
+            
+            self.socketio.emit('execution_log', message, room=room)
+            
+            logger.debug(f"广播执行日志: {execution_id}")
+            
+        except Exception as e:
+            logger.error(f"广播执行日志失败: {str(e)}")
+    
+    def broadcast_node_log(self, node_id: str, execution_id: str, log_data: Dict[str, Any]):
+        """
+        广播节点日志
+        
+        Args:
+            node_id: 节点ID
+            execution_id: 执行ID
+            log_data: 日志数据
+        """
+        try:
+            room = f"node:{execution_id}:{node_id}"
+            
+            message = {
+                'node_id': node_id,
+                'execution_id': execution_id,
+                'timestamp': self._get_current_time(),
+                **log_data
+            }
+            
+            self.socketio.emit('node_log', message, room=room)
+            
+            logger.debug(f"广播节点日志: {node_id}")
+            
+        except Exception as e:
+            logger.error(f"广播节点日志失败: {str(e)}")
+    
+    def send_error_message(self, session_id: str, error_message: str):
+        """
+        发送错误消息给特定客户端
+        
+        Args:
+            session_id: 会话ID
+            error_message: 错误消息
+        """
+        try:
+            self.socketio.emit('error', {
+                'message': error_message,
+                'timestamp': self._get_current_time()
+            }, room=session_id)
+            
+        except Exception as e:
+            logger.error(f"发送错误消息失败: {str(e)}")
+    
+    def get_connection_stats(self) -> Dict[str, Any]:
+        """
+        获取连接统计信息
+        
+        Returns:
+            连接统计信息
+        """
+        return {
+            'total_connections': len(self.connections),
+            'total_subscriptions': len(self.subscriptions),
+            'rooms': list(self.subscriptions.keys()),
+            'connections': {
+                session_id: {
+                    'connected_at': info['connected_at'],
+                    'subscription_count': len(info['subscriptions'])
+                }
+                for session_id, info in self.connections.items()
+            }
+        }
+    
+    def cleanup_inactive_connections(self):
+        """
+        清理非活跃连接
+        """
+        try:
+            # 这里可以实现清理逻辑，比如检查连接是否还活跃
+            # 由于SocketIO会自动处理断开的连接，这里主要是清理数据结构
+            
+            inactive_sessions = []
+            for session_id in self.connections:
+                # 检查连接是否还存在（这里简化处理）
+                # 实际项目中可能需要更复杂的检查逻辑
+                pass
+            
+            for session_id in inactive_sessions:
+                if session_id in self.connections:
+                    # 清理订阅
+                    client_info = self.connections[session_id]
+                    for room in client_info.get('subscriptions', set()):
+                        self._leave_room(session_id, room)
+                    
+                    # 移除连接记录
+                    del self.connections[session_id]
+            
+            if inactive_sessions:
+                logger.info(f"清理非活跃连接: {len(inactive_sessions)} 个")
+                
+        except Exception as e:
+            logger.error(f"清理非活跃连接失败: {str(e)}")
+
+
+# 全局WebSocket管理器实例
+websocket_manager = None
+
+
+def init_websocket(socketio: SocketIO) -> WebSocketManager:
+    """
+    初始化WebSocket管理器
+    
+    Args:
+        socketio: SocketIO实例
+        
+    Returns:
+        WebSocket管理器实例
+    """
+    global websocket_manager
+    websocket_manager = WebSocketManager(socketio)
+    return websocket_manager
+
+
+def get_websocket_manager() -> WebSocketManager:
+    """
+    获取WebSocket管理器实例
+    
+    Returns:
+        WebSocket管理器实例
+    """
+    if websocket_manager is None:
+        raise RuntimeError("WebSocket管理器未初始化，请先调用init_websocket()")
+    return websocket_manager

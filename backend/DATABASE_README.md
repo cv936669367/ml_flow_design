@@ -8,14 +8,14 @@
 
 所有数据表都继承自 `BaseModel`，包含以下公共字段：
 
-- `id`: 主键，32位小写UUID
-- `create_time`: 创建时间
-- `create_by`: 创建人ID
-- `update_by`: 更新人ID
-- `update_time`: 更新时间
-- `status`: 状态（1-正常，0-删除，2-禁用）
-- `desc`: 描述信息
-- `order`: 排序字段
+-   `id`: 主键，32 位小写 UUID
+-   `create_time`: 创建时间
+-   `create_by`: 创建人 ID
+-   `update_by`: 更新人 ID
+-   `update_time`: 更新时间
+-   `status`: 状态（1-正常，0-删除，2-禁用）
+-   `desc`: 描述信息
+-   `order`: 排序字段
 
 ### 数据表结构
 
@@ -111,7 +111,8 @@ CREATE TABLE data_storages (
 
 ## Flask-Migrate 数据库迁移
 
-本项目使用 Flask-Migrate 进行数据库版本控制和迁移管理。Flask-Migrate 是基于 Alembic 的 Flask 扩展，提供了强大的数据库迁移功能。
+本项目使用 Flask-Migrate 进行数据库版本控制和迁移管理。Flask-Migrate 是基于 Alembic 的 Flask 扩展，提供了强大的数据库迁
+移功能。
 
 ### 迁移命令
 
@@ -316,7 +317,7 @@ python init_db.py reset
 ### 基本使用
 
 ```python
-from models.database import init_db, get_db_session
+from app import init_db, get_db_session
 from models.node_config_type import NodeConfigType
 from models.node_config import NodeConfig
 from models.flow import Flow
@@ -329,10 +330,10 @@ db = init_db()
 with get_db_session() as session:
     # 查询节点配置类型
     node_types = NodeConfigType.get_enabled_types(session)
-    
+
     # 根据类型编码获取配置
     csv_configs = NodeConfig.get_by_type_code(session, 'csv_import')
-    
+
     # 创建新流程
     flow = Flow(
         flow_name='测试流程',

@@ -58,11 +58,27 @@ class Config:
     CACHE_TYPE = os.getenv("CACHE_TYPE", "simple")
     CACHE_DEFAULT_TIMEOUT = int(os.getenv("CACHE_DEFAULT_TIMEOUT", 300))
 
+    # Redis配置
+    REDIS_HOST = os.getenv("REDIS_HOST", "localhost")
+    REDIS_PORT = int(os.getenv("REDIS_PORT", 6379))
+    REDIS_PASSWORD = os.getenv("REDIS_PASSWORD", None)
+    REDIS_DB_TASK_QUEUE = int(os.getenv("REDIS_DB_TASK_QUEUE", 0))  # 任务队列
+    REDIS_DB_TASK_STATUS = int(os.getenv("REDIS_DB_TASK_STATUS", 1))  # 任务状态
+    REDIS_DB_FLOW_VARIABLES = int(os.getenv("REDIS_DB_FLOW_VARIABLES", 2))  # 流程变量池
+    REDIS_DB_DISTRIBUTED_LOCKS = int(os.getenv("REDIS_DB_DISTRIBUTED_LOCKS", 3))  # 分布式锁
+    
     # 任务队列配置
-    CELERY_BROKER_URL = os.getenv("CELERY_BROKER_URL", "redis://localhost:6379/0")
+    CELERY_BROKER_URL = os.getenv("CELERY_BROKER_URL", f"redis://{REDIS_HOST}:{REDIS_PORT}/{REDIS_DB_TASK_QUEUE}")
     CELERY_RESULT_BACKEND = os.getenv(
-        "CELERY_RESULT_BACKEND", "redis://localhost:6379/0"
+        "CELERY_RESULT_BACKEND", f"redis://{REDIS_HOST}:{REDIS_PORT}/{REDIS_DB_TASK_QUEUE}"
     )
+    
+    # WebSocket配置
+    WEBSOCKET_ENABLED = os.getenv("WEBSOCKET_ENABLED", "True").lower() == "true"
+    WEBSOCKET_CORS_ALLOWED_ORIGINS = os.getenv("WEBSOCKET_CORS_ALLOWED_ORIGINS", "*")
+    WEBSOCKET_PING_TIMEOUT = int(os.getenv("WEBSOCKET_PING_TIMEOUT", 60))
+    WEBSOCKET_PING_INTERVAL = int(os.getenv("WEBSOCKET_PING_INTERVAL", 25))
+    WEBSOCKET_MAX_CONNECTIONS = int(os.getenv("WEBSOCKET_MAX_CONNECTIONS", 1000))
 
     # API配置
     API_VERSION = os.getenv("API_VERSION", "v1")
@@ -71,6 +87,19 @@ class Config:
     # 分页配置
     DEFAULT_PAGE_SIZE = int(os.getenv("DEFAULT_PAGE_SIZE", 20))
     MAX_PAGE_SIZE = int(os.getenv("MAX_PAGE_SIZE", 100))
+    
+    # 执行配置
+    MAX_CONCURRENT_EXECUTIONS = int(os.getenv("MAX_CONCURRENT_EXECUTIONS", 10))
+    EXECUTION_TIMEOUT = int(os.getenv("EXECUTION_TIMEOUT", 3600))  # 1小时
+    NODE_EXECUTION_TIMEOUT = int(os.getenv("NODE_EXECUTION_TIMEOUT", 300))  # 5分钟
+    
+    # 锁配置
+    LOCK_TIMEOUT = int(os.getenv("LOCK_TIMEOUT", 300))  # 5分钟
+    LOCK_RETRY_DELAY = float(os.getenv("LOCK_RETRY_DELAY", 0.1))  # 100毫秒
+    
+    # 清理配置
+    CLEANUP_INTERVAL = int(os.getenv("CLEANUP_INTERVAL", 3600))  # 1小时
+    EXECUTION_RETENTION_DAYS = int(os.getenv("EXECUTION_RETENTION_DAYS", 30))  # 30天
 
     @staticmethod
     def init_app(app):
@@ -146,6 +175,36 @@ def get_database_config():
         "user": Config.DB_USER,
         "password": Config.DB_PASSWORD,
         "uri": Config.SQLALCHEMY_DATABASE_URI,
+    }
+
+
+# Redis配置函数
+def get_redis_config():
+    """
+    获取Redis配置
+    """
+    return {
+        "host": Config.REDIS_HOST,
+        "port": Config.REDIS_PORT,
+        "password": Config.REDIS_PASSWORD,
+        "db_task_queue": Config.REDIS_DB_TASK_QUEUE,
+        "db_task_status": Config.REDIS_DB_TASK_STATUS,
+        "db_flow_variables": Config.REDIS_DB_FLOW_VARIABLES,
+        "db_distributed_locks": Config.REDIS_DB_DISTRIBUTED_LOCKS,
+    }
+
+
+# WebSocket配置函数
+def get_websocket_config():
+    """
+    获取WebSocket配置
+    """
+    return {
+        "enabled": Config.WEBSOCKET_ENABLED,
+        "cors_allowed_origins": Config.WEBSOCKET_CORS_ALLOWED_ORIGINS,
+        "ping_timeout": Config.WEBSOCKET_PING_TIMEOUT,
+        "ping_interval": Config.WEBSOCKET_PING_INTERVAL,
+        "max_connections": Config.WEBSOCKET_MAX_CONNECTIONS,
     }
 
 
