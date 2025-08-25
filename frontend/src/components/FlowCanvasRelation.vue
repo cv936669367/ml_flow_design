@@ -4,7 +4,8 @@
       :on-line-click="handleLineClick" :on-canvas-click="handleCanvasClick" @drop="handleDrop"
       @dragover="handleDragOver">
       <template #node="{ node }">
-        <VipDemo4AIModel :node="node" :dataTypeColorMap="dataTypeColorMap" @port-mousedown="handlePortMouseDown" />
+        <VipDemo4AIModel :node="node" :dataTypeColorMap="dataTypeColorMap" :disabled="props.disabled"
+          @port-mousedown="handlePortMouseDown" @execute-node="handleNodeSlotEvent" />
       </template>
       <template #graph-plug>
         <RGMiniView width="300px" height="130px" position="tr" />
@@ -28,13 +29,20 @@ import { ElMessage } from "element-plus";
 import {
   RelationGraph,
   RGMiniView,
-  RGEditingReferenceLine
+  RGEditingReferenceLine,
 } from "relation-graph-vue3";
 
 import { useFlowStore } from "@/stores/flowStore";
 import { getNodeDefinition } from "@/utils/nodeTypes";
 import VipDemo4AIModel from "./VipDemo4AIModel.vue";
 
+// 接收props
+const props = defineProps({
+  disabled: {
+    type: Boolean,
+    default: false,
+  },
+});
 
 // 组件引用
 const relationGraphRef = ref(null);
@@ -64,7 +72,7 @@ const graphOptions = computed(() => ({
   defaultJunctionPoint: "border",
   backgroundColor: "transparent",
   defaultNodeColor: "#404040",
-  defaultNodeBorderColor: "#666666",
+  // defaultNodeBorderColor: "#666666",
   defaultLineColor: "#0b8ee1",
   defaultLineWidth: 2,
   defaultLineMarker: {
@@ -80,6 +88,7 @@ const graphOptions = computed(() => ({
   defaultNodeHeight: 120,
   layout: {
     layoutName: "fixed",
+    distance_coefficient: 0.3,
   },
   allowSwitchLineShape: false,
   allowSwitchJunctionPoint: false,
@@ -227,6 +236,8 @@ const updateGraph = async () => {
   try {
     const graphInstance = relationGraphRef.value.getInstance();
     await graphInstance.setJsonData(graphData.value);
+    await graphInstance.moveToCenter(); // 根据节点分布找到画面中心并居中
+    await graphInstance.zoomToFit(); // 缩放到合适大小，以让所有节点可以在可见区域展示
   } catch (error) {
     console.error("更新图数据失败:", error);
   }
@@ -340,18 +351,20 @@ const handleDragOver = (event) => {
 // 处理节点点击
 const handleNodeClick = (node, event) => {
   const graphInstance = relationGraphRef.value.getInstance();
+  console.log("graphInstance:", relationGraphRef.value);
   const elLines = graphInstance.getElementLines();
   elLines.forEach((line) => {
     const keywords = `_${node.id}-`;
     const refed = line.from.includes(keywords) || line.to.includes(keywords);
     line.animation = refed ? 2 : undefined;
   });
+  // 即使在执行状态下也允许选择节点查看状态
   flowStore.selectNode(node);
 };
 
 // 处理连线点击
 const handleLineClick = (line, link, event) => {
-  console.log(line, link, 'line, link')
+  console.log(line, link, "line, link");
 
   // 启用relation-graph内置的连线选中视觉效果
   if (relationGraphRef.value) {
@@ -359,6 +372,7 @@ const handleLineClick = (line, link, event) => {
     graphInstance.setEditingLine(line, link);
   }
 
+  // 即使在执行状态下也允许选择连线查看信息
   const edge = flowStore.edges.find((e) => e.id === line.id);
   if (edge) {
     flowStore.selectEdge(edge);
@@ -366,10 +380,9 @@ const handleLineClick = (line, link, event) => {
   }
 };
 
-
 // 处理画布点击
 const handleCanvasClick = (event) => {
-  // 清除所有选中状态
+  // 即使在执行状态下也允许清除选择
   flowStore.clearSelection();
   const graphInstance = relationGraphRef.value.getInstance();
   const elLines = graphInstance.getElementLines();
@@ -380,6 +393,11 @@ const handleCanvasClick = (event) => {
 
 // 处理端口鼠标按下事件
 const handlePortMouseDown = ({ event, node, port, portType }) => {
+  // 检查是否被禁用
+  if (props.disabled) {
+    ElMessage.warning("流程执行中，无法创建连线");
+    return;
+  }
 
   // 强制阻止所有默认行为和事件传播
   event.preventDefault();
@@ -403,7 +421,6 @@ const handlePortMouseDown = ({ event, node, port, portType }) => {
   connectionState.currentX = event.clientX;
   connectionState.currentY = event.clientY;
 
-
   // 添加全局鼠标事件监听
   document.addEventListener("mousemove", handleConnectionMouseMove, {
     capture: true,
@@ -425,7 +442,6 @@ const handleConnectionMouseMove = (event) => {
 
 // 处理连线拖拽结束
 const handleConnectionMouseUp = (event) => {
-
   if (!connectionState.isDragging) return;
 
   // 查找目标端口
@@ -437,7 +453,6 @@ const handleConnectionMouseUp = (event) => {
     const targetNodeId = targetPortElement.dataset.node;
     const targetPortName = targetPortElement.dataset.port;
     const targetNode = flowStore.nodes.find((n) => n.id === targetNodeId);
-
 
     if (
       targetNode &&
@@ -481,7 +496,6 @@ const handleConnectionMouseUp = (event) => {
           connectionType: edge.connectionType || "data",
         },
       };
-
 
       const graphInstance = relationGraphRef.value.getInstance();
 
@@ -539,42 +553,126 @@ const validateConnection = (connectionState, targetNode, targetPortName) => {
 
   // 不能连接到自己
   if (connectionState.startNode.id === targetNode.id) {
-    console.log("连接失败: 不能连接到同一个节点");
+    ElMessage.error("不能连接到同一个节点");
+    return false;
+  }
+
+  const startNodeDef = getNodeDefinition(connectionState.startNode.data.type);
+  const targetNodeDef = getNodeDefinition(targetNode.data.type);
+
+  if (!startNodeDef || !targetNodeDef) {
+    ElMessage.error("节点类型定义不存在");
     return false;
   }
 
   // 输出端口只能连接到输入端口
   if (connectionState.startPortType === "output") {
-    const targetNodeDef = getNodeDefinition(targetNode.data.type);
-    console.log("目标节点定义:", targetNodeDef);
-    const targetPort = targetNodeDef?.inputs?.find(
+    const sourcePort = startNodeDef.outputs?.find(
+      (p) => p.name === connectionState.startPort.name,
+    );
+    const targetPort = targetNodeDef.inputs?.find(
       (p) => p.name === targetPortName,
     );
-    console.log("找到的目标端口:", targetPort);
-    if (!targetPort) {
-      console.log("连接失败: 目标端口不是输入端口或不存在");
+
+    if (!sourcePort) {
+      ElMessage.error("源端口不存在");
       return false;
     }
+
+    if (!targetPort) {
+      ElMessage.error("目标端口不是输入端口或不存在");
+      return false;
+    }
+
+    // 检查数据类型兼容性
+    if (!isDataTypeCompatible(sourcePort.type, targetPort.type)) {
+      ElMessage.error(
+        `数据类型不兼容：${sourcePort.type} 无法连接到 ${targetPort.type}`,
+      );
+      return false;
+    }
+
+    // 检查是否已存在连接到该输入端口（除非是特殊节点）
+    if (!isSpecialNode(targetNode.data.type)) {
+      const existingConnection = flowStore.edges.find(
+        (edge) => edge.to === targetNode.id && edge.toPort === targetPortName,
+      );
+      if (existingConnection) {
+        ElMessage.error("该输入端口已有连接，请先删除现有连接");
+        return false;
+      }
+    }
+
     return true;
   }
 
   // 输入端口只能连接到输出端口
   if (connectionState.startPortType === "input") {
-    const targetNodeDef = getNodeDefinition(targetNode.data.type);
-    console.log("目标节点定义:", targetNodeDef);
-    const targetPort = targetNodeDef?.outputs?.find(
+    const sourcePort = startNodeDef.inputs?.find(
+      (p) => p.name === connectionState.startPort.name,
+    );
+    const targetPort = targetNodeDef.outputs?.find(
       (p) => p.name === targetPortName,
     );
-    console.log("找到的目标端口:", targetPort);
-    if (!targetPort) {
-      console.log("连接失败: 目标端口不是输出端口或不存在");
+
+    if (!sourcePort) {
+      ElMessage.error("源端口不存在");
       return false;
     }
+
+    if (!targetPort) {
+      ElMessage.error("目标端口不是输出端口或不存在");
+      return false;
+    }
+
+    // 检查数据类型兼容性
+    if (!isDataTypeCompatible(targetPort.type, sourcePort.type)) {
+      ElMessage.error(
+        `数据类型不兼容：${targetPort.type} 无法连接到 ${sourcePort.type}`,
+      );
+      return false;
+    }
+
     return true;
   }
 
-  console.log("连接失败: 未知的端口类型");
+  ElMessage.error("未知的端口类型");
   return false;
+};
+
+// 检查数据类型兼容性
+const isDataTypeCompatible = (sourceType, targetType) => {
+  // 相同类型直接兼容
+  if (sourceType === targetType) {
+    return true;
+  }
+
+  // 定义类型兼容性规则
+  const compatibilityRules = {
+    // dataframe 可以连接到任何接受数据的端口
+    dataframe: ["dataframe", "array", "data"],
+    // array 可以连接到 dataframe 和 array
+    array: ["array", "dataframe"],
+    // model 只能连接到 model
+    model: ["model"],
+    // optimization_result 可以连接到 number 和 optimization_result
+    optimization_result: ["optimization_result", "number"],
+    // number 可以连接到 number 和 optimization_result
+    number: ["number", "optimization_result"],
+    // string 只能连接到 string
+    string: ["string"],
+    // 通用数据类型
+    data: ["data", "dataframe", "array"],
+  };
+
+  const compatibleTypes = compatibilityRules[sourceType] || [sourceType];
+  return compatibleTypes.includes(targetType);
+};
+
+// 检查是否为特殊节点（允许多连接）
+const isSpecialNode = (nodeType) => {
+  const specialNodes = ["table_view", "chart_view"];
+  return specialNodes.includes(nodeType);
 };
 
 // 简化的选中节点监听 - 避免频繁DOM操作
@@ -610,6 +708,15 @@ onMounted(async () => {
   updateGraph();
 });
 
+// 处理节点组件事件
+const handleNodeSlotEvent = (eventData) => {
+  // 向上传递执行节点事件
+  emit("execute-node", eventData);
+};
+
+// 定义emits
+const emit = defineEmits(["execute-node"]);
+
 // 暴露方法给父组件
 defineExpose({
   refreshGraph,
@@ -623,6 +730,17 @@ defineExpose({
   background: #1a1a1a;
   position: relative;
   overflow: hidden;
+  /* 禁用文本选择 - 解决拖拽时文本被选中的问题 */
+  -webkit-user-select: none;
+  -moz-user-select: none;
+  -ms-user-select: none;
+  user-select: none;
+  /* 禁用拖拽选择 */
+  -webkit-user-drag: none;
+  -khtml-user-drag: none;
+  -moz-user-drag: none;
+  -o-user-drag: none;
+  user-drag: none;
 }
 
 /* Modify the style when a line is selected: */
@@ -630,5 +748,39 @@ defineExpose({
   .c-rg-line-checked {
     stroke: rgb(255 24 24) !important;
   }
+
+  /* 禁用整个图形区域的文本选择 */
+  -webkit-user-select: none;
+  -moz-user-select: none;
+  -ms-user-select: none;
+  user-select: none;
+
+  /* 禁用所有子元素的文本选择 */
+  * {
+    -webkit-user-select: none;
+    -moz-user-select: none;
+    -ms-user-select: none;
+    user-select: none;
+    -webkit-user-drag: none;
+    -khtml-user-drag: none;
+    -moz-user-drag: none;
+    -o-user-drag: none;
+    user-drag: none;
+  }
+
+  /* 允许输入框和可编辑元素的文本选择 */
+  input,
+  textarea,
+  [contenteditable="true"] {
+    -webkit-user-select: text !important;
+    -moz-user-select: text !important;
+    -ms-user-select: text !important;
+    user-select: text !important;
+  }
+}
+
+::v-deep(.relation-graph .rel-node-checked) {
+  transition: background-color .2s ease, outline .2s ease, color .2s ease, -webkit-box-shadow .2s ease;
+  box-shadow: 0 0 0 3px #8547bf;
 }
 </style>

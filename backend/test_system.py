@@ -30,7 +30,7 @@ def test_imports():
         logger.info("✓ 配置模块导入成功")
 
         # 测试数据库模块
-        from app import db
+        from models import db
         from models import (
             FlowInstance,
             FlowNode,

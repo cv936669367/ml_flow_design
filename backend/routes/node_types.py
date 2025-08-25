@@ -9,8 +9,7 @@ from flask import Blueprint, request, jsonify
 from marshmallow import Schema, fields, ValidationError
 from typing import Dict, Any
 
-from models import NodeType
-from app import db
+from models import NodeType, db
 from utils.response import success_response, error_response
 from utils.auth import require_auth  # 假设有认证装饰器
 

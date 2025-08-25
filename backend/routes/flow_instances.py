@@ -16,7 +16,9 @@ from utils.auth import require_auth  # 假设有认证装饰器
 logger = logging.getLogger(__name__)
 
 # 创建蓝图
-flow_instances_bp = Blueprint('flow_instances', __name__, url_prefix='/api/flow-instances')
+flow_instances_bp = Blueprint(
+    "flow_instances", __name__, url_prefix="/api/flow-instances"
+)
 
 # 初始化服务
 flow_instance_service = FlowInstanceService()
@@ -24,16 +26,20 @@ flow_instance_service = FlowInstanceService()
 
 # ==================== 请求参数验证Schema ====================
 
+
 class CreateFlowInstanceSchema(Schema):
     """创建流程实例请求参数Schema"""
+
     name = fields.Str(required=True, validate=lambda x: len(x.strip()) > 0)
-    description = fields.Str(missing='')
+    description = fields.Str(missing="")
     template_id = fields.Str(missing=None, allow_none=True)
     canvas_data = fields.Dict(missing={})
+    flow_data = fields.Dict(missing={})  # 兼容前端发送的flow_data字段
 
 
 class UpdateFlowInstanceSchema(Schema):
     """更新流程实例请求参数Schema"""
+
     name = fields.Str(validate=lambda x: len(x.strip()) > 0)
     description = fields.Str()
     canvas_data = fields.Dict()
@@ -41,6 +47,7 @@ class UpdateFlowInstanceSchema(Schema):
 
 class UpdateCanvasSchema(Schema):
     """更新画布数据请求参数Schema"""
+
     canvas_data = fields.Dict(required=True)
     nodes = fields.List(fields.Dict(), missing=[])
     edges = fields.List(fields.Dict(), missing=[])
@@ -48,23 +55,25 @@ class UpdateCanvasSchema(Schema):
 
 class ListFlowInstancesSchema(Schema):
     """列表查询请求参数Schema"""
+
     page = fields.Int(missing=1, validate=lambda x: x > 0)
     page_size = fields.Int(missing=20, validate=lambda x: 0 < x <= 100)
-    search = fields.Str(missing='')
+    search = fields.Str(missing="")
     status = fields.Str(missing=None, allow_none=True)
     template_id = fields.Str(missing=None, allow_none=True)
-    sort_by = fields.Str(missing='created_at')
-    sort_order = fields.Str(missing='desc', validate=lambda x: x in ['asc', 'desc'])
+    sort_by = fields.Str(missing="created_at")
+    sort_order = fields.Str(missing="desc", validate=lambda x: x in ["asc", "desc"])
 
 
 # ==================== API路由 ====================
 
-@flow_instances_bp.route('', methods=['POST'])
+
+@flow_instances_bp.route("", methods=["POST"])
 # @require_auth  # 需要认证
 def create_flow_instance():
     """
     创建流程实例
-    
+
     Returns:
         JSON响应
     """
@@ -72,45 +81,45 @@ def create_flow_instance():
         # 参数验证
         schema = CreateFlowInstanceSchema()
         data = schema.load(request.get_json() or {})
-        
+
+        # 处理字段映射：优先使用flow_data，如果不存在则使用canvas_data
+        canvas_data = data.get("canvas_data", {})
+
         # 创建流程实例
-        instance = flow_instance_service.create_instance(
-            name=data['name'],
-            description=data['description'],
-            template_id=data['template_id'],
-            canvas_data=data['canvas_data']
+        success, message, instance = flow_instance_service.create_instance(
+            name=data["name"],
+            description=data["description"],
+            template_id=data["template_id"],
+            canvas_data=canvas_data,
         )
-        
+
+        if not success:
+            logger.warning(f"创建流程实例失败: {message}")
+            return error_response(message=message, status_code=400)
+
         logger.info(f"创建流程实例成功: {instance.id}")
-        
-        return success_response(
-            data=instance.to_dict(),
-            message='流程实例创建成功'
-        )
-        
+
+        return success_response(data=instance.to_dict(), message="流程实例创建成功")
+
     except ValidationError as e:
         logger.warning(f"创建流程实例参数验证失败: {e.messages}")
         return error_response(
-            message='参数验证失败',
-            details=e.messages,
-            status_code=400
+            message="参数验证失败", details=e.messages, status_code=400
         )
-        
+
     except Exception as e:
         logger.error(f"创建流程实例失败: {str(e)}")
         return error_response(
-            message='创建流程实例失败',
-            details=str(e),
-            status_code=500
+            message="创建流程实例失败", details=str(e), status_code=500
         )
 
 
-@flow_instances_bp.route('', methods=['GET'])
+@flow_instances_bp.route("", methods=["GET"])
 # @require_auth
 def list_flow_instances():
     """
     获取流程实例列表
-    
+
     Returns:
         JSON响应
     """
@@ -118,91 +127,79 @@ def list_flow_instances():
         # 参数验证
         schema = ListFlowInstancesSchema()
         params = schema.load(request.args.to_dict())
-        
+
         # 查询流程实例列表
         result = flow_instance_service.list_instances(
-            page=params['page'],
-            page_size=params['page_size'],
-            search=params['search'],
-            status=params['status'],
-            template_id=params['template_id'],
-            sort_by=params['sort_by'],
-            sort_order=params['sort_order']
+            page=params["page"],
+            per_page=params["page_size"],
+            search=params["search"],
+            status_filter=params["status"],
+            template_id=params["template_id"],
+            sort_by=params["sort_by"],
+            sort_order=params["sort_order"],
         )
-        
-        return success_response(
-            data=result,
-            message='获取流程实例列表成功'
-        )
-        
+
+        return success_response(data=result, message="获取流程实例列表成功")
+
     except ValidationError as e:
         logger.warning(f"获取流程实例列表参数验证失败: {e.messages}")
         return error_response(
-            message='参数验证失败',
-            details=e.messages,
-            status_code=400
+            message="参数验证失败", details=e.messages, status_code=400
         )
-        
+
     except Exception as e:
         logger.error(f"获取流程实例列表失败: {str(e)}")
         return error_response(
-            message='获取流程实例列表失败',
-            details=str(e),
-            status_code=500
+            message="获取流程实例列表失败", details=str(e), status_code=500
         )
 
 
-@flow_instances_bp.route('/<instance_id>', methods=['GET'])
+@flow_instances_bp.route("/<instance_id>", methods=["GET"])
 # @require_auth
 def get_flow_instance(instance_id: str):
     """
     获取流程实例详情
-    
+
     Args:
         instance_id: 流程实例ID
-        
+
     Returns:
         JSON响应
     """
     try:
         # 获取查询参数
-        include_details = request.args.get('include_details', 'false').lower() == 'true'
-        
+        include_details = request.args.get("include_details", "false").lower() == "true"
+
         # 查询流程实例
         if include_details:
             instance = flow_instance_service.get_instance_with_details(instance_id)
         else:
             instance = flow_instance_service.get_instance(instance_id)
-        
+
         if not instance:
-            return error_response(
-                message='流程实例不存在',
-                status_code=404
-            )
-        
+            return error_response(message="流程实例不存在", status_code=404)
+
         return success_response(
-            data=instance.to_dict() if hasattr(instance, 'to_dict') else instance,
-            message='获取流程实例详情成功'
+            data=instance.to_dict() if hasattr(instance, "to_dict") else instance,
+            message="获取流程实例详情成功",
         )
-        
+
     except Exception as e:
         logger.error(f"获取流程实例详情失败: {str(e)}")
         return error_response(
-            message='获取流程实例详情失败',
-            details=str(e),
-            status_code=500
+            message="获取流程实例详情失败", details=str(e), status_code=500
         )
 
 
-@flow_instances_bp.route('/<instance_id>', methods=['PUT'])
+@flow_instances_bp.route("/<instance_id>", methods=["PUT"])
 # @require_auth
 def update_flow_instance(instance_id: str):
     """
     更新流程实例
-    
+
     Args:
         instance_id: 流程实例ID
-        
+
     Returns:
         JSON响应
     """
@@ -210,86 +207,69 @@ def update_flow_instance(instance_id: str):
         # 参数验证
         schema = UpdateFlowInstanceSchema()
         data = schema.load(request.get_json() or {})
-        
+
         # 更新流程实例
         instance = flow_instance_service.update_instance(instance_id, **data)
-        
+
         if not instance:
-            return error_response(
-                message='流程实例不存在',
-                status_code=404
-            )
-        
+            return error_response(message="流程实例不存在", status_code=404)
+
         logger.info(f"更新流程实例成功: {instance_id}")
-        
-        return success_response(
-            data=instance.to_dict(),
-            message='流程实例更新成功'
-        )
-        
+
+        return success_response(data=instance.to_dict(), message="流程实例更新成功")
+
     except ValidationError as e:
         logger.warning(f"更新流程实例参数验证失败: {e.messages}")
         return error_response(
-            message='参数验证失败',
-            details=e.messages,
-            status_code=400
+            message="参数验证失败", details=e.messages, status_code=400
         )
-        
+
     except Exception as e:
         logger.error(f"更新流程实例失败: {str(e)}")
         return error_response(
-            message='更新流程实例失败',
-            details=str(e),
-            status_code=500
+            message="更新流程实例失败", details=str(e), status_code=500
         )
 
 
-@flow_instances_bp.route('/<instance_id>', methods=['DELETE'])
+@flow_instances_bp.route("/<instance_id>", methods=["DELETE"])
 # @require_auth
 def delete_flow_instance(instance_id: str):
     """
     删除流程实例
-    
+
     Args:
         instance_id: 流程实例ID
-        
+
     Returns:
         JSON响应
     """
     try:
         # 删除流程实例
         success = flow_instance_service.delete_instance(instance_id)
-        
+
         if not success:
-            return error_response(
-                message='流程实例不存在',
-                status_code=404
-            )
-        
+            return error_response(message="流程实例不存在", status_code=404)
+
         logger.info(f"删除流程实例成功: {instance_id}")
-        
-        return success_response(
-            message='流程实例删除成功'
-        )
-        
+
+        return success_response(message="流程实例删除成功")
+
     except Exception as e:
         logger.error(f"删除流程实例失败: {str(e)}")
         return error_response(
-            message='删除流程实例失败',
-            details=str(e),
-            status_code=500
+            message="删除流程实例失败", details=str(e), status_code=500
         )
 
 
-@flow_instances_bp.route('/<instance_id>/canvas', methods=['PUT'])
+@flow_instances_bp.route("/<instance_id>/canvas", methods=["PUT"])
 # @require_auth
 def update_canvas_data(instance_id: str):
     """
     更新画布数据
-    
+
     Args:
         instance_id: 流程实例ID
-        
+
     Returns:
         JSON响应
     """
@@ -297,216 +277,170 @@ def update_canvas_data(instance_id: str):
         # 参数验证
         schema = UpdateCanvasSchema()
         data = schema.load(request.get_json() or {})
-        
+
         # 更新画布数据
         instance = flow_instance_service.update_canvas_data(
             instance_id=instance_id,
-            canvas_data=data['canvas_data'],
-            nodes=data['nodes'],
-            edges=data['edges']
+            canvas_data=data["canvas_data"],
+            nodes=data["nodes"],
+            edges=data["edges"],
         )
-        
+
         if not instance:
-            return error_response(
-                message='流程实例不存在',
-                status_code=404
-            )
-        
+            return error_response(message="流程实例不存在", status_code=404)
+
         logger.info(f"更新画布数据成功: {instance_id}")
-        
-        return success_response(
-            data=instance.to_dict(),
-            message='画布数据更新成功'
-        )
-        
+
+        return success_response(data=instance.to_dict(), message="画布数据更新成功")
+
     except ValidationError as e:
         logger.warning(f"更新画布数据参数验证失败: {e.messages}")
         return error_response(
-            message='参数验证失败',
-            details=e.messages,
-            status_code=400
+            message="参数验证失败", details=e.messages, status_code=400
         )
-        
+
     except Exception as e:
         logger.error(f"更新画布数据失败: {str(e)}")
         return error_response(
-            message='更新画布数据失败',
-            details=str(e),
-            status_code=500
+            message="更新画布数据失败", details=str(e), status_code=500
         )
 
 
-@flow_instances_bp.route('/<instance_id>/lock', methods=['POST'])
+@flow_instances_bp.route("/<instance_id>/lock", methods=["POST"])
 # @require_auth
 def lock_flow_instance(instance_id: str):
     """
     锁定流程实例
-    
+
     Args:
         instance_id: 流程实例ID
-        
+
     Returns:
         JSON响应
     """
     try:
         # 锁定流程实例
         success = flow_instance_service.lock_instance(instance_id)
-        
+
         if not success:
-            return error_response(
-                message='流程实例不存在或锁定失败',
-                status_code=400
-            )
-        
+            return error_response(message="流程实例不存在或锁定失败", status_code=400)
+
         logger.info(f"锁定流程实例成功: {instance_id}")
-        
-        return success_response(
-            message='流程实例锁定成功'
-        )
-        
+
+        return success_response(message="流程实例锁定成功")
+
     except Exception as e:
         logger.error(f"锁定流程实例失败: {str(e)}")
         return error_response(
-            message='锁定流程实例失败',
-            details=str(e),
-            status_code=500
+            message="锁定流程实例失败", details=str(e), status_code=500
         )
 
 
-@flow_instances_bp.route('/<instance_id>/unlock', methods=['POST'])
+@flow_instances_bp.route("/<instance_id>/unlock", methods=["POST"])
 # @require_auth
 def unlock_flow_instance(instance_id: str):
     """
     解锁流程实例
-    
+
     Args:
         instance_id: 流程实例ID
-        
+
     Returns:
         JSON响应
     """
     try:
         # 解锁流程实例
         success = flow_instance_service.unlock_instance(instance_id)
-        
+
         if not success:
-            return error_response(
-                message='流程实例不存在或解锁失败',
-                status_code=400
-            )
-        
+            return error_response(message="流程实例不存在或解锁失败", status_code=400)
+
         logger.info(f"解锁流程实例成功: {instance_id}")
-        
-        return success_response(
-            message='流程实例解锁成功'
-        )
-        
+
+        return success_response(message="流程实例解锁成功")
+
     except Exception as e:
         logger.error(f"解锁流程实例失败: {str(e)}")
         return error_response(
-            message='解锁流程实例失败',
-            details=str(e),
-            status_code=500
+            message="解锁流程实例失败", details=str(e), status_code=500
         )
 
 
-@flow_instances_bp.route('/<instance_id>/validate', methods=['POST'])
+@flow_instances_bp.route("/<instance_id>/validate", methods=["POST"])
 # @require_auth
 def validate_flow_instance(instance_id: str):
     """
     验证流程实例
-    
+
     Args:
         instance_id: 流程实例ID
-        
+
     Returns:
         JSON响应
     """
     try:
         # 验证流程实例
         validation_result = flow_instance_service.validate_instance(instance_id)
-        
+
         if validation_result is None:
-            return error_response(
-                message='流程实例不存在',
-                status_code=404
-            )
-        
-        return success_response(
-            data=validation_result,
-            message='流程实例验证完成'
-        )
-        
+            return error_response(message="流程实例不存在", status_code=404)
+
+        return success_response(data=validation_result, message="流程实例验证完成")
+
     except Exception as e:
         logger.error(f"验证流程实例失败: {str(e)}")
         return error_response(
-            message='验证流程实例失败',
-            details=str(e),
-            status_code=500
+            message="验证流程实例失败", details=str(e), status_code=500
         )
 
 
-@flow_instances_bp.route('/<instance_id>/execution-order', methods=['GET'])
+@flow_instances_bp.route("/<instance_id>/execution-order", methods=["GET"])
 # @require_auth
 def get_execution_order(instance_id: str):
     """
     获取节点执行顺序
-    
+
     Args:
         instance_id: 流程实例ID
-        
+
     Returns:
         JSON响应
     """
     try:
         # 获取执行顺序
         execution_order = flow_instance_service.get_node_execution_order(instance_id)
-        
+
         if execution_order is None:
-            return error_response(
-                message='流程实例不存在',
-                status_code=404
-            )
-        
+            return error_response(message="流程实例不存在", status_code=404)
+
         return success_response(
-            data={'execution_order': execution_order},
-            message='获取节点执行顺序成功'
+            data={"execution_order": execution_order}, message="获取节点执行顺序成功"
         )
-        
+
     except Exception as e:
         logger.error(f"获取节点执行顺序失败: {str(e)}")
         return error_response(
-            message='获取节点执行顺序失败',
-            details=str(e),
-            status_code=500
+            message="获取节点执行顺序失败", details=str(e), status_code=500
         )
 
 
 # ==================== 错误处理 ====================
 
+
 @flow_instances_bp.errorhandler(404)
 def handle_not_found(error):
     """处理404错误"""
-    return error_response(
-        message='资源不存在',
-        status_code=404
-    )
+    return error_response(message="资源不存在", status_code=404)
 
 
 @flow_instances_bp.errorhandler(400)
 def handle_bad_request(error):
     """处理400错误"""
-    return error_response(
-        message='请求参数错误',
-        status_code=400
-    )
+    return error_response(message="请求参数错误", status_code=400)
 
 
 @flow_instances_bp.errorhandler(500)
 def handle_internal_error(error):
     """处理500错误"""
     logger.error(f"内部服务器错误: {str(error)}")
-    return error_response(
-        message='内部服务器错误',
-        status_code=500
-    )
+    return error_response(message="内部服务器错误", status_code=500)

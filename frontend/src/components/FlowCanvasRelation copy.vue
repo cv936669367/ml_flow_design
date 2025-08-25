@@ -1,10 +1,21 @@
 <template>
   <div class="flow-canvas-relation" ref="canvasContainer">
-    <RelationGraph ref="relationGraphRef" :options="graphOptions" :on-node-click="handleNodeClick"
-      :on-line-click="handleLineClick" :on-canvas-click="handleCanvasClick" :on-line-edit-finish="handleLineEditFinish"
-      @drop="handleDrop" @dragover="handleDragOver">
+    <RelationGraph
+      ref="relationGraphRef"
+      :options="graphOptions"
+      :on-node-click="handleNodeClick"
+      :on-line-click="handleLineClick"
+      :on-canvas-click="handleCanvasClick"
+      :on-line-edit-finish="handleLineEditFinish"
+      @drop="handleDrop"
+      @dragover="handleDragOver"
+    >
       <template #node="{ node }">
-        <VipDemo4AIModel :node="node" :dataTypeColorMap="dataTypeColorMap" @port-mousedown="handlePortMouseDown" />
+        <VipDemo4AIModel
+          :node="node"
+          :dataTypeColorMap="dataTypeColorMap"
+          @port-mousedown="handlePortMouseDown"
+        />
       </template>
       <template #graph-plug>
         <RGMiniView width="300px" height="150px" position="tr" />
@@ -24,10 +35,7 @@ import {
   nextTick,
 } from "vue";
 import { ElMessage } from "element-plus";
-import {
-  RelationGraph,
-  RGMiniView,
-} from "relation-graph-vue3";
+import { RelationGraph, RGMiniView } from "relation-graph-vue3";
 
 import { useFlowStore } from "@/stores/flowStore";
 import { getNodeDefinition } from "@/utils/nodeTypes";
@@ -351,7 +359,7 @@ const handleNodeClick = (node, event) => {
 
 // 处理连线点击
 const handleLineClick = (line, link, event) => {
-  console.log(line, link, 'line, link')
+  console.log(line, link, "line, link");
   const edge = flowStore.edges.find((e) => e.id === line.id);
   if (edge) {
     flowStore.selectEdge(edge);

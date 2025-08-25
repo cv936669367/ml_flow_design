@@ -12,7 +12,7 @@ from datetime import datetime
 # 导入模型
 from models import NodeType
 from models.node_config_info import NodeConfigInfo
-from app import db
+from models import db
 
 node_config_bp = Blueprint("node_config", __name__)
 logger = logging.getLogger(__name__)

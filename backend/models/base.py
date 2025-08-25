@@ -8,7 +8,7 @@ import uuid
 from datetime import datetime
 from sqlalchemy import Column, String, DateTime, Integer, Text
 from sqlalchemy.dialects.postgresql import UUID
-from app import db
+from . import db
 
 
 class BaseModel(db.Model):

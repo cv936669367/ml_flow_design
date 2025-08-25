@@ -13,8 +13,7 @@ from flask_cors import CORS
 from flask_socketio import SocketIO
 
 from config import get_config, create_directories, get_websocket_config
-from flask_sqlalchemy import SQLAlchemy
-
+from models import db
 from routes import register_blueprints
 from websocket import init_websocket
 from utils.redis_manager import get_redis_manager
@@ -24,9 +23,6 @@ logging.basicConfig(
     level=logging.INFO, format="%(asctime)s - %(name)s - %(levelname)s - %(message)s"
 )
 logger = logging.getLogger(__name__)
-
-# Flask-SQLAlchemy实例
-db = SQLAlchemy()
 
 
 def create_app(config_name=None):
@@ -55,8 +51,23 @@ def create_app(config_name=None):
     # 初始化数据库
     db.init_app(app)
 
-    # 配置CORS
-    CORS(app, origins=app.config.get("CORS_ORIGINS", "*"))
+    # 配置CORS - 添加完整的CORS支持
+    CORS(
+        app,
+        origins=app.config.get(
+            "CORS_ORIGINS", ["http://localhost:3000", "http://127.0.0.1:3000"]
+        ),
+        methods=["GET", "POST", "PUT", "DELETE", "OPTIONS", "PATCH"],
+        allow_headers=[
+            "Content-Type",
+            "Authorization",
+            "X-Requested-With",
+            "Accept",
+            "Origin",
+        ],
+        supports_credentials=True,
+        expose_headers=["Content-Range", "X-Content-Range"],
+    )
 
     # 注册蓝图
     register_blueprints(app)

@@ -368,7 +368,9 @@ class FlowInstanceService:
             return False, f"删除失败: {str(e)}"
     
     def list_instances(self, page: int = 1, per_page: int = 20, 
-                      status_filter: str = None, search: str = None) -> Dict[str, Any]:
+                      status_filter: str = None, search: str = None,
+                      template_id: str = None, sort_by: str = 'create_time',
+                      sort_order: str = 'desc') -> Dict[str, Any]:
         """
         获取流程实例列表
         
@@ -377,6 +379,9 @@ class FlowInstanceService:
             per_page: 每页数量
             status_filter: 状态过滤
             search: 搜索关键词
+            template_id: 模板ID过滤
+            sort_by: 排序字段
+            sort_order: 排序方向
             
         Returns:
             分页结果
@@ -388,6 +393,10 @@ class FlowInstanceService:
             if status_filter:
                 query = query.filter(FlowInstance.flow_status == status_filter)
             
+            # 模板过滤
+            if template_id:
+                query = query.filter(FlowInstance.template_id == template_id)
+            
             # 搜索过滤
             if search:
                 search_pattern = f"%{search}%"
@@ -398,8 +407,12 @@ class FlowInstanceService:
                     )
                 )
             
-            # 排序
-            query = query.order_by(FlowInstance.create_time.desc())
+            # 动态排序
+            sort_column = getattr(FlowInstance, sort_by, FlowInstance.create_time)
+            if sort_order.lower() == 'asc':
+                query = query.order_by(sort_column.asc())
+            else:
+                query = query.order_by(sort_column.desc())
             
             # 分页
             pagination = query.paginate(

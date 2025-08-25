@@ -15,6 +15,10 @@ Models package for AI Flow Design backend.
 This package contains all database models for the application.
 """
 
+from flask_sqlalchemy import SQLAlchemy
+
+# 创建SQLAlchemy实例
+db = SQLAlchemy()
 from .base import BaseModel
 from .node_config_type import NodeType
 from .node_config_info import NodeConfigInfo
@@ -25,6 +29,7 @@ from .flow_executions import FlowExecution
 from .node_executions import NodeExecution
 
 __all__ = [
+    "db",
     "BaseModel",
     "NodeType",
     "NodeConfigInfo",

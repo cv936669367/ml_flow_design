@@ -1,149 +1,260 @@
-import request, { upload } from '@/utils/request';
+import request, { upload } from "@/utils/request";
 
 // 流程相关API
 export const flowApi = {
-  // 保存流程
-  saveFlow(flowName, flowData, description = '') {
+  // ========== 流程实例管理 ==========
+  // 创建流程实例
+  createFlowInstance(name, description = "", flowData = null) {
     return request({
-      method: 'POST',
-      url: '/api/flows/save',
+      method: "POST",
+      url: "/api/flow-instances",
       data: {
-        flow_name: flowName,
+        name,
+        description,
         flow_data: flowData,
-        description
-      }
+      },
     });
   },
 
-  // 加载流程
-  loadFlow(flowId) {
+  // 获取流程实例列表
+  getFlowInstances(page = 1, pageSize = 10) {
     return request({
-      method: 'GET',
-      url: `/api/flows/load/${flowId}`
+      method: "GET",
+      url: "/api/flow-instances",
+      params: { page, page_size: pageSize },
     });
   },
 
-  // 执行完整流程
-  executeFlow(flowData, executionMode = 'sequential') {
+  // 获取流程实例详情
+  getFlowInstance(instanceId) {
     return request({
-      method: 'POST',
-      url: '/api/flows/execute',
-      data: {
-        flow_data: flowData,
-        execution_mode: executionMode
-      }
+      method: "GET",
+      url: `/api/flow-instances/${instanceId}`,
     });
   },
 
-  // 验证流程
-  validateFlow(flowData) {
+  // 更新流程实例
+  updateFlowInstance(instanceId, data) {
     return request({
-      method: 'POST',
-      url: '/api/flows/validate',
-      data: {
-        flow_data: flowData
-      }
+      method: "PUT",
+      url: `/api/flow-instances/${instanceId}`,
+      data,
+    });
+  },
+
+  // 删除流程实例
+  deleteFlowInstance(instanceId) {
+    return request({
+      method: "DELETE",
+      url: `/api/flow-instances/${instanceId}`,
+    });
+  },
+
+  // 复制流程实例
+  duplicateFlowInstance(instanceId, newName) {
+    return request({
+      method: "POST",
+      url: `/api/flow-instances/${instanceId}/duplicate`,
+      data: { name: newName },
+    });
+  },
+
+  // ========== 流程执行 ==========
+  // 执行流程实例
+  executeFlowInstance(instanceId, executionMode = "sequential") {
+    return request({
+      method: "POST",
+      url: `/api/flow-instances/${instanceId}/execute`,
+      data: { execution_mode: executionMode },
     });
   },
 
   // 执行单个节点
-  executeNode(nodeData, inputData = {}) {
+  executeNode(instanceId, nodeId, inputData = {}) {
     return request({
-      method: 'POST',
-      url: '/api/flows/execute/node',
+      method: "POST",
+      url: `/api/flow-executions/start`,
       data: {
-        node_data: nodeData,
-        input_data: inputData
-      }
+        instanceId,
+        variables: {},
+        execution_mode: 'single_node',
+        node_id: nodeId,
+      },
     });
   },
 
   // 获取执行状态
   getExecutionStatus(executionId) {
     return request({
-      method: 'GET',
-      url: `/api/flows/execution/status/${executionId}`
+      method: "GET",
+      url: `/api/flow-executions/${executionId}/status`,
     });
   },
 
   // 停止执行
   stopExecution(executionId) {
     return request({
-      method: 'POST',
-      url: `/api/flows/execution/stop/${executionId}`
+      method: "POST",
+      url: `/api/flow-executions/${executionId}/stop`,
+    });
+  },
+
+  // 获取执行历史
+  getExecutionHistory(instanceId, limit = 10) {
+    return request({
+      method: "GET",
+      url: `/api/flow-instances/${instanceId}/executions`,
+      params: { limit },
+    });
+  },
+
+  // ========== 兼容旧API（逐步废弃） ==========
+  // 保存流程（废弃，使用createFlowInstance或updateFlowInstance）
+  saveFlow(flowName, flowData, description = "") {
+    console.warn(
+      "saveFlow is deprecated, use createFlowInstance or updateFlowInstance instead",
+    );
+    return this.createFlowInstance(flowName, description, flowData);
+  },
+
+  // 加载流程（废弃，使用getFlowInstance）
+  loadFlow(flowId) {
+    console.warn("loadFlow is deprecated, use getFlowInstance instead");
+    return this.getFlowInstance(flowId);
+  },
+
+  // 执行完整流程（废弃，使用executeFlowInstance）
+  executeFlow(flowData, executionMode = "sequential") {
+    console.warn("executeFlow is deprecated, use executeFlowInstance instead");
+    // 临时兼容，需要先创建实例再执行
+    return request({
+      method: "POST",
+      url: "/api/flows/execute",
+      data: {
+        flow_data: flowData,
+        execution_mode: executionMode,
+      },
+    });
+  },
+
+  // 验证流程实例
+  validateFlowInstance(instanceId) {
+    return request({
+      method: "POST",
+      url: `/api/flow-instances/${instanceId}/validate`,
+    });
+  },
+
+  // 验证流程数据（临时兼容）
+  validateFlow(flowData) {
+    return request({
+      method: "POST",
+      url: "/api/flows/validate",
+      data: {
+        flow_data: flowData,
+      },
+    });
+  },
+
+  // 获取执行状态
+  getExecutionStatus(executionId) {
+    return request({
+      method: "GET",
+      url: `/api/flows/execution/status/${executionId}`,
+    });
+  },
+
+  // 停止执行
+  stopExecution(executionId) {
+    return request({
+      method: "POST",
+      url: `/api/flows/execution/stop/${executionId}`,
     });
   },
 
   // 获取执行历史
   getExecutionHistory(flowId, limit = 10) {
     return request({
-      method: 'GET',
+      method: "GET",
       url: `/api/flows/execution/history/${flowId}`,
-      params: { limit }
+      params: { limit },
     });
   },
 
-  // 列出所有流程
+  // 列出所有流程（废弃，使用getFlowInstances）
   listFlows() {
-    return request({
-      method: 'GET',
-      url: '/api/flows/list'
-    });
+    console.warn("listFlows is deprecated, use getFlowInstances instead");
+    return this.getFlowInstances();
   },
 
-  // 删除流程
+  // 删除流程（废弃，使用deleteFlowInstance）
   deleteFlow(flowId) {
-    return request({
-      method: 'DELETE',
-      url: `/api/flows/delete/${flowId}`
-    });
+    console.warn("deleteFlow is deprecated, use deleteFlowInstance instead");
+    return this.deleteFlowInstance(flowId);
   },
 
-  // 复制流程
+  // 复制流程（废弃，使用duplicateFlowInstance）
   duplicateFlow(flowId, newName) {
-    return request({
-      method: 'POST',
-      url: `/api/flows/duplicate/${flowId}`,
-      data: {
-        new_name: newName
-      }
-    });
+    console.warn(
+      "duplicateFlow is deprecated, use duplicateFlowInstance instead",
+    );
+    return this.duplicateFlowInstance(flowId, newName);
   },
 
-  // 导出流程
-  exportFlow(flowId, format = 'json') {
+  // ========== 导入导出 ==========
+  // 导出流程实例
+  exportFlowInstance(instanceId, format = "json") {
     return request({
-      method: 'GET',
-      url: `/api/flows/export/${flowId}`,
+      method: "GET",
+      url: `/api/flow-instances/${instanceId}/export`,
       params: { format },
-      responseType: 'blob' // 用于文件下载
+      responseType: "blob",
     });
   },
 
-  // 导入流程
-  importFlow(file) {
+  // 导入流程实例
+  importFlowInstance(file) {
     const formData = new FormData();
-    formData.append('file', file);
-
-    return upload('/flows/import', formData);
+    formData.append("file", file);
+    return upload("/api/flow-instances/import", formData);
   },
 
-  // 获取流程统计信息
+  // 导出流程（废弃）
+  exportFlow(flowId, format = "json") {
+    console.warn("exportFlow is deprecated, use exportFlowInstance instead");
+    return this.exportFlowInstance(flowId, format);
+  },
+
+  // 导入流程（废弃）
+  importFlow(file) {
+    console.warn("importFlow is deprecated, use importFlowInstance instead");
+    return this.importFlowInstance(file);
+  },
+
+  // ========== 统计和元数据 ==========
+  // 获取流程实例统计信息
+  getFlowInstanceStats(instanceId) {
+    return request({
+      method: "GET",
+      url: `/api/flow-instances/${instanceId}/stats`,
+    });
+  },
+
+  // 获取流程统计信息（废弃）
   getFlowStats(flowId) {
-    return request({
-      method: 'GET',
-      url: `/api/flows/stats/${flowId}`
-    });
+    console.warn(
+      "getFlowStats is deprecated, use getFlowInstanceStats instead",
+    );
+    return this.getFlowInstanceStats(flowId);
   },
 
-  // 更新流程元数据
+  // 更新流程元数据（废弃）
   updateFlowMetadata(flowId, metadata) {
-    return request({
-      method: 'PUT',
-      url: `/api/flows/metadata/${flowId}`,
-      data: metadata
-    });
-  }
+    console.warn(
+      "updateFlowMetadata is deprecated, use updateFlowInstance instead",
+    );
+    return this.updateFlowInstance(flowId, metadata);
+  },
 };
 
 export default flowApi;

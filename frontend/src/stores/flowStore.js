@@ -1,8 +1,9 @@
 import { defineStore } from "pinia";
-import { ref, reactive, computed } from "vue";
-import { flowAPI } from "@/utils/api";
+import { ref, reactive, computed, onUnmounted } from "vue";
+import { flowApi } from "@/apis";
 import { getNodeDefinition, generateNodeId } from "@/utils/nodeTypes";
 import { ElMessage } from "element-plus";
+import wsClient from "@/utils/websocket";
 
 export const useFlowStore = defineStore("flow", () => {
   // 状态定义
@@ -297,6 +298,26 @@ export const useFlowStore = defineStore("flow", () => {
     }
   };
 
+  // 获取节点状态
+  const getNodeStatus = (nodeId) => {
+    const node = nodes.value.find((n) => n.id === nodeId);
+    if (!node) {
+      return null;
+    }
+
+    return {
+      status: node.data.status || "idle",
+      result: node.data.result,
+      error: node.data.error,
+      inputs: node.data.inputs,
+      outputs: node.data.outputs,
+      logs: node.data.logs || [],
+      startTime: node.data.startTime,
+      endTime: node.data.endTime,
+      duration: node.data.duration,
+    };
+  };
+
   // 选择节点
   const selectNode = (node) => {
     selectedNode.value = node;
@@ -350,8 +371,80 @@ export const useFlowStore = defineStore("flow", () => {
     return errors;
   };
 
-  // 执行流程
+  // 执行流程实例
+  const executeFlowInstance = async () => {
+    if (!currentInstanceId.value) {
+      ElMessage.error("没有当前流程实例");
+      return false;
+    }
+
+    const errors = validateFlow();
+    if (errors.length > 0) {
+      ElMessage.error(`流程验证失败: ${errors.join(", ")}`);
+      return false;
+    }
+
+    isExecuting.value = true;
+
+    try {
+      // 重置所有节点状态
+      nodes.value.forEach((node) => {
+        updateNodeStatus(node.id, "pending");
+      });
+
+      // 使用流程实例执行
+      const result = await flowApi.executeFlowInstance(currentInstanceId.value);
+
+      // 更新执行结果
+      if (result.success) {
+        // 处理执行结果
+        if (result.data?.execution_id) {
+          executionResults.value = result.data;
+          currentExecutionId.value = result.data.execution_id;
+
+          // 订阅WebSocket执行状态更新
+          if (wsConnected.value) {
+            wsClient.subscribeFlowExecution(result.data.execution_id);
+          }
+        }
+
+        // 更新节点状态（如果有节点结果）
+        if (result.data?.node_results) {
+          Object.entries(result.data.node_results).forEach(
+            ([nodeId, nodeResult]) => {
+              updateNodeStatus(
+                nodeId,
+                nodeResult.success ? "success" : "error",
+                nodeResult.result,
+                nodeResult.error,
+              );
+            },
+          );
+        }
+
+        ElMessage.success("流程执行成功");
+        return true;
+      } else {
+        ElMessage.error(`流程执行失败: ${result.error}`);
+        return false;
+      }
+    } catch (error) {
+      console.error("Flow execution error:", error);
+      ElMessage.error("流程执行出错");
+      return false;
+    } finally {
+      isExecuting.value = false;
+    }
+  };
+
+  // 执行流程（兼容旧API）
   const executeFlow = async () => {
+    console.warn("executeFlow is deprecated, use executeFlowInstance instead");
+    if (currentInstanceId.value) {
+      return executeFlowInstance();
+    }
+
+    // 如果没有实例ID，使用旧的执行方式
     const errors = validateFlow();
     if (errors.length > 0) {
       ElMessage.error(`流程验证失败: ${errors.join(", ")}`);
@@ -380,7 +473,7 @@ export const useFlowStore = defineStore("flow", () => {
         })),
       };
 
-      const result = await flowAPI.executeFlow(flowConfig);
+      const result = await flowApi.executeFlow(flowConfig);
 
       // 更新执行结果
       if (result.success) {
@@ -411,57 +504,165 @@ export const useFlowStore = defineStore("flow", () => {
     }
   };
 
-  // 保存流程
-  const saveFlow = async (flowName, description = "") => {
+  // ========== 流程实例管理 ==========
+  // 当前流程实例ID
+  const currentInstanceId = ref(null);
+
+  // WebSocket连接状态
+  const wsConnected = ref(false);
+  const currentExecutionId = ref(null);
+
+  // 保存流程实例
+  const saveFlowInstance = async (name, description = "") => {
     try {
       const flowData = {
-        name: flowName,
-        description,
         nodes: nodes.value,
         edges: edges.value,
-        created_at: new Date().toISOString(),
       };
 
-      const result = await flowAPI.saveFlow(flowData);
-      if (result.success) {
-        ElMessage.success("流程保存成功");
-        return result.flow_id;
+      let result;
+      if (currentInstanceId.value) {
+        // 更新现有实例
+        result = await flowApi.updateFlowInstance(currentInstanceId.value, {
+          name,
+          description,
+          canvas_data: flowData,
+        });
       } else {
-        ElMessage.error(`流程保存失败: ${result.error}`);
+        // 创建新实例
+        result = await flowApi.createFlowInstance(name, description, flowData);
+      }
+
+      if (result.success) {
+        currentInstanceId.value = result.data?.id || result.id;
+        ElMessage.success("流程实例保存成功");
+        return currentInstanceId.value;
+      } else {
+        ElMessage.error(`流程实例保存失败: ${result.error}`);
         return null;
       }
     } catch (error) {
-      console.error("Save flow error:", error);
-      ElMessage.error("流程保存出错");
+      console.error("Save flow instance error:", error);
+      ElMessage.error("流程实例保存出错");
       return null;
     }
   };
 
-  // 加载流程
-  const loadFlow = async (flowId) => {
+  // 加载流程实例
+  const loadFlowInstance = async (instanceId) => {
     try {
-      const result = await flowAPI.loadFlow(flowId);
+      console.log("Loading flow instance:", instanceId);
+      const result = await flowApi.getFlowInstance(instanceId);
+      console.log("API response:", result);
+
       if (result.success) {
-        nodes.value = result.flow.nodes || [];
-        edges.value = result.flow.edges || [];
+        const instanceData = result.data;
+        console.log("Instance data:", instanceData);
+
+        // 增强数据结构兼容性 - 支持多种可能的数据格式
+        let flowData = null;
+
+        // 尝试不同的数据结构路径
+        if (instanceData.flow_data) {
+          flowData = instanceData.flow_data;
+        } else if (instanceData.canvas_data) {
+          flowData = instanceData.canvas_data;
+        } else if (instanceData.data) {
+          flowData = instanceData.data;
+        } else {
+          // 如果没有嵌套结构，直接使用instanceData
+          flowData = instanceData;
+        }
+
+        console.log("Extracted flow data:", flowData);
+
+        // 提取节点和边数据
+        let nodesData = [];
+        let edgesData = [];
+
+        if (flowData) {
+          nodesData = flowData.nodes || [];
+          edgesData = flowData.edges || [];
+        }
+
+        console.log("Nodes data:", nodesData);
+        console.log("Edges data:", edgesData);
+
+        // 数据格式验证和转换
+        if (Array.isArray(nodesData)) {
+          // 确保节点数据格式正确
+          nodes.value = nodesData.map((node) => {
+            // 如果节点缺少必要的data字段，创建默认结构
+            if (!node.data) {
+              node.data = {
+                type: node.type || "default",
+                category: node.category || "default",
+                config: node.config || {},
+                inputs: node.inputs || [],
+                outputs: node.outputs || [],
+                status: "pending",
+                result: null,
+                error: null,
+              };
+            }
+            return node;
+          });
+        } else {
+          console.warn("Nodes data is not an array:", nodesData);
+          nodes.value = [];
+        }
+
+        if (Array.isArray(edgesData)) {
+          edges.value = edgesData;
+        } else {
+          console.warn("Edges data is not an array:", edgesData);
+          edges.value = [];
+        }
+
+        currentInstanceId.value = instanceId;
         clearSelection();
-        ElMessage.success("流程加载成功");
+
+        console.log("Flow instance loaded successfully");
+        console.log("Final nodes:", nodes.value);
+        console.log("Final edges:", edges.value);
+
         return true;
       } else {
-        ElMessage.error(`流程加载失败: ${result.error}`);
+        console.error("API returned error:", result.error);
+        ElMessage.error(`流程实例加载失败: ${result.error}`);
         return false;
       }
     } catch (error) {
-      console.error("Load flow error:", error);
-      ElMessage.error("流程加载出错");
+      console.error("Load flow instance error:", error);
+      ElMessage.error(`流程实例加载出错: ${error.message || "未知错误"}`);
       return false;
     }
   };
 
+  // ========== 兼容旧API ==========
+  // 保存流程（废弃）
+  const saveFlow = async (flowName, description = "") => {
+    console.warn("saveFlow is deprecated, use saveFlowInstance instead");
+    return saveFlowInstance(flowName, description);
+  };
+
+  // 加载流程（废弃）
+  const loadFlow = async (flowId) => {
+    console.warn("loadFlow is deprecated, use loadFlowInstance instead");
+    return loadFlowInstance(flowId);
+  };
+
   // 清空流程
   const clearFlow = () => {
+    // 断开WebSocket订阅
+    if (currentExecutionId.value) {
+      wsClient.unsubscribeFlowExecution(currentExecutionId.value);
+      currentExecutionId.value = null;
+    }
+
     nodes.value = [];
     edges.value = [];
+    currentInstanceId.value = null;
     clearSelection();
     Object.keys(executionResults).forEach((key) => {
       delete executionResults[key];
@@ -494,6 +695,83 @@ export const useFlowStore = defineStore("flow", () => {
     return inputData;
   };
 
+  // ========== WebSocket集成 ==========
+  // 初始化WebSocket连接
+  const initWebSocket = () => {
+    const protocol = window.location.protocol === "https:" ? "wss:" : "ws:";
+    const wsUrl = `${protocol}//${window.location.host}/ws`;
+
+    wsClient.connect(wsUrl);
+
+    // 监听连接状态
+    wsClient.on("connected", () => {
+      wsConnected.value = true;
+      console.log("WebSocket连接成功");
+    });
+
+    wsClient.on("disconnected", () => {
+      wsConnected.value = false;
+      console.log("WebSocket连接断开");
+    });
+
+    // 监听节点状态更新
+    wsClient.on("node_status_update", (data) => {
+      console.log("收到节点状态更新:", data);
+      if (data.node_id && data.status) {
+        updateNodeStatus(data.node_id, data.status, {
+          output_data: data.output_data,
+          execution_time: data.execution_time,
+          logs: data.logs,
+          error: data.error,
+        });
+      }
+    });
+
+    // 监听流程执行状态更新
+    wsClient.on("flow_execution_update", (data) => {
+      console.log("收到流程执行状态更新:", data);
+      if (data.status === "completed") {
+        isExecuting.value = false;
+        ElMessage.success("流程执行完成");
+      } else if (data.status === "failed") {
+        isExecuting.value = false;
+        ElMessage.error(`流程执行失败: ${data.error || "未知错误"}`);
+      }
+    });
+
+    // 监听节点执行日志
+    wsClient.on("node_execution_log", (data) => {
+      console.log("收到节点执行日志:", data);
+      if (data.node_id) {
+        const node = nodes.value.find((n) => n.id === data.node_id);
+        if (node) {
+          if (!node.data.logs) {
+            node.data.logs = [];
+          }
+          node.data.logs.push({
+            timestamp: data.timestamp,
+            level: data.level,
+            message: data.message,
+          });
+        }
+      }
+    });
+  };
+
+  // 断开WebSocket连接
+  const disconnectWebSocket = () => {
+    if (currentExecutionId.value) {
+      wsClient.unsubscribeFlowExecution(currentExecutionId.value);
+    }
+    wsClient.close();
+    wsConnected.value = false;
+  };
+
+  // 组件卸载时清理
+  onUnmounted(() => {
+    disconnectWebSocket();
+  });
+
   return {
     // 状态
     nodes,
@@ -503,6 +781,9 @@ export const useFlowStore = defineStore("flow", () => {
     flowData,
     isExecuting,
     executionResults,
+    currentInstanceId,
+    wsConnected,
+    currentExecutionId,
 
     // 计算属性
     nodeCount,
@@ -517,15 +798,27 @@ export const useFlowStore = defineStore("flow", () => {
     updateNode,
     updateNodeConfig,
     updateNodeStatus,
+    getNodeStatus,
     selectNode,
     selectEdge,
     clearSelection,
     validateFlow,
     executeFlow,
-    saveFlow,
-    loadFlow,
     clearFlow,
     getNodeInputData,
+
+    // 流程实例管理
+    saveFlowInstance,
+    loadFlowInstance,
+    executeFlowInstance,
+
+    // WebSocket管理
+    initWebSocket,
+    disconnectWebSocket,
+
+    // 兼容旧API
+    saveFlow,
+    loadFlow,
 
     // 参数连接相关方法
     addParameterConnection,

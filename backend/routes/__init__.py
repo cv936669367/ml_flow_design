@@ -1,3 +1,12 @@
+"""
+Author: H_x
+Date: 2025-08-24 01:43:51
+LastEditTime: 2025-08-24 22:49:32
+LastEditors: H_x
+Description: 
+FilePath: /ai_flow_design/backend/routes/__init__.py
+"""
+
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
@@ -15,23 +24,18 @@ from .node_types import node_types_bp
 def register_blueprints(app: Flask):
     """
     注册所有蓝图到Flask应用
-    
+
     Args:
         app: Flask应用实例
     """
     # 注册流程实例管理蓝图
     app.register_blueprint(flow_instances_bp)
-    
+
     # 注册流程执行控制蓝图
     app.register_blueprint(flow_executions_bp)
-    
+
     # 注册节点类型管理蓝图
     app.register_blueprint(node_types_bp)
 
 
-__all__ = [
-    'register_blueprints',
-    'flow_instances_bp',
-    'flow_executions_bp', 
-    'node_types_bp'
-]
+__all__ = ["flow_instances_bp", "flow_executions_bp", "node_types_bp"]

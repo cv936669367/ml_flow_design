@@ -11,7 +11,8 @@ import logging
 # 添加项目根目录到Python路径
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-from app import create_app,db
+from app import create_app
+from models import db
 from models import FlowInstance, FlowNode, FlowEdge
 from services.flow_execution_service import FlowExecutionService
 from utils.redis_manager import get_redis_manager
