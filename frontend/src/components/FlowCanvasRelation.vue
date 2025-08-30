@@ -107,6 +107,9 @@ const connectionState = reactive({
   startPortType: null,
   currentX: 0,
   currentY: 0,
+  tempLine: null, // 临时连线元素
+  startX: 0, // 拖拽起始X坐标
+  startY: 0, // 拖拽起始Y坐标
 });
 
 // 数据类型到数字的映射（与demo保持一致）
@@ -421,6 +424,11 @@ const handlePortMouseDown = ({ event, node, port, portType }) => {
   connectionState.currentX = event.clientX;
   connectionState.currentY = event.clientY;
 
+  // 记录拖拽起始位置（相对于画布）
+  const canvasRect = canvasContainer.value.getBoundingClientRect();
+  connectionState.startX = event.clientX - canvasRect.left;
+  connectionState.startY = event.clientY - canvasRect.top;
+
   // 添加全局鼠标事件监听
   document.addEventListener("mousemove", handleConnectionMouseMove, {
     capture: true,
@@ -438,6 +446,65 @@ const handleConnectionMouseMove = (event) => {
   connectionState.currentY = event.clientY;
 
   // 这里可以添加临时连线的视觉反馈
+  // 删除之前的临时连线
+  if (connectionState.tempLine) {
+    connectionState.tempLine.remove();
+    connectionState.tempLine = null;
+  }
+
+  // 获取画布容器
+  const canvasRect = canvasContainer.value.getBoundingClientRect();
+
+  // 将鼠标坐标转换为画布坐标
+  const canvasX = event.clientX - canvasRect.left;
+  const canvasY = event.clientY - canvasRect.top;
+
+  // 使用记录的拖拽起始位置
+  const startX = connectionState.startX;
+  const startY = connectionState.startY;
+
+  // 创建贝塞尔曲线路径
+  const controlOffset = Math.abs(canvasX - startX) * 0.5;
+  const pathData = `M ${startX} ${startY} C ${startX + controlOffset} ${startY}, ${canvasX - controlOffset} ${canvasY}, ${canvasX} ${canvasY}`;
+
+  // 创建临时连线覆盖层（避免relation-graph SVG操作问题）
+  let tempLineContainer = document.getElementById('temp-line-container');
+  if (!tempLineContainer) {
+    tempLineContainer = document.createElement('div');
+    tempLineContainer.id = 'temp-line-container';
+    tempLineContainer.style.position = 'absolute';
+    tempLineContainer.style.top = '0';
+    tempLineContainer.style.left = '0';
+    tempLineContainer.style.width = '100%';
+    tempLineContainer.style.height = '100%';
+    tempLineContainer.style.pointerEvents = 'none';
+    tempLineContainer.style.zIndex = '1000';
+    canvasContainer.value.appendChild(tempLineContainer);
+  }
+
+  // 创建SVG容器
+  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  svg.style.position = 'absolute';
+  svg.style.top = '0';
+  svg.style.left = '0';
+  svg.style.width = '100%';
+  svg.style.height = '100%';
+  svg.style.pointerEvents = 'none';
+
+  // 创建临时连线元素
+  const tempPath = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+  tempPath.setAttribute('d', pathData);
+  tempPath.setAttribute('stroke', '#0b8ee1');
+  tempPath.setAttribute('stroke-width', '3');
+  tempPath.setAttribute('fill', 'none');
+  tempPath.setAttribute('stroke-dasharray', '8,4');
+  tempPath.style.opacity = '0.8';
+
+  // 添加到SVG中
+  svg.appendChild(tempPath);
+  tempLineContainer.appendChild(svg);
+  connectionState.tempLine = tempLineContainer;
+
 };
 
 // 处理连线拖拽结束
@@ -510,8 +577,19 @@ const handleConnectionMouseUp = (event) => {
       }
     } else {
       // 显示错误消息
-      ElMessage.warning("无效的连接");
+      // ElMessage.warning("无效的连接");
     }
+  }
+
+  // 删除临时连线
+  if (connectionState.tempLine) {
+    connectionState.tempLine.remove();
+    connectionState.tempLine = null;
+  }
+  // 清理临时连线容器
+  const tempLineContainer = document.getElementById('temp-line-container');
+  if (tempLineContainer) {
+    tempLineContainer.remove();
   }
 
   // 重置连线状态

@@ -8,9 +8,9 @@
                 <div class="c-col-left">
                     <template v-for="input of node.data.input" :key="input.name">
                         <div :id="`I_${node.id}-${input.name}`" class="node-port input-port" :data-node="node.id"
-                            :data-port="input.name" :data-port-type="input.type"
-                            @mousedown="handlePortMouseDown($event, node, input, 'input')">
-                            <i class="el-icon-info c-dot"
+                            :data-port="input.name" :data-port-type="input.type">
+                            <i class="el-icon-info" :class="getPortDotClass(input.name, 'input')"
+                                @mousedown="handlePortMouseDown($event, node, input, 'input')"
                                 :style="{ color: dataTypeColorMap[input.type] || dataTypeColorMap.default }" />
                             {{ input.name }}:{{ input.typeName }}
                         </div>
@@ -19,10 +19,10 @@
                 <div class="c-col-right">
                     <template v-for="output of node.data.output" :key="output.name">
                         <div :id="`O_${node.id}-${output.name}`" class="node-port output-port" :data-node="node.id"
-                            :data-port="output.name" :data-port-type="output.type"
-                            @mousedown="handlePortMouseDown($event, node, output, 'output')">
+                            :data-port="output.name" :data-port-type="output.type">
                             {{ output.name }}:{{ output.typeName }}
-                            <i class="el-icon-info c-dot"
+                            <i class="el-icon-info" :class="getPortDotClass(output.name, 'output')"
+                                @mousedown="handlePortMouseDown($event, node, output, 'output')"
                                 :style="{ color: dataTypeColorMap[output.type] || dataTypeColorMap.default }" />
                         </div>
                     </template>
@@ -84,6 +84,23 @@ const nodeStatus = computed(() => {
     return flowStore.getNodeStatus(node.id);
 });
 
+// 检查端口是否有连线
+const isPortConnected = (portName: string, portType: 'input' | 'output') => {
+    return flowStore.edges.some(edge => {
+        if (portType === 'input') {
+            return edge.to === node.id && edge.toPort === portName;
+        } else {
+            return edge.from === node.id && edge.fromPort === portName;
+        }
+    });
+};
+
+// 获取端口圆点的样式类
+const getPortDotClass = (portName: string, portType: 'input' | 'output') => {
+    const isConnected = isPortConnected(portName, portType);
+    return isConnected ? 'c-dot connected' : 'c-dot disconnected';
+};
+
 // 保留nodeStatus用于NodeStatusPanel组件
 
 // WebSocket事件处理
@@ -141,8 +158,48 @@ watch(() => nodeStatus.value?.status, (newStatus) => {
     -ms-user-select: none;
 
     .c-dot {
-        color: #2cbb03;
         font-size: 10px;
+        display: inline-block;
+        width: 10px;
+        height: 10px;
+        border-radius: 50%;
+        position: relative;
+
+        &.connected {
+            // 有连线时显示外圈加内圈，类似radio按钮选中状态
+            background-color: transparent;
+            border: 2px solid currentColor;
+
+            &::before {
+                content: '';
+                position: absolute;
+                top: 50%;
+                left: 50%;
+                width: 4px;
+                height: 4px;
+                border-radius: 50%;
+                background-color: currentColor;
+                transform: translate(-50%, -50%);
+            }
+        }
+
+        &.disconnected {
+            // 无连线时显示空心圆
+            background-color: transparent;
+            border: 2px solid currentColor;
+
+            &::before {
+                content: '';
+                position: absolute;
+                top: 50%;
+                left: 50%;
+                width: 4px;
+                height: 4px;
+                border-radius: 50%;
+                background-color: transparent;
+                transform: translate(-50%, -50%);
+            }
+        }
     }
 
     .c-model-title {
