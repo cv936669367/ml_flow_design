@@ -100,6 +100,15 @@ class Config:
     # 清理配置
     CLEANUP_INTERVAL = int(os.getenv("CLEANUP_INTERVAL", 3600))  # 1小时
     EXECUTION_RETENTION_DAYS = int(os.getenv("EXECUTION_RETENTION_DAYS", 30))  # 30天
+    
+    # MinIO配置
+    MINIO_ENDPOINT = os.getenv("MINIO_ENDPOINT", "localhost:9000")
+    MINIO_ACCESS_KEY = os.getenv("MINIO_ACCESS_KEY", "root")
+    MINIO_SECRET_KEY = os.getenv("MINIO_SECRET_KEY", "savemodelstore25")
+    MINIO_SECURE = os.getenv("MINIO_SECURE", "False").lower() == "true"
+    MINIO_TEMP_BUCKET = os.getenv("MINIO_TEMP_BUCKET", "temp-files")
+    MINIO_FORMAL_BUCKET = os.getenv("MINIO_FORMAL_BUCKET", "formal-files")
+    MINIO_REGION = os.getenv("MINIO_REGION", "us-east-1")
 
     @staticmethod
     def init_app(app):
@@ -205,6 +214,22 @@ def get_websocket_config():
         "ping_timeout": Config.WEBSOCKET_PING_TIMEOUT,
         "ping_interval": Config.WEBSOCKET_PING_INTERVAL,
         "max_connections": Config.WEBSOCKET_MAX_CONNECTIONS,
+    }
+
+
+# MinIO配置函数
+def get_minio_config():
+    """
+    获取MinIO配置
+    """
+    return {
+        "endpoint": Config.MINIO_ENDPOINT,
+        "access_key": Config.MINIO_ACCESS_KEY,
+        "secret_key": Config.MINIO_SECRET_KEY,
+        "secure": Config.MINIO_SECURE,
+        "temp_bucket": Config.MINIO_TEMP_BUCKET,
+        "formal_bucket": Config.MINIO_FORMAL_BUCKET,
+        "region": Config.MINIO_REGION,
     }
 
 

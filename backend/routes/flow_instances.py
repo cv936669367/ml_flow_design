@@ -31,10 +31,10 @@ class CreateFlowInstanceSchema(Schema):
     """创建流程实例请求参数Schema"""
 
     name = fields.Str(required=True, validate=lambda x: len(x.strip()) > 0)
-    description = fields.Str(missing="")
-    template_id = fields.Str(missing=None, allow_none=True)
-    canvas_data = fields.Dict(missing={})
-    flow_data = fields.Dict(missing={})  # 兼容前端发送的flow_data字段
+    description = fields.Str(load_default="")
+    template_id = fields.Str(load_default=None, allow_none=True)
+    canvas_data = fields.Dict(load_default={})
+    flow_data = fields.Dict(load_default={})  # 兼容前端发送的flow_data字段
 
 
 class UpdateFlowInstanceSchema(Schema):
@@ -49,20 +49,20 @@ class UpdateCanvasSchema(Schema):
     """更新画布数据请求参数Schema"""
 
     canvas_data = fields.Dict(required=True)
-    nodes = fields.List(fields.Dict(), missing=[])
-    edges = fields.List(fields.Dict(), missing=[])
+    nodes = fields.List(fields.Dict(), load_default=[])
+    edges = fields.List(fields.Dict(), load_default=[])
 
 
 class ListFlowInstancesSchema(Schema):
     """列表查询请求参数Schema"""
 
-    page = fields.Int(missing=1, validate=lambda x: x > 0)
-    page_size = fields.Int(missing=20, validate=lambda x: 0 < x <= 100)
-    search = fields.Str(missing="")
-    status = fields.Str(missing=None, allow_none=True)
-    template_id = fields.Str(missing=None, allow_none=True)
-    sort_by = fields.Str(missing="created_at")
-    sort_order = fields.Str(missing="desc", validate=lambda x: x in ["asc", "desc"])
+    page = fields.Int(load_default=1, validate=lambda x: x > 0)
+    page_size = fields.Int(load_default=20, validate=lambda x: 0 < x <= 100)
+    search = fields.Str(load_default="")
+    status = fields.Str(load_default=None, allow_none=True)
+    template_id = fields.Str(load_default=None, allow_none=True)
+    sort_by = fields.Str(load_default="created_at")
+    sort_order = fields.Str(load_default="desc", validate=lambda x: x in ["asc", "desc"])
 
 
 # ==================== API路由 ====================

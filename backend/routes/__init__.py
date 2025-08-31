@@ -19,6 +19,7 @@ from flask import Flask
 from .flow_instances import flow_instances_bp
 from .flow_executions import flow_executions_bp
 from .node_types import node_types_bp
+from .file_storage import file_storage_bp
 
 
 def register_blueprints(app: Flask):
@@ -37,5 +38,8 @@ def register_blueprints(app: Flask):
     # 注册节点类型管理蓝图
     app.register_blueprint(node_types_bp)
 
+    # 注册文件存储蓝图
+    app.register_blueprint(file_storage_bp)
 
-__all__ = ["flow_instances_bp", "flow_executions_bp", "node_types_bp"]
+
+__all__ = ["flow_instances_bp", "flow_executions_bp", "node_types_bp", "file_storage_bp"]
