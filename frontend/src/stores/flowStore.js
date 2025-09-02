@@ -639,18 +639,6 @@ export const useFlowStore = defineStore("flow", () => {
     }
   };
 
-  // ========== 兼容旧API ==========
-  // 保存流程（废弃）
-  const saveFlow = async (flowName, description = "") => {
-    console.warn("saveFlow is deprecated, use saveFlowInstance instead");
-    return saveFlowInstance(flowName, description);
-  };
-
-  // 加载流程（废弃）
-  const loadFlow = async (flowId) => {
-    console.warn("loadFlow is deprecated, use loadFlowInstance instead");
-    return loadFlowInstance(flowId);
-  };
 
   // 清空流程
   const clearFlow = () => {
@@ -816,9 +804,6 @@ export const useFlowStore = defineStore("flow", () => {
     initWebSocket,
     disconnectWebSocket,
 
-    // 兼容旧API
-    saveFlow,
-    loadFlow,
 
     // 参数连接相关方法
     addParameterConnection,

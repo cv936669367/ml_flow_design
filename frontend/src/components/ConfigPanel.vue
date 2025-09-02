@@ -161,7 +161,7 @@
               </div>
 
               <!-- 不可连接的参数，使用原有的渲染方式 -->
-              <div v-else>
+              <div style="width:100%" v-else>
                 <!-- 字符串输入 -->
                 <el-input
                   v-if="param.type === 'string'"
@@ -914,6 +914,41 @@ const formatResult = (result) => {
 
 :deep(.el-select) {
   width: 100%;
+}
+
+:deep(.el-select .el-input__inner) {
+  background-color: #3a3a3a !important;
+  border-color: #505050 !important;
+  color: #ffffff !important;
+  height: 32px !important;
+  line-height: 32px !important;
+}
+
+:deep(.el-select .el-input__inner:focus) {
+  border-color: #00d4ff !important;
+  box-shadow: 0 0 0 2px rgba(0, 212, 255, 0.2) !important;
+}
+
+:deep(.el-select-dropdown) {
+  background-color: #3a3a3a !important;
+  border-color: #505050 !important;
+}
+
+:deep(.el-select-dropdown .el-select-dropdown__item) {
+  background-color: #3a3a3a !important;
+  color: #ffffff !important;
+  font-size: 12px !important;
+  height: 32px !important;
+  line-height: 32px !important;
+}
+
+:deep(.el-select-dropdown .el-select-dropdown__item:hover) {
+  background-color: #4a4a4a !important;
+}
+
+:deep(.el-select-dropdown .el-select-dropdown__item.selected) {
+  background-color: #00d4ff !important;
+  color: #ffffff !important;
 }
 
 /* 折叠面板样式 */

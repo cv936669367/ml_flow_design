@@ -12,136 +12,32 @@
     </div>
 
     <div class="panel-content">
-      <!-- 数据导入节点 -->
-      <div class="node-category" v-if="filteredDataImportNodes.length > 0">
-        <div class="category-header" @click="toggleCategory('dataImport')">
+      <!-- 动态生成所有节点分类 -->
+      <div
+        v-for="category in ALL_CATEGORIES"
+        :key="category"
+        class="node-category"
+      >
+        <div class="category-header" @click="toggleCategory(category)">
           <el-icon>▼</el-icon>
-          <el-icon class="category-icon">📥</el-icon>
-          <span>数据导入</span>
-          <span class="node-count">({{ filteredDataImportNodes.length }})</span>
+          <el-icon class="category-icon">{{ CATEGORY_CONFIG[category].icon }}</el-icon>
+          <span>{{ CATEGORY_CONFIG[category].label }}</span>
+          <span class="node-count">({{ filteredNodesByCategory[category]?.length || 0 }})</span>
         </div>
-        <div class="category-content" v-show="categoryExpanded.dataImport">
+        <div class="category-content" v-show="categoryExpanded[category]">
           <div
-            v-for="node in filteredDataImportNodes"
+            v-for="node in filteredNodesByCategory[category]"
             :key="node.type"
             class="node-item"
             :draggable="true"
             @dragstart="handleDragStart($event, node)"
             @click="addNodeToCanvas(node, $event)"
           >
-            <el-icon class="node-icon">📄</el-icon>
+            <el-icon class="node-icon">{{ CATEGORY_CONFIG[category].nodeIcon }}</el-icon>
             <div class="node-info">
-              <span class="node-label">{{ node.label }}</span>
-              <span class="node-desc">{{ getNodeDescription(node.type) }}</span>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <!-- 数据处理节点 -->
-      <div class="node-category" v-if="filteredDataProcessNodes.length > 0">
-        <div class="category-header" @click="toggleCategory('dataProcess')">
-          <el-icon>▼</el-icon>
-          <el-icon class="category-icon">🔧</el-icon>
-          <span>数据处理</span>
-          <span class="node-count"
-            >({{ filteredDataProcessNodes.length }})</span
-          >
-        </div>
-        <div class="category-content" v-show="categoryExpanded.dataProcess">
-          <div
-            v-for="node in filteredDataProcessNodes"
-            :key="node.type"
-            class="node-item"
-            :draggable="true"
-            @dragstart="handleDragStart($event, node)"
-            @click="addNodeToCanvas(node, $event)"
-          >
-            <el-icon class="node-icon">🔧</el-icon>
-            <div class="node-info">
-              <span class="node-label">{{ node.label }}</span>
-              <span class="node-desc">{{ getNodeDescription(node.type) }}</span>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <!-- 机器学习模型节点 -->
-      <div class="node-category" v-if="filteredModelNodes.length > 0">
-        <div class="category-header" @click="toggleCategory('model')">
-          <el-icon>▼</el-icon>
-          <el-icon class="category-icon">🧠</el-icon>
-          <span>机器学习模型</span>
-          <span class="node-count">({{ filteredModelNodes.length }})</span>
-        </div>
-        <div class="category-content" v-show="categoryExpanded.model">
-          <div
-            v-for="node in filteredModelNodes"
-            :key="node.type"
-            class="node-item"
-            :draggable="true"
-            @dragstart="handleDragStart($event, node)"
-            @click="addNodeToCanvas(node, $event)"
-          >
-            <el-icon class="node-icon">🧠</el-icon>
-            <div class="node-info">
-              <span class="node-label">{{ node.label }}</span>
-              <span class="node-desc">{{ getNodeDescription(node.type) }}</span>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <!-- 优化算法节点 -->
-      <div class="node-category" v-if="filteredOptimizeNodes.length > 0">
-        <div class="category-header" @click="toggleCategory('optimize')">
-          <el-icon>▼</el-icon>
-          <el-icon class="category-icon">⚡</el-icon>
-          <span>优化算法</span>
-          <span class="node-count">({{ filteredOptimizeNodes.length }})</span>
-        </div>
-        <div class="category-content" v-show="categoryExpanded.optimize">
-          <div
-            v-for="node in filteredOptimizeNodes"
-            :key="node.type"
-            class="node-item"
-            :draggable="true"
-            @dragstart="handleDragStart($event, node)"
-            @click="addNodeToCanvas(node, $event)"
-          >
-            <el-icon class="node-icon">⚡</el-icon>
-            <div class="node-info">
-              <span class="node-label">{{ node.label }}</span>
-              <span class="node-desc">{{ getNodeDescription(node.type) }}</span>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <!-- 数据可视化节点 -->
-      <div class="node-category" v-if="filteredVisualizationNodes.length > 0">
-        <div class="category-header" @click="toggleCategory('visualization')">
-          <el-icon>▼</el-icon>
-          <el-icon class="category-icon">📊</el-icon>
-          <span>数据可视化</span>
-          <span class="node-count"
-            >({{ filteredVisualizationNodes.length }})</span
-          >
-        </div>
-        <div class="category-content" v-show="categoryExpanded.visualization">
-          <div
-            v-for="node in filteredVisualizationNodes"
-            :key="node.type"
-            class="node-item"
-            :draggable="true"
-            @dragstart="handleDragStart($event, node)"
-            @click="addNodeToCanvas(node, $event)"
-          >
-            <el-icon class="node-icon">📊</el-icon>
-            <div class="node-info">
-              <span class="node-label">{{ node.label }}</span>
-              <span class="node-desc">{{ getNodeDescription(node.type) }}</span>
-            </div>
+               <span class="node-label">{{ node.label }}</span>
+               <span class="node-desc">{{ node.description || '暂无描述' }}</span>
+             </div>
           </div>
         </div>
       </div>
@@ -161,71 +57,29 @@ import {
   Promotion,
   DataAnalysis,
 } from "@element-plus/icons-vue";
-import {
-  DATA_IMPORT_NODES,
-  DATA_PROCESS_NODES,
-  MODEL_NODES,
-  OPTIMIZE_NODES,
-  VISUALIZATION_NODES,
-} from "@/utils/nodeTypes";
+ import {
+   CATEGORY_CONFIG,
+   NODES_BY_CATEGORY,
+   ALL_CATEGORIES,
+ } from "../utils/nodeTypes";
 
 const emit = defineEmits(["add-node"]);
 
 // 搜索文本
 const searchText = ref("");
 
-// 分类展开状态
-const categoryExpanded = reactive({
-  dataImport: true,
-  dataProcess: true,
-  model: true,
-  optimize: true,
-  visualization: true,
-});
+// 动态生成分类展开状态
+const categoryExpanded = reactive(
+  Object.fromEntries(
+    ALL_CATEGORIES.map(category => [category, CATEGORY_CONFIG[category].expanded])
+  )
+);
 
-// 节点描述映射
-const nodeDescriptions = {
-  csv_import: "导入CSV格式数据文件",
-  excel_import: "导入Excel格式数据文件",
-  api_import: "从API接口获取数据",
-  db_import: "从数据库查询数据",
-  data_completion: "填充缺失数据值",
-  data_cleaning: "清洗和预处理数据",
-  train_test_split: "分割训练和测试数据集",
-  pca: "主成分分析降维",
-  pls: "偏最小二乘回归",
-  decision_tree: "决策树分类/回归",
-  random_forest: "随机森林集成学习",
-  sarima: "季节性ARIMA时序模型",
-  differential_evolution: "差分进化全局优化",
-  slsqp: "序列最小二乘规划优化",
-  table_view: "表格形式展示数据",
-  chart_view: "图表可视化数据",
-};
 
-// 过滤后的节点列表
-const filteredDataImportNodes = computed(() => {
-  return filterNodes(DATA_IMPORT_NODES);
-});
 
-const filteredDataProcessNodes = computed(() => {
-  return filterNodes(DATA_PROCESS_NODES);
-});
-
-const filteredModelNodes = computed(() => {
-  return filterNodes(MODEL_NODES);
-});
-
-const filteredOptimizeNodes = computed(() => {
-  return filterNodes(OPTIMIZE_NODES);
-});
-
-const filteredVisualizationNodes = computed(() => {
-  return filterNodes(VISUALIZATION_NODES);
-});
-
-// 过滤节点函数
-const filterNodes = (nodes) => {
+// 通用的节点过滤函数
+const getFilteredNodes = (category) => {
+  const nodes = NODES_BY_CATEGORY[category] || [];
   if (!searchText.value.trim()) {
     return nodes;
   }
@@ -235,13 +89,28 @@ const filterNodes = (nodes) => {
     (node) =>
       node.label.toLowerCase().includes(search) ||
       node.type.toLowerCase().includes(search) ||
-      getNodeDescription(node.type).toLowerCase().includes(search),
+      (node.description && node.description.toLowerCase().includes(search))
   );
 };
 
+// 为每个分类创建计算属性
+const filteredNodesByCategory = computed(() => {
+  const result = {};
+  ALL_CATEGORIES.forEach(category => {
+    result[category] = getFilteredNodes(category);
+  });
+  return result;
+});
+
+
+
+
+
 // 获取节点描述
 const getNodeDescription = (nodeType) => {
-  return nodeDescriptions[nodeType] || "";
+  const allNodes = Object.values(NODES_BY_CATEGORY).flat();
+  const node = allNodes.find(n => n.type === nodeType);
+  return node?.description || "暂无描述";
 };
 
 // 切换分类展开状态
@@ -249,19 +118,20 @@ const toggleCategory = (category) => {
   categoryExpanded[category] = !categoryExpanded[category];
 };
 
-// 处理拖拽开始
-const handleDragStart = (event, node) => {
-  event.dataTransfer.setData("application/json", JSON.stringify(node));
-  event.dataTransfer.effectAllowed = "copy";
+// 添加节点到画布
+const addNodeToCanvas = (nodeType, event) => {
+  emit("add-node", nodeType);
+  // 可以添加一些视觉反馈
+  event.target.style.transform = "scale(0.95)";
+  setTimeout(() => {
+    event.target.style.transform = "";
+  }, 150);
 };
 
-// 添加节点到画布
-const addNodeToCanvas = (node, event) => {
-  const position = {
-    x: event.clientX,
-    y: event.clientY,
-  };
-  emit("add-node", node, position);
+// 处理拖拽开始
+const handleDragStart = (event, nodeType) => {
+  event.dataTransfer.setData("application/json", JSON.stringify(nodeType));
+  event.dataTransfer.effectAllowed = "copy";
 };
 </script>
 
