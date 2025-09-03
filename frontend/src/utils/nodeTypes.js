@@ -5,6 +5,68 @@ export const NODE_CATEGORIES = {
   MODEL: "model",
   OPTIMIZE: "optimize",
   VISUALIZATION: "visualization",
+  PREDICTION: "prediction",
+  LOADING: "loading",
+  SAVING: "saving",
+  EVALUATION: "evaluation",
+};
+
+// 分类配置信息
+export const CATEGORY_CONFIG = {
+  [NODE_CATEGORIES.DATA_IMPORT]: {
+    label: "数据导入",
+    icon: "📥",
+    nodeIcon: "📄",
+    expanded: true
+  },
+  [NODE_CATEGORIES.DATA_PROCESS]: {
+    label: "数据处理",
+    icon: "🔧",
+    nodeIcon: "🔧",
+    expanded: true
+  },
+  [NODE_CATEGORIES.MODEL]: {
+    label: "机器学习模型",
+    icon: "🧠",
+    nodeIcon: "🧠",
+    expanded: true
+  },
+  [NODE_CATEGORIES.OPTIMIZE]: {
+    label: "优化算法",
+    icon: "⚡",
+    nodeIcon: "⚡",
+    expanded: true
+  },
+  [NODE_CATEGORIES.VISUALIZATION]: {
+    label: "数据可视化",
+    icon: "📊",
+    nodeIcon: "📊",
+    expanded: true
+  },
+  [NODE_CATEGORIES.PREDICTION]: {
+    label: "预测",
+    icon: "🔮",
+    nodeIcon: "🔮",
+    expanded: true
+  },
+  [NODE_CATEGORIES.LOADING]: {
+    label: "加载",
+    icon: "📂",
+    nodeIcon: "📂",
+    expanded: true
+  },
+  [NODE_CATEGORIES.EVALUATION]: {
+    label: "评估",
+    icon: "📈",
+    nodeIcon: "📈",
+    expanded: true
+  },
+  [NODE_CATEGORIES.SAVING]: {
+    label: "保存",
+    icon: "💾",
+    nodeIcon: "💾",
+    expanded: true
+  }
 };
 
 // 数据导入节点
@@ -15,6 +77,7 @@ export const DATA_IMPORT_NODES = [
     icon: "Document",
     category: NODE_CATEGORIES.DATA_IMPORT,
     color: "#52c41a",
+    description: "导入CSV格式数据文件",
     inputs: [],
     outputs: [{ name: "data", label: "DataFrame", type: "dataframe" }],
     config: {
@@ -34,6 +97,7 @@ export const DATA_IMPORT_NODES = [
     icon: "Document",
     category: NODE_CATEGORIES.DATA_IMPORT,
     color: "#52c41a",
+    description: "导入Excel格式数据文件",
     inputs: [],
     outputs: [
       { name: "columnNames", label: "Array", type: "array" },
@@ -80,17 +144,104 @@ export const DATA_IMPORT_NODES = [
     icon: "Link",
     category: NODE_CATEGORIES.DATA_IMPORT,
     color: "#52c41a",
+    description: "从API接口获取数据",
     inputs: [],
-    outputs: [{ name: "data", label: "DataFrame", type: "dataframe" }],
+    outputs: [
+      { name: "data", label: "DataFrame", type: "dataframe" },
+      { name: "body", label: "响应体", type: "object" },
+      { name: "headers", label: "响应头", type: "object" },
+      { name: "statusCode", label: "状态码", type: "number" },
+    ],
     config: {
-      url: { type: "string", label: "API地址", required: true },
+      url: {
+        type: "string",
+        label: "API地址",
+        required: true,
+        placeholder: "输入完整的API URL",
+      },
       method: {
         type: "select",
         label: "请求方法",
-        options: ["GET", "POST"],
+        options: [
+          { label: "GET", value: "GET" },
+          { label: "POST", value: "POST" },
+          { label: "PUT", value: "PUT" },
+          { label: "DELETE", value: "DELETE" },
+          { label: "PATCH", value: "PATCH" },
+        ],
         default: "GET",
       },
-      headers: { type: "object", label: "请求头" },
+      headers: {
+        type: "textarea",
+        label: "请求头",
+        placeholder: "添加HTTP请求头",
+        description: '键值对格式，如: {"Content-Type": "application/json"}',
+      },
+      params: {
+        type: "textarea",
+        label: "URL参数",
+        placeholder: "添加查询参数",
+        description: 'URL查询参数，如: {"page": 1, "size": 10}',
+      },
+      body: {
+        type: "textarea",
+        label: "请求体",
+        placeholder: "输入请求体内容（JSON格式）",
+        description: "POST/PUT请求的请求体数据",
+        rows: 6,
+      },
+      timeout: {
+        type: "number",
+        label: "超时时间(ms)",
+        default: 10000,
+        min: 1000,
+        max: 60000,
+        description: "请求超时时间，单位毫秒",
+      },
+      retry_times: {
+        type: "number",
+        label: "重试次数",
+        default: 1,
+        min: 1,
+        max: 5,
+        description: "请求失败时的重试次数",
+      },
+      auth_type: {
+        type: "select",
+        label: "认证类型",
+        options: [
+          { label: "无认证", value: "none" },
+          { label: "Bearer Token", value: "bearer" },
+          { label: "Basic Auth", value: "basic" },
+          { label: "API Key", value: "api_key" },
+        ],
+        default: "none",
+        description: "API认证方式",
+      },
+      auth_token: {
+        type: "string",
+        label: "认证令牌",
+        placeholder: "输入认证令牌或API密钥",
+        description: "用于Bearer Token或API Key认证",
+      },
+      response_format: {
+        type: "select",
+        label: "响应格式",
+        options: [
+          { label: "JSON", value: "json" },
+          { label: "文本", value: "text" },
+          { label: "XML", value: "xml" },
+          { label: "CSV", value: "csv" },
+        ],
+        default: "json",
+        description: "期望的响应数据格式",
+      },
+      data_path: {
+        type: "string",
+        label: "数据路径",
+        placeholder: "如: data.items 或 result.list",
+        description: "从响应中提取数据的JSON路径",
+      },
     },
   },
   {
@@ -99,6 +250,7 @@ export const DATA_IMPORT_NODES = [
     icon: "Coin",
     category: NODE_CATEGORIES.DATA_IMPORT,
     color: "#52c41a",
+    description: "从数据库查询数据",
     inputs: [],
     outputs: [{ name: "data", label: "DataFrame", type: "dataframe" }],
     config: {
@@ -110,6 +262,7 @@ export const DATA_IMPORT_NODES = [
       query: { type: "textarea", label: "SQL查询", required: true },
     },
   },
+  
 ];
 
 // 数据处理节点
@@ -120,13 +273,22 @@ export const DATA_PROCESS_NODES = [
     icon: "Tools",
     category: NODE_CATEGORIES.DATA_PROCESS,
     color: "#1890ff",
-    inputs: [{ name: "data", label: "输入数据", type: "dataframe" }],
+    description: "填充缺失数据值",
+    inputs: [
+      { name: "data", label: "输入数据", type: "dataframe" },
+      { name: "columns", label: "处理列", type: "dataframe" },
+    ],
     outputs: [{ name: "data", label: "处理后数据", type: "dataframe" }],
     config: {
       method: {
         type: "select",
         label: "补全方法",
-        options: ["mean", "median", "mode", "constant"],
+        options: [
+          { label: "均值", value: "mean" },
+          { label: "中位数", value: "median" },
+          { label: "众数", value: "mode" },
+          { label: "常数", value: "constant" },
+        ],
         default: "mean",
       },
       columns: { type: "multiselect", label: "处理列" },
@@ -140,11 +302,44 @@ export const DATA_PROCESS_NODES = [
     },
   },
   {
+    type: "xy_split",
+    label: "X-Y分离",
+    icon: "Operation",
+    category: NODE_CATEGORIES.DATA_PROCESS,
+    color: "#1890ff",
+    description: "分离特征数据和目标数据",
+    inputs: [{ name: "data", label: "输入数据", type: "dataframe" },{ name: "columns", label: "处理列", type: "dataframe" }],
+    outputs: [
+      { name: "x_data", label: "特征数据(X)", type: "dataframe" },
+      { name: "y_data", label: "目标数据(Y)", type: "dataframe" },
+    ],
+    config: {
+      target_columns: {
+        type: "multiselect",
+        label: "目标列(Y)",
+        required: true,
+        description: "选择作为目标变量的列"
+      },
+      feature_columns: {
+        type: "multiselect",
+        label: "特征列(X)",
+        description: "选择作为特征变量的列，留空则自动选择非目标列"
+      },
+      drop_na: {
+        type: "boolean",
+        label: "删除缺失值",
+        default: false,
+        description: "是否删除包含缺失值的行"
+      }
+    },
+  },
+  {
     type: "data_cleaning",
     label: "数据清洗",
     icon: "Brush",
     category: NODE_CATEGORIES.DATA_PROCESS,
     color: "#1890ff",
+    description: "清洗和预处理数据",
     inputs: [{ name: "data", label: "输入数据", type: "dataframe" }],
     outputs: [{ name: "data", label: "清洗后数据", type: "dataframe" }],
     config: {
@@ -157,7 +352,10 @@ export const DATA_PROCESS_NODES = [
       outlier_method: {
         type: "select",
         label: "异常值检测方法",
-        options: ["iqr", "zscore"],
+        options: [
+          { label: "四分位距法", value: "iqr" },
+          { label: "Z分数法", value: "zscore" },
+        ],
         default: "iqr",
       },
     },
@@ -168,13 +366,14 @@ export const DATA_PROCESS_NODES = [
     icon: "Operation",
     category: NODE_CATEGORIES.DATA_PROCESS,
     color: "#1890ff",
-    inputs: [{ name: "data", label: "输入数据", type: "dataframe" }],
+    inputs: [{ name: "X", label: "X", type: "array" },{ name: "y", label: "y", type: "array" }],
     outputs: [
-      { name: "train_data", label: "训练数据", type: "dataframe" },
-      { name: "test_data", label: "测试数据", type: "dataframe" },
+      { name: "X_train", label: "训练X数据", type: "array" },
+      { name: "X_test", label: "测试X数据", type: "array" },
+      { name: "y_train", label: "训练y数据", type: "array" },
+      { name: "y_test", label: "测试y数据", type: "array" },
     ],
     config: {
-      target_column: { type: "select", label: "目标列", required: true },
       test_size: {
         type: "number",
         label: "测试集比例",
@@ -183,6 +382,78 @@ export const DATA_PROCESS_NODES = [
         max: 0.9,
       },
       random_state: { type: "number", label: "随机种子", default: 42 },
+    },
+  },
+  {
+    type: "data_normalization",
+    label: "数据标准化",
+    icon: "ScaleToOriginal",
+    category: NODE_CATEGORIES.DATA_PROCESS,
+    color: "#1890ff",
+    inputs: [{ name: "data", label: "输入数据", type: "dataframe" }],
+    outputs: [{ name: "scaler", label: "标准化器", type: "scaler" }],
+    config: {
+      method: {
+        type: "select",
+        label: "标准化方法",
+        options: [
+          { label: "Z-score标准化", value: "zscore" },
+          { label: "Min-Max标准化", value: "minmax" },
+          { label: "单位向量标准化", value: "unit_vector" },
+          { label: "鲁棒标准化", value: "robust" },
+        ],
+        default: "zscore",
+        description: "选择数据标准化的方法"
+      },
+      columns: {
+        type: "multiselect",
+        label: "标准化列",
+        description: "选择需要标准化的列，留空则处理所有数值列"
+      },
+      feature_range: {
+        type: "string",
+        label: "特征范围",
+        default: "0,1",
+        description: "Min-Max标准化的目标范围，格式：min,max"
+      },
+      with_mean: {
+        type: "boolean",
+        label: "中心化",
+        default: true,
+        description: "是否减去均值（适用于鲁棒标准化）"
+      },
+      with_std: {
+        type: "boolean",
+        label: "缩放",
+        default: true,
+        description: "是否除以标准差（适用于鲁棒标准化）"
+      }
+    },
+  },
+  {
+    type: "apply_scaler",
+    label: "应用标准化器",
+    icon: "Operation",
+    category: NODE_CATEGORIES.DATA_PROCESS,
+    color: "#1890ff",
+    inputs: [
+      { name: "data", label: "输入数据", type: "dataframe" },
+      { name: "scaler", label: "标准化器", type: "scaler" }
+    ],
+    outputs: [{ name: "data", label: "标准化数据", type: "dataframe" }],
+    config: {
+      fit_transform: {
+        type: "boolean",
+        label: "拟合并转换",
+        default: true,
+        description: "是否先拟合标准化器再转换数据（训练时使用）"
+      },
+      transform_only: {
+        type: "boolean",
+        label: "仅转换",
+        default: false,
+        description: "仅使用已拟合的标准化器转换数据（测试时使用）"
+      }
     },
   },
 ];
@@ -195,7 +466,8 @@ export const MODEL_NODES = [
     icon: "Histogram",
     category: NODE_CATEGORIES.MODEL,
     color: "#722ed1",
-    inputs: [{ name: "data", label: "输入数据", type: "dataframe" }],
+    description: "无监督降维算法，只需要特征数据X",
+    inputs: [{ name: "x_data", label: "特征数据(X)", type: "dataframe" }],
     outputs: [
       { name: "data", label: "降维数据", type: "dataframe" },
       { name: "model", label: "PCA模型", type: "model" },
@@ -218,7 +490,11 @@ export const MODEL_NODES = [
     icon: "TrendCharts",
     category: NODE_CATEGORIES.MODEL,
     color: "#722ed1",
-    inputs: [{ name: "data", label: "输入数据", type: "dataframe" }],
+    description: "监督学习算法，需要特征数据X和目标数据y",
+    inputs: [
+      { name: "x_data", label: "特征数据(X)", type: "dataframe" },
+      { name: "y_data", label: "目标数据(y)", type: "dataframe" }
+    ],
     outputs: [{ name: "model", label: "PLS模型", type: "model" }],
     config: {
       n_components: {
@@ -229,7 +505,6 @@ export const MODEL_NODES = [
         connectable: true,
         acceptedTypes: ["number", "optimization_result"],
       },
-      target_column: { type: "select", label: "目标列", required: true },
     },
   },
   {
@@ -238,14 +513,20 @@ export const MODEL_NODES = [
     icon: "Share",
     category: NODE_CATEGORIES.MODEL,
     color: "#722ed1",
-    inputs: [{ name: "data", label: "训练数据", type: "dataframe" }],
+    description: "监督学习算法，需要特征数据X和目标数据y",
+    inputs: [
+      { name: "x_data", label: "特征数据(X)", type: "dataframe" },
+      { name: "y_data", label: "目标数据(y)", type: "dataframe" }
+    ],
     outputs: [{ name: "model", label: "决策树模型", type: "model" }],
     config: {
-      target_column: { type: "select", label: "目标列", required: true },
       task_type: {
         type: "select",
         label: "任务类型",
-        options: ["regression", "classification"],
+        options: [
+          { label: "回归", value: "regression" },
+          { label: "分类", value: "classification" },
+        ],
         default: "regression",
       },
       max_depth: {
@@ -271,14 +552,20 @@ export const MODEL_NODES = [
     icon: "Grid",
     category: NODE_CATEGORIES.MODEL,
     color: "#722ed1",
-    inputs: [{ name: "data", label: "训练数据", type: "dataframe" }],
+    description: "监督学习算法，需要特征数据X和目标数据y",
+    inputs: [
+      { name: "x_data", label: "特征数据(X)", type: "dataframe" },
+      { name: "y_data", label: "目标数据(y)", type: "dataframe" }
+    ],
     outputs: [{ name: "model", label: "随机森林模型", type: "model" }],
     config: {
-      target_column: { type: "select", label: "目标列", required: true },
       task_type: {
         type: "select",
         label: "任务类型",
-        options: ["regression", "classification"],
+        options: [
+          { label: "回归", value: "regression" },
+          { label: "分类", value: "classification" },
+        ],
         default: "regression",
       },
       n_estimators: {
@@ -305,6 +592,7 @@ export const MODEL_NODES = [
     icon: "DataLine",
     category: NODE_CATEGORIES.MODEL,
     color: "#722ed1",
+    description: "时序预测模型，只需要时序数据",
     inputs: [{ name: "data", label: "时序数据", type: "dataframe" }],
     outputs: [{ name: "model", label: "SARIMA模型", type: "model" }],
     config: {
@@ -327,16 +615,20 @@ export const OPTIMIZE_NODES = [
     icon: "Promotion",
     category: NODE_CATEGORIES.OPTIMIZE,
     color: "#fa8c16",
-    inputs: [{ name: "model", label: "预测模型", type: "model" }],
+    description: "差分进化算法优化",
+    inputs: [{ name: "model", label: "预测模型", type: "model" },{ name: "init_data", label: "预测模型", type: "dataframe" }],
     outputs: [
-      { name: "result", label: "优化结果", type: "optimization_result" },
+      { name: "result", label: "优化结果", type: "dataframe" },
     ],
     config: {
       bounds: { type: "array", label: "变量边界", required: true },
       objective_function: {
         type: "select",
         label: "目标函数",
-        options: ["minimize", "maximize"],
+        options: [
+          { label: "最小化", value: "minimize" },
+          { label: "最大化", value: "maximize" },
+        ],
         default: "minimize",
       },
       maxiter: { type: "number", label: "最大迭代次数", default: 1000, min: 1 },
@@ -350,9 +642,10 @@ export const OPTIMIZE_NODES = [
     icon: "Aim",
     category: NODE_CATEGORIES.OPTIMIZE,
     color: "#fa8c16",
-    inputs: [{ name: "model", label: "预测模型", type: "model" }],
+    description: "序列最小二乘规划优化算法",
+    inputs: [{ name: "model", label: "预测模型", type: "model" },{ name: "init_data", label: "预测模型", type: "dataframe" }],
     outputs: [
-      { name: "result", label: "优化结果", type: "optimization_result" },
+      { name: "result", label: "优化结果", type: "dataframe" },
     ],
     config: {
       initial_guess: { type: "array", label: "初始猜测值", required: true },
@@ -371,7 +664,8 @@ export const VISUALIZATION_NODES = [
     icon: "Grid",
     category: NODE_CATEGORIES.VISUALIZATION,
     color: "#eb2f96",
-    inputs: [{ name: "data", label: "输入数据", type: "dataframe" }],
+    description: "以表格形式展示数据",
+    inputs: [{ name: "title", label: "标题", type: "dataframe" },{ name: "data", label: "输入数据", type: "dataframe" }],
     outputs: [],
     config: {
       max_rows: { type: "number", label: "最大显示行数", default: 100 },
@@ -384,13 +678,19 @@ export const VISUALIZATION_NODES = [
     icon: "DataAnalysis",
     category: NODE_CATEGORIES.VISUALIZATION,
     color: "#eb2f96",
+    description: "生成各种类型的数据图表",
     inputs: [{ name: "data", label: "输入数据", type: "dataframe" }],
     outputs: [],
     config: {
       chart_type: {
         type: "select",
         label: "图表类型",
-        options: ["line", "bar", "scatter", "histogram"],
+        options: [
+          { label: "折线图", value: "line" },
+          { label: "柱状图", value: "bar" },
+          { label: "散点图", value: "scatter" },
+          { label: "直方图", value: "histogram" },
+        ],
         default: "line",
       },
       x_column: { type: "select", label: "X轴列" },
@@ -400,23 +700,429 @@ export const VISUALIZATION_NODES = [
   },
 ];
 
+// 预测节点
+export const PREDICTION_NODES = [
+  {
+    type: "predict_data",
+    label: "预测数据",
+    icon: "TrendCharts",
+    category: NODE_CATEGORIES.PREDICTION,
+    color: "#13c2c2",
+    description: "使用模型进行数据预测",
+    inputs: [
+      { name: "model", label: "预测模型", type: "model" },
+      { name: "data", label: "输入数据", type: "dataframe" }
+    ],
+    outputs: [{ name: "predictions", label: "预测结果", type: "dataframe" }],
+    config: {
+      output_column: {
+        type: "string",
+        label: "输出列名",
+        default: "prediction",
+        description: "预测结果的列名"
+      },
+      include_probability: {
+        type: "boolean",
+        label: "包含概率",
+        default: false,
+        description: "对于分类任务，是否输出预测概率"
+      }
+    },
+  },
+  {
+    type: "field_transform",
+    label: "字段转换",
+    icon: "Switch",
+    category: NODE_CATEGORIES.PREDICTION,
+    color: "#13c2c2",
+    description: "基于字典映射进行字段值转换",
+    inputs: [{ name: "data", label: "输入数据", type: "dataframe" }],
+    outputs: [{ name: "data", label: "转换后数据", type: "dataframe" }],
+    config: {
+      target_column: {
+        type: "select",
+        label: "目标列",
+        required: true,
+        description: "需要进行字段转换的列"
+      },
+      mapping_type: {
+        type: "select",
+        label: "映射类型",
+        options: [
+          { label: "值到标签", value: "value_to_label" },
+          { label: "标签到值", value: "label_to_value" }
+        ],
+        default: "value_to_label",
+        description: "转换方向"
+      },
+      mapping_dict: {
+        type: "textarea",
+        label: "映射字典",
+        required: true,
+        placeholder: '{"0": "类别A", "1": "类别B", "2": "类别C"}',
+        description: "JSON格式的映射字典，定义值与标签的对应关系"
+      },
+      output_column: {
+        type: "string",
+        label: "输出列名",
+        description: "转换后的列名，留空则覆盖原列"
+      }
+    },
+  },
+];
+
+// 保存节点
+export const SAVING_NODES = [
+  {
+    type: "save_model",
+    label: "保存模型",
+    icon: "FolderAdd",
+    category: NODE_CATEGORIES.SAVING,
+    color: "#722ed1",
+    description: "将训练好的机器学习模型保存到文件",
+    inputs: [{ name: "model", label: "训练模型", type: "model" }],
+    outputs: [{ name: "file_path", label: "保存路径", type: "string" }],
+    config: {
+      save_path: {
+        type: "string",
+        label: "保存路径",
+        required: true,
+        placeholder: "./models/my_model.pkl",
+        description: "模型文件的保存路径"
+      },
+      file_format: {
+        type: "select",
+        label: "文件格式",
+        options: [
+          { label: "Pickle (.pkl)", value: "pkl" },
+          { label: "Joblib (.joblib)", value: "joblib" },
+          { label: "HDF5 (.h5)", value: "h5" },
+          { label: "PyTorch (.pt)", value: "pt" },
+          { label: "PyTorch (.pth)", value: "pth" }
+        ],
+        default: "pkl",
+        description: "选择模型保存的文件格式"
+      },
+      compress: {
+        type: "boolean",
+        label: "压缩文件",
+        default: false,
+        description: "是否压缩保存的模型文件"
+      },
+      metadata: {
+        type: "textarea",
+        label: "元数据",
+        placeholder: '{"version": "1.0", "description": "模型描述"}',
+        description: "JSON格式的模型元数据信息"
+      }
+    },
+  },
+  {
+    type: "save_scaler",
+    label: "保存标准化器",
+    icon: "FolderAdd",
+    category: NODE_CATEGORIES.SAVING,
+    color: "#722ed1",
+    description: "将数据标准化器保存到文件",
+    inputs: [{ name: "scaler", label: "标准化器", type: "scaler" }],
+    outputs: [{ name: "file_path", label: "保存路径", type: "string" }],
+    config: {
+      save_path: {
+        type: "string",
+        label: "保存路径",
+        required: true,
+        placeholder: "./scalers/my_scaler.pkl",
+        description: "标准化器文件的保存路径"
+      },
+      file_format: {
+        type: "select",
+        label: "文件格式",
+        options: [
+          { label: "Pickle (.pkl)", value: "pkl" },
+          { label: "Joblib (.joblib)", value: "joblib" }
+        ],
+        default: "pkl",
+        description: "选择标准化器保存的文件格式"
+      },
+      include_feature_names: {
+        type: "boolean",
+        label: "包含特征名称",
+        default: true,
+        description: "是否保存特征列名称信息"
+      },
+      metadata: {
+        type: "textarea",
+        label: "元数据",
+        placeholder: '{"scaler_type": "StandardScaler", "feature_count": 10}',
+        description: "JSON格式的标准化器元数据信息"
+      }
+    },
+  },
+];
+
+// 加载节点
+export const LOADING_NODES = [
+  {
+    type: "load_model",
+    label: "加载模型",
+    icon: "FolderOpen",
+    category: NODE_CATEGORIES.LOADING,
+    color: "#52c41a",
+    description: "从文件加载已保存的机器学习模型",
+    inputs: [],
+    outputs: [{ name: "model", label: "加载的模型", type: "model" }],
+    config: {
+      model_path: {
+        type: "file",
+        label: "模型文件路径",
+        required: true,
+        accept: ".pkl,.joblib,.h5,.pt,.pth",
+        description: "支持的模型文件格式：pkl, joblib, h5, pt, pth"
+      },
+      model_type: {
+        type: "select",
+        label: "模型类型",
+        options: [
+          { label: "Scikit-learn", value: "sklearn" },
+          { label: "TensorFlow/Keras", value: "tensorflow" },
+          { label: "PyTorch", value: "pytorch" },
+          { label: "XGBoost", value: "xgboost" },
+          { label: "LightGBM", value: "lightgbm" },
+          { label: "其他", value: "other" }
+        ],
+        default: "sklearn",
+        description: "选择模型的框架类型"
+      },
+      model_name: {
+        type: "string",
+        label: "模型名称",
+        description: "为加载的模型指定一个名称"
+      },
+      preprocessing_info: {
+        type: "textarea",
+        label: "预处理信息",
+        placeholder: '{"scaler_path": "path/to/scaler.pkl", "feature_names": ["col1", "col2"]}',
+        description: "JSON格式的预处理信息，如标准化器路径、特征名称等"
+      }
+    },
+  },
+  {
+    type: "load_scaler",
+    label: "加载标准化器",
+    icon: "FolderOpen",
+    category: NODE_CATEGORIES.LOADING,
+    color: "#52c41a",
+    description: "从文件加载已保存的数据标准化器",
+    inputs: [],
+    outputs: [{ name: "scaler", label: "加载的标准化器", type: "scaler" }],
+    config: {
+      scaler_path: {
+        type: "file",
+        label: "标准化器文件路径",
+        required: true,
+        accept: ".pkl,.joblib",
+        description: "支持的标准化器文件格式：pkl, joblib"
+      },
+      scaler_type: {
+        type: "select",
+        label: "标准化器类型",
+        options: [
+          { label: "StandardScaler", value: "standard" },
+          { label: "MinMaxScaler", value: "minmax" },
+          { label: "RobustScaler", value: "robust" },
+          { label: "Normalizer", value: "normalizer" },
+          { label: "其他", value: "other" }
+        ],
+        default: "standard",
+        description: "选择标准化器的类型"
+      },
+      scaler_name: {
+        type: "string",
+        label: "标准化器名称",
+        description: "为加载的标准化器指定一个名称"
+      }
+    },
+  },
+];
+
+// 评估节点
+export const EVALUATION_NODES = [
+  {
+    type: "model_evaluation",
+    label: "模型评估",
+    icon: "DataAnalysis",
+    category: NODE_CATEGORIES.EVALUATION,
+    color: "#f5222d",
+    description: "计算模型预测的各种评估指标",
+    inputs: [
+      { name: "y_true", label: "真实值", type: "dataframe" },
+      { name: "y_pred", label: "预测值", type: "dataframe" }
+    ],
+    outputs: [{ name: "metrics", label: "评估指标", type: "object" }],
+    config: {
+      task_type: {
+        type: "select",
+        label: "任务类型",
+        options: [
+          { label: "回归", value: "regression" },
+          { label: "二分类", value: "binary_classification" },
+          { label: "多分类", value: "multiclass_classification" }
+        ],
+        default: "regression",
+        description: "选择评估任务的类型"
+      },
+      metrics: {
+        type: "multiselect",
+        label: "评估指标",
+        options: [
+          { label: "均方误差(MSE)", value: "mse" },
+          { label: "均方根误差(RMSE)", value: "rmse" },
+          { label: "平均绝对误差(MAE)", value: "mae" },
+          { label: "R²决定系数", value: "r2" },
+          { label: "准确率(Accuracy)", value: "accuracy" },
+          { label: "精确率(Precision)", value: "precision" },
+          { label: "召回率(Recall)", value: "recall" },
+          { label: "F1分数", value: "f1" },
+          { label: "AUC-ROC", value: "auc_roc" }
+        ],
+        default: ["mse", "rmse", "mae", "r2"],
+        description: "选择要计算的评估指标"
+      }
+    },
+  },
+  {
+    type: "confusion_matrix",
+    label: "混淆矩阵",
+    icon: "Grid",
+    category: NODE_CATEGORIES.EVALUATION,
+    color: "#f5222d",
+    description: "生成分类模型的混淆矩阵",
+    inputs: [
+      { name: "y_true", label: "真实值", type: "dataframe" },
+      { name: "y_pred", label: "预测值", type: "dataframe" }
+    ],
+    outputs: [
+      { name: "matrix", label: "混淆矩阵", type: "dataframe" },
+      { name: "visualization", label: "可视化", type: "object" }
+    ],
+    config: {
+      normalize: {
+        type: "select",
+        label: "标准化方式",
+        options: [
+          { label: "无标准化", value: "none" },
+          { label: "按真实值标准化", value: "true" },
+          { label: "按预测值标准化", value: "pred" },
+          { label: "按总数标准化", value: "all" }
+        ],
+        default: "none",
+        description: "混淆矩阵的标准化方式"
+      },
+      class_labels: {
+        type: "string",
+        label: "类别标签",
+        placeholder: "类别A,类别B,类别C",
+        description: "用逗号分隔的类别标签，留空则自动推断"
+      }
+    },
+  },
+  {
+    type: "classification_report",
+    label: "分类报告",
+    icon: "FileText",
+    category: NODE_CATEGORIES.EVALUATION,
+    color: "#f5222d",
+    description: "生成详细的分类性能报告",
+    inputs: [
+      { name: "y_true", label: "真实值", type: "dataframe" },
+      { name: "y_pred", label: "预测值", type: "dataframe" }
+    ],
+    outputs: [{ name: "report", label: "分类报告", type: "dataframe" }],
+    config: {
+      target_names: {
+        type: "string",
+        label: "目标类别名称",
+        placeholder: "类别A,类别B,类别C",
+        description: "用逗号分隔的类别名称"
+      },
+      digits: {
+        type: "number",
+        label: "小数位数",
+        default: 2,
+        min: 0,
+        max: 10,
+        description: "报告中数值的小数位数"
+      }
+    },
+  },
+  {
+    type: "roc_curve",
+    label: "ROC曲线",
+    icon: "DataLine",
+    category: NODE_CATEGORIES.EVALUATION,
+    color: "#f5222d",
+    description: "绘制ROC曲线并计算AUC值",
+    inputs: [
+      { name: "y_true", label: "真实值", type: "dataframe" },
+      { name: "y_score", label: "预测概率", type: "dataframe" }
+    ],
+    outputs: [
+      { name: "roc_data", label: "ROC数据", type: "dataframe" },
+      { name: "auc_score", label: "AUC分数", type: "number" }
+    ],
+    config: {
+      pos_label: {
+        type: "string",
+        label: "正类标签",
+        description: "二分类中的正类标签，留空则自动推断"
+      },
+      drop_intermediate: {
+        type: "boolean",
+        label: "删除中间点",
+        default: true,
+        description: "是否删除ROC曲线上的中间点以减少数据量"
+      }
+    },
+  },
+];
+  
 // 所有节点类型
-export const ALL_NODES = [
+export const ALL_NODE_TYPES = [
   ...DATA_IMPORT_NODES,
   ...DATA_PROCESS_NODES,
   ...MODEL_NODES,
   ...OPTIMIZE_NODES,
   ...VISUALIZATION_NODES,
+  ...PREDICTION_NODES,
+  ...LOADING_NODES,
+  ...SAVING_NODES,
+  ...EVALUATION_NODES,
 ];
+
+// 按分类组织的节点集合
+export const NODES_BY_CATEGORY = {
+  [NODE_CATEGORIES.DATA_IMPORT]: DATA_IMPORT_NODES,
+  [NODE_CATEGORIES.DATA_PROCESS]: DATA_PROCESS_NODES,
+  [NODE_CATEGORIES.MODEL]: MODEL_NODES,
+  [NODE_CATEGORIES.OPTIMIZE]: OPTIMIZE_NODES,
+  [NODE_CATEGORIES.VISUALIZATION]: VISUALIZATION_NODES,
+  [NODE_CATEGORIES.PREDICTION]: PREDICTION_NODES,
+  [NODE_CATEGORIES.LOADING]: LOADING_NODES,
+  [NODE_CATEGORIES.SAVING]: SAVING_NODES,
+  [NODE_CATEGORIES.EVALUATION]: EVALUATION_NODES,
+};
+
+// 获取所有分类的键值
+export const ALL_CATEGORIES = Object.keys(NODE_CATEGORIES).map(key => NODE_CATEGORIES[key]);
 
 // 根据类型获取节点定义
 export function getNodeDefinition(nodeType) {
-  return ALL_NODES.find((node) => node.type === nodeType);
+  return ALL_NODE_TYPES.find((node) => node.type === nodeType);
 }
 
 // 根据分类获取节点
 export function getNodesByCategory(category) {
-  return ALL_NODES.filter((node) => node.category === category);
+  return ALL_NODE_TYPES.filter((node) => node.category === category);
 }
 
 // 生成唯一ID
