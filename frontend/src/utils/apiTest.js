@@ -1,5 +1,5 @@
 // API测试工具
-import { api } from "@/apis";
+import { api } from "@/api";
 
 // 测试数据API
 export const testDataApi = async () => {

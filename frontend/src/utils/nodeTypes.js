@@ -105,9 +105,21 @@ export const DATA_IMPORT_NODES = [
       { name: "data", label: "DataFrame", type: "dataframe" },
     ],
     config: {
-      file_path: {
+      bucket: {
+        type: "string",
+        label: "存储桶",
+        required: true,
+        show: false,
+      },
+      object_name: {
+        type: "string",
+        label: "对象名称",
+        required: true,
+        show: false,
+      },
+      file_name: {
         type: "file",
-        label: "文件路径",
+        label: "文件",
         required: true,
         accept: ".xlsx,.xls",
       },
@@ -262,7 +274,7 @@ export const DATA_IMPORT_NODES = [
       query: { type: "textarea", label: "SQL查询", required: true },
     },
   },
-  
+
 ];
 
 // 数据处理节点
@@ -308,7 +320,7 @@ export const DATA_PROCESS_NODES = [
     category: NODE_CATEGORIES.DATA_PROCESS,
     color: "#1890ff",
     description: "分离特征数据和目标数据",
-    inputs: [{ name: "data", label: "输入数据", type: "dataframe" },{ name: "columns", label: "处理列", type: "dataframe" }],
+    inputs: [{ name: "data", label: "输入数据", type: "dataframe" }, { name: "columns", label: "处理列", type: "dataframe" }],
     outputs: [
       { name: "x_data", label: "特征数据(X)", type: "dataframe" },
       { name: "y_data", label: "目标数据(Y)", type: "dataframe" },
@@ -317,7 +329,7 @@ export const DATA_PROCESS_NODES = [
       target_columns: {
         type: "multiselect",
         label: "目标列(Y)",
-        required: true,
+        // required: true,
         description: "选择作为目标变量的列"
       },
       feature_columns: {
@@ -366,7 +378,7 @@ export const DATA_PROCESS_NODES = [
     icon: "Operation",
     category: NODE_CATEGORIES.DATA_PROCESS,
     color: "#1890ff",
-    inputs: [{ name: "X", label: "X", type: "array" },{ name: "y", label: "y", type: "array" }],
+    inputs: [{ name: "X", label: "X", type: "array" }, { name: "y", label: "y", type: "array" }],
     outputs: [
       { name: "X_train", label: "训练X数据", type: "array" },
       { name: "X_test", label: "测试X数据", type: "array" },
@@ -616,7 +628,7 @@ export const OPTIMIZE_NODES = [
     category: NODE_CATEGORIES.OPTIMIZE,
     color: "#fa8c16",
     description: "差分进化算法优化",
-    inputs: [{ name: "model", label: "预测模型", type: "model" },{ name: "init_data", label: "预测模型", type: "dataframe" }],
+    inputs: [{ name: "model", label: "预测模型", type: "model" }, { name: "init_data", label: "预测模型", type: "dataframe" }],
     outputs: [
       { name: "result", label: "优化结果", type: "dataframe" },
     ],
@@ -643,7 +655,7 @@ export const OPTIMIZE_NODES = [
     category: NODE_CATEGORIES.OPTIMIZE,
     color: "#fa8c16",
     description: "序列最小二乘规划优化算法",
-    inputs: [{ name: "model", label: "预测模型", type: "model" },{ name: "init_data", label: "预测模型", type: "dataframe" }],
+    inputs: [{ name: "model", label: "预测模型", type: "model" }, { name: "init_data", label: "预测模型", type: "dataframe" }],
     outputs: [
       { name: "result", label: "优化结果", type: "dataframe" },
     ],
@@ -665,7 +677,7 @@ export const VISUALIZATION_NODES = [
     category: NODE_CATEGORIES.VISUALIZATION,
     color: "#eb2f96",
     description: "以表格形式展示数据",
-    inputs: [{ name: "title", label: "标题", type: "dataframe" },{ name: "data", label: "输入数据", type: "dataframe" }],
+    inputs: [{ name: "title", label: "标题", type: "dataframe" }, { name: "data", label: "输入数据", type: "dataframe" }],
     outputs: [],
     config: {
       max_rows: { type: "number", label: "最大显示行数", default: 100 },
@@ -1085,7 +1097,7 @@ export const EVALUATION_NODES = [
     },
   },
 ];
-  
+
 // 所有节点类型
 export const ALL_NODE_TYPES = [
   ...DATA_IMPORT_NODES,

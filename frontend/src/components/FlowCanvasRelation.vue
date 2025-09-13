@@ -255,130 +255,21 @@ const updateGraphData = async () => {
 };
 
 // 局部更新节点数据 - 避免画布刷新
-const updateNodesPartially = async (newNodes, oldNodes = []) => {
+const updateNodesPartially = async (newNodes) => {
   if (!relationGraphRef.value) return;
-
-  try {
-    const graphInstance = relationGraphRef.value.getInstance();
-
-    // 比较新旧节点，找出变化
-    const oldNodeMap = new Map(oldNodes.map(node => [node.id, node]));
-    const newNodeMap = new Map(newNodes.map(node => [node.id, node]));
-
-    // 找出需要更新的节点（更精确的比较）
-    const nodesToUpdate = [];
-    for (const newNode of newNodes) {
-      const oldNode = oldNodeMap.get(newNode.id);
-      if (!oldNode) {
-        // 新节点
-        nodesToUpdate.push({ type: 'add', node: newNode });
-      } else {
-        // 检查节点是否有变化（特别关注配置变化）
-        const hasConfigChange = JSON.stringify(oldNode.data?.options) !== JSON.stringify(newNode.data?.options);
-        const hasBorderChange = oldNode.borderColor !== newNode.borderColor || oldNode.borderWidth !== newNode.borderWidth;
-        const hasOtherChange = JSON.stringify(oldNode) !== JSON.stringify(newNode);
-
-        if (hasConfigChange || hasBorderChange || hasOtherChange) {
-          nodesToUpdate.push({ type: 'update', node: newNode, oldNode });
-        }
-      }
+  const graphInstance = relationGraphRef.value.getInstance();
+  newNodes.forEach(node => {
+    const existingNode = graphInstance.getNodeById(node.id);
+    if (existingNode) {
+      // 更新现有节点的属性（避免完全替换）
+      existingNode.borderColor = node.borderColor;
+      existingNode.borderWidth = node.borderWidth;
+      existingNode.data = { ...existingNode.data, ...node.data };
+    } else {
+      // 节点不存在，添加新节点
+      graphInstance.addNodes([node]);
     }
-
-    // 找出需要删除的节点
-    for (const oldNode of oldNodes) {
-      if (!newNodeMap.has(oldNode.id)) {
-        nodesToUpdate.push({ type: 'remove', node: oldNode });
-      }
-    }
-
-    // 如果没有变化，直接返回
-    if (nodesToUpdate.length === 0) {
-      return;
-    }
-
-    // 逐个处理节点变化
-    for (const { type, node, oldNode } of nodesToUpdate) {
-      try {
-        if (type === 'add') {
-          graphInstance.addNodes([node]);
-        } else if (type === 'remove') {
-          graphInstance.removeNodeById(node.id);
-        } else if (type === 'update') {
-          // 尝试获取现有节点并更新
-          const existingNode = graphInstance.getNodeById(node.id);
-          if (existingNode) {
-            // 更新现有节点的属性（避免完全替换）
-            existingNode.borderColor = node.borderColor;
-            existingNode.borderWidth = node.borderWidth;
-            existingNode.data = { ...existingNode.data, ...node.data };
-
-          } else {
-            // 节点不存在，添加新节点
-            graphInstance.addNodes([node]);
-          }
-        }
-      } catch (error) {
-        console.warn(`Failed to ${type} node ${node.id}, falling back to remove/add:`, error);
-        // 如果操作失败，尝试删除后重新添加
-        try {
-          graphInstance.removeNodeById(node.id);
-        } catch (e) {
-          // 忽略删除失败
-        }
-        if (type !== 'remove') {
-          graphInstance.addNodes([node]);
-        }
-      }
-    }
-
-
-  } catch (error) {
-    // 如果局部更新失败，回退到全量更新
-    await updateGraphData();
-  }
-};
-
-// 局部更新连线数据 - 避免画布刷新
-const updateLinesPartially = async (newLines, oldLines = []) => {
-  if (!relationGraphRef.value) return;
-
-  try {
-    const graphInstance = relationGraphRef.value.getInstance();
-
-    // 比较新旧连线，找出变化
-    const oldLineMap = new Map(oldLines.map(line => [line.id, line]));
-    const newLineMap = new Map(newLines.map(line => [line.id, line]));
-
-    // 找出需要添加的连线
-    const linesToAdd = newLines.filter(line => !oldLineMap.has(line.id));
-
-    // 找出需要删除的连线
-    const linesToRemove = oldLines.filter(line => !newLineMap.has(line.id));
-
-
-    // 删除连线
-    for (const lineToRemove of linesToRemove) {
-      try {
-        graphInstance.removeElementLineById(lineToRemove.id);
-      } catch (error) {
-        console.warn(`Failed to remove line ${lineToRemove.id}:`, error);
-      }
-    }
-
-    // 添加连线
-    if (linesToAdd.length > 0) {
-      try {
-        graphInstance.addElementLines(linesToAdd);
-      } catch (error) {
-        console.warn(`Failed to add lines:`, error);
-      }
-    }
-
-  } catch (error) {
-    console.error("局部更新连线失败:", error);
-    // 如果局部更新失败，回退到全量更新
-    await updateGraphData();
-  }
+  })
 };
 
 // 初始化图布局（仅在组件挂载时使用）
@@ -388,9 +279,6 @@ const initializeGraph = async () => {
   try {
     await updateGraphData();
 
-    // 初始化后设置初始数据，避免后续触发不必要的更新
-    previousNodes = JSON.parse(JSON.stringify(rgNodes.value));
-    previousLines = JSON.parse(JSON.stringify(rgLines.value));
 
     const graphInstance = relationGraphRef.value.getInstance();
     await graphInstance.moveToCenter(); // 根据节点分布找到画面中心并居中
@@ -400,45 +288,16 @@ const initializeGraph = async () => {
   }
 };
 
-// 存储上一次的节点和连线数据，用于比较变化
-let previousNodes = [];
-let previousLines = [];
 
 // 监听节点数据变化 - 使用局部更新
 watch(
   rgNodes,
   async (newNodes) => {
-    // 如果是初始化（没有之前的数据），使用全量更新
-    if (previousNodes.length === 0 && newNodes.length > 0) {
-      await updateGraphData();
-    } else {
-      // 使用局部更新
-      await updateNodesPartially(newNodes, previousNodes);
-    }
-
-    // 更新上一次的数据
-    previousNodes = JSON.parse(JSON.stringify(newNodes));
+    await updateNodesPartially(newNodes);
   },
   { deep: true }
 );
 
-// 监听连线数据变化 - 使用局部更新
-watch(
-  rgLines,
-  async (newLines) => {
-    // 如果是初始化（没有之前的数据），使用全量更新
-    if (previousLines.length === 0 && newLines.length > 0) {
-      await updateGraphData();
-    } else {
-      // 使用局部更新
-      await updateLinesPartially(newLines, previousLines);
-    }
-
-    // 更新上一次的数据
-    previousLines = JSON.parse(JSON.stringify(newLines));
-  },
-  { deep: true }
-);
 
 // 轻量级刷新（仅在必要时使用，如删除操作）
 const refreshGraph = async () => {

@@ -102,7 +102,7 @@
           <template #default="{ row }">
             <el-tag :type="row.status === 'active' ? 'success' : 'info'">{{
               row.status
-              }}</el-tag>
+            }}</el-tag>
           </template>
         </el-table-column>
         <el-table-column prop="created_at" label="创建时间" width="180" />
@@ -134,7 +134,7 @@ import {
   Close,
 } from "@element-plus/icons-vue";
 import { useFlowStore } from "@/stores/flowStore";
-import { flowApi } from "@/apis";
+import { flowApi } from "@/api";
 import NodePanel from "@/components/NodePanel.vue";
 import FlowCanvasRelation from "@/components/FlowCanvasRelation.vue";
 import ConfigPanel from "@/components/ConfigPanel.vue";

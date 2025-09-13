@@ -33,31 +33,60 @@
         <div class="config-section" v-if="nodeParameters.length > 0">
           <h4>参数配置</h4>
           <el-form :model="nodeConfig.config" label-width="100px" size="small">
-            <el-form-item v-for="param in nodeParameters" :key="param.name" :label="param.label"
-              :required="param.required">
-              <!-- 参数连接端口 -->
-              <div v-if="isParameterConnectable(param)" class="parameter-connection-wrapper">
-                <div class="parameter-input-port">
-                  <div class="port-dot parameter-port" :class="{ connected: isParameterConnected(param.name) }"
-                    :data-node="selectedNode?.id" :data-port="param.name" :data-port-type="'parameter'"
-                    @mousedown="handleParameterPortMouseDown($event, param)" :title="isParameterConnected(param.name)
-                      ? '已连接参数'
-                      : '可连接参数'
-                      "></div>
-                  <span class="parameter-label">{{ param.label }}</span>
-                  <el-button v-if="isParameterConnected(param.name)" type="text" size="small"
-                    @click="disconnectParameter(param.name)" class="disconnect-btn">
-                    断开连接
-                  </el-button>
+            <template v-for="param in nodeParameters" :key="param.name">
+              <el-form-item v-if="param.show != false" :label="param.label" :required="param.required">
+                <!-- 参数连接端口 -->
+                <div v-if="isParameterConnectable(param)" class="parameter-connection-wrapper">
+                  <div class="parameter-input-port">
+                    <div class="port-dot parameter-port" :class="{ connected: isParameterConnected(param.name) }"
+                      :data-node="selectedNode?.id" :data-port="param.name" :data-port-type="'parameter'"
+                      @mousedown="handleParameterPortMouseDown($event, param)" :title="isParameterConnected(param.name)
+                        ? '已连接参数'
+                        : '可连接参数'
+                        "></div>
+                    <span class="parameter-label">{{ param.label }}</span>
+                    <el-button v-if="isParameterConnected(param.name)" type="text" size="small"
+                      @click="disconnectParameter(param.name)" class="disconnect-btn">
+                      断开连接
+                    </el-button>
+                  </div>
+
+                  <!-- 当参数已连接时，显示连接值而不是输入框 -->
+                  <div v-if="isParameterConnected(param.name)" class="connected-parameter-value">
+                    <el-input :value="getConnectedParameterValue(param.name)" disabled :placeholder="'来自连接的值'" />
+                  </div>
+
+                  <!-- 当参数未连接时，显示正常的输入控件 -->
+                  <div v-else>
+                    <!-- 字符串输入 -->
+                    <el-input v-if="param.type === 'string'" v-model="nodeConfig.config[param.name]"
+                      :placeholder="param.placeholder || param.default" @input="updateNodeConfig" />
+
+                    <!-- 数字输入 -->
+                    <el-input-number v-else-if="param.type === 'number'" v-model="nodeConfig.config[param.name]"
+                      :min="param.min" :max="param.max" :step="param.step || 1" :precision="param.precision"
+                      @change="updateNodeConfig" style="width: 100%" />
+
+                    <!-- 布尔值选择 -->
+                    <el-switch v-else-if="param.type === 'boolean'" v-model="nodeConfig.config[param.name]"
+                      @change="updateNodeConfig" />
+
+                    <!-- 选择器 -->
+                    <el-select v-else-if="param.type === 'select'" v-model="nodeConfig.config[param.name]"
+                      @change="updateNodeConfig" style="width: 100%" :placeholder="'请选择' + param.label">
+                      <el-option v-for="option in param.options" :key="option.value" :label="option.label"
+                        :value="option.value" />
+                    </el-select>
+
+                    <!-- 范围选择 -->
+                    <el-slider v-else-if="param.type === 'range'" v-model="nodeConfig.config[param.name]"
+                      :min="param.min || 0" :max="param.max || 100" :step="param.step || 1" @change="updateNodeConfig"
+                      show-input />
+                  </div>
                 </div>
 
-                <!-- 当参数已连接时，显示连接值而不是输入框 -->
-                <div v-if="isParameterConnected(param.name)" class="connected-parameter-value">
-                  <el-input :value="getConnectedParameterValue(param.name)" disabled :placeholder="'来自连接的值'" />
-                </div>
-
-                <!-- 当参数未连接时，显示正常的输入控件 -->
-                <div v-else>
+                <!-- 不可连接的参数，使用原有的渲染方式 -->
+                <div style="width:100%" v-else>
                   <!-- 字符串输入 -->
                   <el-input v-if="param.type === 'string'" v-model="nodeConfig.config[param.name]"
                     :placeholder="param.placeholder || param.default" @input="updateNodeConfig" />
@@ -78,76 +107,68 @@
                       :value="option.value" />
                   </el-select>
 
+                  <!-- 多选器 -->
+                  <el-select v-else-if="param.type === 'multiselect'" v-model="nodeConfig.config[param.name]" multiple
+                    @change="updateNodeConfig" style="width: 100%" :placeholder="'请选择' + param.label">
+                    <el-option v-for="option in param.options" :key="option.value" :label="option.label"
+                      :value="option.value" />
+                  </el-select>
+
+                  <!-- 文件选择 -->
+                  <div v-else-if="param.type === 'file'" class="file-upload-container">
+                    <!-- 空状态：显示拖拽区域 -->
+                    <div v-if="!nodeConfig.config[param.name]" class="file-drop-zone" :class="{ 'drag-over': dragOver }"
+                      @dragover.prevent="handleDragOver" @dragleave.prevent="handleDragLeave"
+                      @drop.prevent="handleDrop($event, param)" @click="selectFile(param)">
+                      <div class="drop-zone-content">
+                        <el-icon class="upload-icon" :size="32">
+                          <Upload />
+                        </el-icon>
+                        <div class="upload-text">
+                          <div class="primary-text">点击选择文件或拖拽到此处</div>
+                          <div class="secondary-text">支持格式: {{ param.accept || "所有格式" }}</div>
+                        </div>
+                      </div>
+                    </div>
+
+                    <!-- 已上传状态：显示文件信息 -->
+                    <div v-else class="file-uploaded">
+                      <div class="file-info">
+                        <el-icon class="file-icon" :size="20">
+                          <Document />
+                        </el-icon>
+                        <div class="file-details">
+                          <div class="file-name">{{ nodeConfig.config.file_name }}</div>
+                          <!-- <div class="file-path">{{ nodeConfig.config[param.name] }}</div> -->
+                        </div>
+                        <el-button type="danger" size="small" :icon="Delete" circle @click="removeFile(param)"
+                          class="delete-btn">
+                        </el-button>
+                      </div>
+                    </div>
+                  </div>
+
                   <!-- 范围选择 -->
                   <el-slider v-else-if="param.type === 'range'" v-model="nodeConfig.config[param.name]"
                     :min="param.min || 0" :max="param.max || 100" :step="param.step || 1" @change="updateNodeConfig"
                     show-input />
-                </div>
-              </div>
 
-              <!-- 不可连接的参数，使用原有的渲染方式 -->
-              <div style="width:100%" v-else>
-                <!-- 字符串输入 -->
-                <el-input v-if="param.type === 'string'" v-model="nodeConfig.config[param.name]"
-                  :placeholder="param.placeholder || param.default" @input="updateNodeConfig" />
+                  <!-- 文本区域 -->
+                  <el-input v-else-if="param.type === 'textarea'" v-model="nodeConfig.config[param.name]"
+                    type="textarea" :rows="param.rows || 3" :placeholder="param.placeholder"
+                    @input="updateNodeConfig" />
 
-                <!-- 数字输入 -->
-                <el-input-number v-else-if="param.type === 'number'" v-model="nodeConfig.config[param.name]"
-                  :min="param.min" :max="param.max" :step="param.step || 1" :precision="param.precision"
-                  @change="updateNodeConfig" style="width: 100%" />
-
-                <!-- 布尔值选择 -->
-                <el-switch v-else-if="param.type === 'boolean'" v-model="nodeConfig.config[param.name]"
-                  @change="updateNodeConfig" />
-
-                <!-- 选择器 -->
-                <el-select v-else-if="param.type === 'select'" v-model="nodeConfig.config[param.name]"
-                  @change="updateNodeConfig" style="width: 100%" :placeholder="'请选择' + param.label">
-                  <el-option v-for="option in param.options" :key="option.value" :label="option.label"
-                    :value="option.value" />
-                </el-select>
-
-                <!-- 多选器 -->
-                <el-select v-else-if="param.type === 'multiselect'" v-model="nodeConfig.config[param.name]" multiple
-                  @change="updateNodeConfig" style="width: 100%" :placeholder="'请选择' + param.label">
-                  <el-option v-for="option in param.options" :key="option.value" :label="option.label"
-                    :value="option.value" />
-                </el-select>
-
-                <!-- 文件选择 -->
-                <div v-else-if="param.type === 'file'" class="file-input">
-                  <div class="file-drop-zone" :class="{ 'drag-over': dragOver }" @dragover.prevent="handleDragOver"
-                    @dragleave.prevent="handleDragLeave" @drop.prevent="handleDrop($event, param)">
-                    <el-input v-model="nodeConfig.config[param.name]" :placeholder="param.placeholder || '请选择文件或拖拽到此处'
-                      " readonly />
-                    <el-button type="primary" size="small" @click="selectFile(param)" style="margin-left: 8px">
-                      选择文件
-                    </el-button>
-                  </div>
-                  <div class="file-hint">
-                    支持格式: {{ param.accept || "*" }}
-                  </div>
+                  <!-- 默认文本输入 -->
+                  <el-input v-else v-model="nodeConfig.config[param.name]"
+                    :placeholder="param.placeholder || param.default" @input="updateNodeConfig" />
                 </div>
 
-                <!-- 范围选择 -->
-                <el-slider v-else-if="param.type === 'range'" v-model="nodeConfig.config[param.name]"
-                  :min="param.min || 0" :max="param.max || 100" :step="param.step || 1" @change="updateNodeConfig"
-                  show-input />
-
-                <!-- 文本区域 -->
-                <el-input v-else-if="param.type === 'textarea'" v-model="nodeConfig.config[param.name]" type="textarea"
-                  :rows="param.rows || 3" :placeholder="param.placeholder" @input="updateNodeConfig" />
-
-                <!-- 默认文本输入 -->
-                <el-input v-else v-model="nodeConfig.config[param.name]"
-                  :placeholder="param.placeholder || param.default" @input="updateNodeConfig" />
-              </div>
-
-              <!-- 参数说明 -->
-              <div v-if="param.description" class="param-description">
-                {{ param.description }}
-              </div>
-            </el-form-item>
+                <!-- 参数说明 -->
+                <div v-if="param.description" class="param-description">
+                  {{ param.description }}
+                </div>
+              </el-form-item>
+            </template>
           </el-form>
         </div>
 
@@ -231,8 +252,10 @@
 <script setup>
 import { ref, computed, watch } from "vue";
 import { ElMessage, ElMessageBox } from "element-plus";
+import { Upload, Document, Delete } from "@element-plus/icons-vue";
 import { useFlowStore } from "@/stores/flowStore";
 import { getNodeDefinition } from "@/utils/nodeTypes";
+import { uploadFileToMinio, delFileFromMinio } from "@/api/uploadApi";
 
 const props = defineProps({
   selectedNode: {
@@ -277,22 +300,7 @@ const nodeParameters = computed(() => {
   // 将config对象转换为parameters数组格式
   return Object.entries(nodeDefinition.config).map(([name, config]) => ({
     name,
-    label: config.label,
-    type: config.type,
-    required: config.required || false,
-    default: config.default,
-    options: config.options,
-    min: config.min,
-    max: config.max,
-    step: config.step,
-    precision: config.precision,
-    placeholder: config.placeholder,
-    description: config.description,
-    accept: config.accept,
-    multiple: config.multiple,
-    rows: config.rows,
-    connectable: config.connectable || false,
-    acceptedTypes: config.acceptedTypes || [],
+    ...config
   }));
 });
 
@@ -508,22 +516,44 @@ const duplicateNode = () => {
 
 // 选择文件
 const selectFile = (param) => {
-  // 创建文件输入元素
   const input = document.createElement("input");
   input.type = "file";
   input.accept = param.accept || "*";
-  input.multiple = param.multiple || false;
-  input.onchange = (event) => {
+  input.multiple = false; // 强制单文件上传
+  input.onchange = async (event) => {
     const files = event.target.files;
-    if (files && files.length == 1) {
-      nodeConfig.value.config[param.name] = files[0].name;
-      updateNodeConfig();
+    if (files && files.length === 1) {
+      const file = files[0];
+      await uploadSingleFile(file, param)
     } else {
       ElMessage.error("请选择一个文件");
     }
   };
 
   input.click();
+};
+
+// 单文件上传处理
+const uploadSingleFile = async (file, param) => {
+  try {
+    // 显示上传中消息
+    ElMessage.info("正在上传文件...");
+
+    // 使用uploadFileToMinio上传文件
+    const bucket = "ai-instance-files";
+    const path = `${flowStore.currentInstanceId}/${props.selectedNode.id}`;
+
+    const result = await uploadFileToMinio(file, bucket, path);
+    // 上传成功，保存文件路径到配置中
+    nodeConfig.value.config.object_name = result.data.objectName
+    nodeConfig.value.config.bucket = result.data.bucket
+    nodeConfig.value.config[param.name] = result.data.originalName
+    updateNodeConfig();
+    ElMessage.success("文件上传成功");
+  } catch (error) {
+    console.error("文件上传失败:", error);
+    ElMessage.error("文件上传失败，请重试");
+  }
 };
 
 // 拖拽处理方法
@@ -537,19 +567,24 @@ const handleDragLeave = (event) => {
   dragOver.value = false;
 };
 
-const handleDrop = (event, param) => {
+const handleDrop = async (event, param) => {
   event.preventDefault();
   dragOver.value = false;
 
   const files = event.dataTransfer.files;
   if (files && files.length > 0) {
-    // 检查文件类型
+    // 只处理第一个文件（单文件上传）
     const file = files[0];
-    const fileName = file.name;
-    const fileExtension = "." + fileName.split(".").pop().toLowerCase();
+
+    // 如果拖拽了多个文件，给出提示
+    if (files.length > 1) {
+      ElMessage.warning("只能上传一个文件，将处理第一个文件");
+    }
 
     // 验证文件格式
     if (param.accept && param.accept !== "*") {
+      const fileName = file.name;
+      const fileExtension = "." + fileName.split(".").pop().toLowerCase();
       const acceptedTypes = param.accept.split(",").map((type) => type.trim());
       const isValidType = acceptedTypes.some((type) => {
         if (type.startsWith(".")) {
@@ -564,17 +599,8 @@ const handleDrop = (event, param) => {
       }
     }
 
-    // 设置文件路径
-    if (param.multiple) {
-      nodeConfig.value.config[param.name] = Array.from(files)
-        .map((f) => f.name)
-        .join(", ");
-    } else {
-      nodeConfig.value.config[param.name] = fileName;
-    }
-
-    updateNodeConfig();
-    ElMessage.success("文件上传成功");
+    // 使用统一的上传方法
+    await uploadSingleFile(file, param);
   }
 };
 
@@ -612,6 +638,35 @@ const formatResult = (result) => {
     return JSON.stringify(result, null, 2);
   }
   return String(result);
+};
+
+
+// 删除文件
+const removeFile = (param) => {
+  ElMessageBox.confirm(
+    "确定要删除这个文件吗？",
+    "删除确认",
+    {
+      confirmButtonText: "确定",
+      cancelButtonText: "取消",
+      type: "warning",
+    }
+  ).then(() => {
+    delFileFromMinio(nodeConfig.value.config.bucket, nodeConfig.value.config.object_name).then(res => {
+      console.log(res, '删除成功')
+      if (res.success) {
+        delete nodeConfig.value.config[param.name]
+        delete nodeConfig.value.config.object_name
+        delete nodeConfig.value.config.bucket
+        console.log(nodeConfig.value, 'nodeConfig.value')
+      }
+    })
+
+    updateNodeConfig();
+    ElMessage.success("文件已删除");
+  }).catch(() => {
+    // 用户取消删除
+  });
 };
 </script>
 
@@ -891,37 +946,118 @@ const formatResult = (result) => {
   color: #ffffff;
 }
 
-/* 文件拖拽区域样式 */
-.file-input {
+/* 文件上传组件样式 */
+.file-upload-container {
   width: 100%;
 }
 
+/* 拖拽区域样式 */
 .file-drop-zone {
   display: flex;
   align-items: center;
-  padding: 8px;
+  justify-content: center;
+  padding: 24px;
   border: 2px dashed #505050;
-  border-radius: 6px;
+  border-radius: 8px;
   background: #3a3a3a;
   transition: all 0.3s ease;
   cursor: pointer;
+  min-height: 120px;
 }
 
 .file-drop-zone:hover {
   border-color: #00d4ff;
   background: #404040;
+  transform: translateY(-1px);
+  box-shadow: 0 4px 12px rgba(0, 212, 255, 0.15);
 }
 
 .file-drop-zone.drag-over {
   border-color: #00d4ff;
   background: #404040;
-  box-shadow: 0 0 0 2px rgba(0, 212, 255, 0.2);
+  box-shadow: 0 0 0 3px rgba(0, 212, 255, 0.2);
+  transform: scale(1.02);
 }
 
-.file-hint {
-  font-size: 11px;
-  color: #aaaaaa;
-  margin-top: 4px;
+.drop-zone-content {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
   text-align: center;
+}
+
+.upload-icon {
+  color: #00d4ff;
+  opacity: 0.8;
+}
+
+.upload-text {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.primary-text {
+  font-size: 14px;
+  color: #ffffff;
+  font-weight: 500;
+}
+
+.secondary-text {
+  font-size: 12px;
+  color: #aaaaaa;
+}
+
+/* 已上传文件样式 */
+.file-uploaded {
+  border: 1px solid #4caf50;
+  border-radius: 8px;
+  background: #2d4a2d;
+  padding: 12px;
+}
+
+.file-info {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.file-icon {
+  color: #4caf50;
+  flex-shrink: 0;
+}
+
+.file-details {
+  flex: 1;
+  min-width: 0;
+}
+
+.file-name {
+  font-size: 14px;
+  color: #ffffff;
+  font-weight: 500;
+  margin-bottom: 4px;
+  word-break: break-all;
+}
+
+.file-path {
+  font-size: 11px;
+  color: #a5d6a7;
+  opacity: 0.8;
+  word-break: break-all;
+}
+
+.delete-btn {
+  flex-shrink: 0;
+  width: 28px !important;
+  height: 28px !important;
+  padding: 0 !important;
+}
+
+.delete-btn:hover {
+  background-color: #ff4757 !important;
+  border-color: #ff4757 !important;
+  transform: scale(1.1);
 }
 </style>

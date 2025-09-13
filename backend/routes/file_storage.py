@@ -1,3 +1,12 @@
+"""
+Author: H_x
+Date: 2025-08-31 23:32:24
+LastEditTime: 2025-09-13 15:11:51
+LastEditors: H_x
+Description: 
+FilePath: /ai_flow_design/backend/routes/file_storage.py
+"""
+
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
@@ -8,13 +17,16 @@
 
 import os
 import uuid
-from datetime import datetime
+import logging
+from datetime import datetime, timedelta
 from flask import Blueprint, request, jsonify
 from werkzeug.utils import secure_filename
 
 from services.minio_service import minio_service
 from utils.response import success_response, error_response
 from utils.auth import require_auth
+
+logger = logging.getLogger(__name__)
 
 # 创建蓝图
 file_storage_bp = Blueprint("file_storage", __name__, url_prefix="/api/file-storage")
@@ -27,8 +39,8 @@ ALLOWED_EXTENSIONS = {
     "json",
 }
 
-# 最大文件大小 (100MB)
-MAX_FILE_SIZE = 100 * 1024 * 1024
+# 最大文件大小 (200MB)
+MAX_FILE_SIZE = 200 * 1024 * 1024
 
 
 def allowed_file(filename):
@@ -44,57 +56,43 @@ def allowed_file(filename):
     return "." in filename and filename.rsplit(".", 1)[1].lower() in ALLOWED_EXTENSIONS
 
 
-def generate_unique_filename(original_filename):
+@file_storage_bp.route("/upload", methods=["POST"])
+def upload_file():
     """
-    生成唯一的文件名
+    上传文件到指定bucket和路径
 
-    Args:
-        original_filename: 原始文件名
+    接收参数:
+    - file: 上传的文件
+    - bucket: 目标bucket名称
+    - path: 文件存储路径
 
     Returns:
-        str: 唯一文件名
-    """
-    # 获取文件扩展名
-    if "." in original_filename:
-        name, ext = original_filename.rsplit(".", 1)
-        ext = ext.lower()
-    else:
-        name = original_filename
-        ext = ""
-
-    # 生成唯一标识符
-    unique_id = str(uuid.uuid4())
-    timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
-
-    # 组合新文件名
-    if ext:
-        return f"{timestamp}_{unique_id}.{ext}"
-    else:
-        return f"{timestamp}_{unique_id}"
-
-
-@file_storage_bp.route("/upload-temp", methods=["POST"])
-def upload_temp_file():
-    """
-    上传临时文件
-
-    Returns:
-        JSON响应
+        JSON响应包含文件路径信息
     """
     try:
         # 检查是否有文件
         if "file" not in request.files:
-            return error_response(message="没有选择文件")
+            return error_response("没有选择文件", 400)
 
         file = request.files["file"]
-
-        # 检查文件名
         if file.filename == "":
-            return error_response(message="文件名不能为空")
+            return error_response("没有选择文件", 400)
 
-        # 检查文件类型
+        # 获取bucket和path参数
+        bucket = request.form.get("bucket")
+        path = request.form.get("path")
+
+        if not bucket:
+            return error_response("缺少bucket参数", 400)
+
+        if not path:
+            return error_response("缺少path参数", 400)
+
+        # 检查文件扩展名
         if not allowed_file(file.filename):
-            return error_response(message="不支持的文件类型")
+            return error_response(
+                f"不支持的文件类型，支持的类型: {', '.join(ALLOWED_EXTENSIONS)}", 400
+            )
 
         # 检查文件大小
         file.seek(0, 2)  # 移动到文件末尾
@@ -103,290 +101,143 @@ def upload_temp_file():
 
         if file_size > MAX_FILE_SIZE:
             return error_response(
-                message=f"文件大小超过限制（最大{MAX_FILE_SIZE // (1024*1024)}MB）"
+                f"文件大小超过限制，最大允许 {MAX_FILE_SIZE // (1024*1024)}MB", 400
             )
 
-        # 获取文件路径参数
-        file_path = request.form.get("file_path")
-        if not file_path:
-            # 如果没有指定路径，生成默认路径
-            unique_filename = generate_unique_filename(file.filename)
-            file_path = f"temp/{unique_filename}"
-
-        # 确保文件路径安全
-        file_path = secure_filename(file_path.replace("/", "_"))
-
-        # 上传文件到MinIO
-        result = minio_service.upload_temp_file(file, file_path)
-
-        return success_response(
-            data={"file_origin_name": file.filename, "file_name": result},
-            message="临时文件上传成功",
-        )
-
-    except Exception as e:
-        return error_response(message=f"文件上传失败: {str(e)}")
-
-
-@file_storage_bp.route("/move-to-formal", methods=["POST"])
-def move_to_formal_storage():
-    """
-    将临时文件移动到正式存储
-
-    Returns:
-        JSON响应
-    """
-    try:
-        data = request.get_json()
-
-        if not data:
-            return error_response(message="请求数据不能为空")
-
-        temp_file_path = data.get("temp_file_path")
-        formal_file_path = data.get("formal_file_path")
-
-        if not temp_file_path:
-            return error_response(message="临时文件路径不能为空")
-
-        if not formal_file_path:
-            return error_response(message="正式文件路径不能为空")
-
-        # 确保文件路径安全
-        temp_file_path = secure_filename(temp_file_path.replace("/", "_"))
-        formal_file_path = secure_filename(formal_file_path.replace("/", "_"))
-
-        # 移动文件
-        result = minio_service.move_to_formal_storage(temp_file_path, formal_file_path)
-
-        return success_response(data=result, message="文件移动到正式存储成功")
-
-    except Exception as e:
-        return error_response(message=f"文件移动失败: {str(e)}")
-
-
-@file_storage_bp.route("/delete-temp", methods=["DELETE"])
-def delete_temp_file():
-    """
-    删除临时文件
-
-    Returns:
-        JSON响应
-    """
-    try:
-        data = request.get_json()
-
-        if not data:
-            return error_response(message="请求数据不能为空")
-
-        file_path = data.get("file_path")
-
-        if not file_path:
-            return error_response(message="文件路径不能为空")
-
-        # 确保文件路径安全
-        file_path = secure_filename(file_path.replace("/", "_"))
-
-        # 删除文件
-        success = minio_service.delete_temp_file(file_path)
-
-        if success:
-            return success_response(message="临时文件删除成功")
+        # 构建完整的对象路径
+        if path.endswith("/"):
+            object_name = f"{path}{file.filename}"
         else:
-            return error_response(message="临时文件删除失败")
+            object_name = f"{path}/{file.filename}" if path else file.filename
+        # 上传文件到MinIO
+        try:
+            result_path = minio_service.upload_file_to_bucket(
+                file_data=file,
+                bucket_name=bucket,
+                object_name=object_name,
+                content_type=file.content_type,
+            )
+
+            # 返回成功响应
+            return success_response(
+                {
+                    "message": "文件上传成功",
+                    "filePath": f"{bucket}/{result_path}",
+                    "bucket": bucket,
+                    "objectName": result_path,
+                    "originalName": file.filename,
+                    "size": file_size,
+                    "contentType": file.content_type,
+                }
+            )
+
+        except Exception as e:
+            logger.error(f"MinIO上传失败: {str(e)}")
+            return error_response(f"文件上传失败: {str(e)}", 500)
 
     except Exception as e:
-        return error_response(message=f"文件删除失败: {str(e)}")
+        logger.error(f"上传文件时发生错误: {str(e)}")
+        return error_response(f"上传失败: {str(e)}", 500)
 
 
-@file_storage_bp.route("/list-temp", methods=["GET"])
-def list_temp_files():
-    """
-    列出临时文件
-
-    Returns:
-        JSON响应
-    """
-    try:
-        # 获取查询参数
-        prefix = request.args.get("prefix", "")
-
-        # 列出文件
-        files = minio_service.list_temp_files(prefix)
-
-        return success_response(data={"files": files}, message="获取临时文件列表成功")
-
-    except Exception as e:
-        return error_response(message=f"获取文件列表失败: {str(e)}")
-
-
-@file_storage_bp.route("/cleanup-temp", methods=["POST"])
-def cleanup_expired_temp_files():
-    """
-    清理过期的临时文件
-
-    Returns:
-        JSON响应
-    """
-    try:
-        data = request.get_json() or {}
-
-        # 获取过期时间（小时），默认24小时
-        hours = data.get("hours", 24)
-
-        if not isinstance(hours, (int, float)) or hours <= 0:
-            return error_response(message="过期时间必须是正数")
-
-        # 清理过期文件
-        deleted_count = minio_service.cleanup_expired_temp_files(hours)
-
-        return success_response(
-            data={"deleted_count": deleted_count},
-            message=f"清理完成，删除了{deleted_count}个过期临时文件",
-        )
-
-    except Exception as e:
-        return error_response(message=f"清理过期文件失败: {str(e)}")
-
-
-@file_storage_bp.route("/download-url", methods=["GET"])
-def get_file_download_url():
+@file_storage_bp.route("/download/<bucket>/<path:object_name>", methods=["GET"])
+def get_download_url(bucket, object_name):
     """
     获取文件下载URL
 
+    Args:
+        bucket: bucket名称
+        object_name: 对象名称（文件路径）
+
     Returns:
-        JSON响应
+        JSON响应包含下载URL
     """
     try:
-        # 获取查询参数
-        bucket = request.args.get("bucket")
-        file_path = request.args.get("file_path")
-        expires = request.args.get("expires", 3600, type=int)
+        # 检查文件是否存在
+        if not minio_service.file_exists_in_bucket(bucket, object_name):
+            return error_response("文件不存在", 404)
 
-        if not bucket:
-            return error_response(message="bucket参数不能为空")
-
-        if not file_path:
-            return error_response(message="文件路径不能为空")
-
-        # 确保文件路径安全
-        file_path = secure_filename(file_path.replace("/", "_"))
-
-        # 获取下载URL
-        download_url = minio_service.get_file_url(bucket, file_path, expires)
+        # 生成预签名下载URL
+        download_url = minio_service.get_presigned_url_for_bucket(
+            bucket_name=bucket, object_name=object_name, expires=timedelta(hours=1)
+        )
 
         return success_response(
-            data={"download_url": download_url}, message="获取文件下载URL成功"
+            {
+                "downloadUrl": download_url,
+                "bucket": bucket,
+                "objectName": object_name,
+                "expiresIn": "1 hour",
+            }
         )
 
     except Exception as e:
-        return error_response(message=f"获取文件下载URL失败: {str(e)}")
+        logger.error(f"获取下载URL失败: {str(e)}")
+        return error_response(f"获取下载URL失败: {str(e)}", 500)
 
 
-@file_storage_bp.route("/delete-formal", methods=["DELETE"])
-def delete_formal_file():
+@file_storage_bp.route("/info/<bucket>/<path:object_name>", methods=["GET"])
+def get_file_info(bucket, object_name):
     """
-    删除正式存储的文件
+    获取文件信息
+
+    Args:
+        bucket: bucket名称
+        object_name: 对象名称（文件路径）
+
+    Returns:
+        JSON响应包含文件信息
+    """
+    try:
+        # 获取文件信息
+        file_info = minio_service.get_file_info_from_bucket(bucket, object_name)
+
+        return success_response({"fileInfo": file_info})
+
+    except Exception as e:
+        logger.error(f"获取文件信息失败: {str(e)}")
+        return error_response(f"获取文件信息失败: {str(e)}", 500)
+
+
+@file_storage_bp.route("/delete", methods=["DELETE"])
+def delete_file():
+    """
+    删除文件
+
+    接收参数:
+    - bucket: bucket名称
+    - object_name: 对象名称（文件路径）
 
     Returns:
         JSON响应
     """
     try:
         data = request.get_json()
-
         if not data:
-            return error_response(message="请求数据不能为空")
+            return error_response("缺少请求数据", 400)
 
-        file_path = data.get("file_path")
+        bucket = data.get("bucket")
+        object_name = data.get("object_name")
 
-        if not file_path:
-            return error_response(message="文件路径不能为空")
+        if not bucket:
+            return error_response("缺少bucket参数", 400)
 
-        # 确保文件路径安全
-        file_path = secure_filename(file_path.replace("/", "_"))
+        if not object_name:
+            return error_response("缺少path参数", 400)
 
-        # 删除正式存储的文件
-        try:
-            minio_service.client.remove_object(minio_service.formal_bucket, file_path)
-            return success_response(message="正式文件删除成功")
-        except Exception as e:
-            return error_response(message=f"正式文件删除失败: {str(e)}")
+        # 检查文件是否存在
+        if not minio_service.file_exists_in_bucket(bucket, object_name):
+            return error_response("文件不存在", 404)
 
-    except Exception as e:
-        return error_response(message=f"文件删除失败: {str(e)}")
+        # 删除文件
+        minio_service.client.remove_object(bucket_name=bucket, object_name=object_name)
 
-
-@file_storage_bp.route("/list-formal", methods=["GET"])
-def list_formal_files():
-    """
-    列出正式存储的文件
-
-    Returns:
-        JSON响应
-    """
-    try:
-        # 获取查询参数
-        prefix = request.args.get("prefix", "")
-
-        # 列出正式存储的文件
-        try:
-            objects = minio_service.client.list_objects(
-                bucket_name=minio_service.formal_bucket, prefix=prefix, recursive=True
-            )
-
-            files = []
-            for obj in objects:
-                files.append(
-                    {
-                        "name": obj.object_name,
-                        "size": obj.size,
-                        "last_modified": (
-                            obj.last_modified.isoformat() if obj.last_modified else None
-                        ),
-                        "etag": obj.etag,
-                    }
-                )
-
-            return success_response(
-                data={"files": files}, message="获取正式文件列表成功"
-            )
-
-        except Exception as e:
-            return error_response(message=f"获取正式文件列表失败: {str(e)}")
-
-    except Exception as e:
-        return error_response(message=f"获取文件列表失败: {str(e)}")
-
-
-@file_storage_bp.route("/health", methods=["GET"])
-def health_check():
-    """
-    健康检查接口
-
-    Returns:
-        JSON响应
-    """
-    try:
-        # 检查MinIO连接
-        temp_bucket_exists = minio_service.client.bucket_exists(
-            minio_service.temp_bucket
-        )
-        formal_bucket_exists = minio_service.client.bucket_exists(
-            minio_service.formal_bucket
-        )
+        logger.info(f"文件删除成功: {bucket}/{object_name}")
 
         return success_response(
-            data={
-                "minio_connected": True,
-                "temp_bucket_exists": temp_bucket_exists,
-                "formal_bucket_exists": formal_bucket_exists,
-                "temp_bucket_name": minio_service.temp_bucket,
-                "formal_bucket_name": minio_service.formal_bucket,
-            },
-            message="文件存储服务健康检查通过",
+            {"message": "文件删除成功", "bucket": bucket, "objectName": object_name}
         )
 
     except Exception as e:
-        return error_response(
-            message=f"文件存储服务健康检查失败: {str(e)}",
-            data={"minio_connected": False},
-        )
+        logger.error(f"删除文件失败: {str(e)}")
+        return error_response(f"删除文件失败: {str(e)}", 500)

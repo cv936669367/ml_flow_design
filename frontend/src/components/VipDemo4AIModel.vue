@@ -45,7 +45,14 @@
                                 <div> {{ opt.name }}</div>
                             </div>
                             <div class="c-col-right">
-                                <div>{{ opt.value }}</div>
+                                <el-tooltip 
+                                    :content="opt.value" 
+                                    :disabled="!shouldShowTooltip(opt.value)"
+                                    placement="top"
+                                    effect="dark"
+                                >
+                                    <div class="truncated-text">{{ truncateText(opt.value) }}</div>
+                                </el-tooltip>
                             </div>
                         </div>
                     </div>
@@ -134,6 +141,18 @@ onUnmounted(() => {
 watch(() => nodeStatus.value?.status, (newStatus) => {
     // 可以在这里添加状态变化的处理逻辑
 });
+
+// 文本截断功能
+const truncateText = (text: string, maxLength: number = 20) => {
+    if (!text || typeof text !== 'string') return text;
+    return text.length > maxLength ? text.substring(0, maxLength) + '...' : text;
+};
+
+// 判断是否需要显示Tooltip
+const shouldShowTooltip = (text: string, maxLength: number = 20) => {
+    if (!text || typeof text !== 'string') return false;
+    return text.length > maxLength;
+};
 </script>
 <style lang="scss" scoped>
 .node-container {
@@ -222,6 +241,13 @@ watch(() => nodeStatus.value?.status, (newStatus) => {
     .c-col-right {
         width: 50%;
         text-align: right;
+        
+        .truncated-text {
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+            max-width: 100%;
+        }
     }
 
     .c-model-io {

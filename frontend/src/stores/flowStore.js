@@ -1,6 +1,6 @@
 import { defineStore } from "pinia";
 import { ref, reactive, computed, onUnmounted } from "vue";
-import { flowApi } from "@/apis";
+import { flowApi } from "@/api";
 import { getNodeDefinition, generateNodeId } from "@/utils/nodeTypes";
 import { ElMessage } from "element-plus";
 import wsClient from "@/utils/websocket";
