@@ -1,3 +1,11 @@
+/*
+ * @Author: H_x
+ * @Date: 2025-09-03 13:14:44
+ * @LastEditTime: 2025-09-14 00:43:35
+ * @LastEditors: H_x
+ * @Description: 
+ * @FilePath: /ai_flow_design/frontend/src/utils/nodeTypes.js
+ */
 // 节点类型定义
 export const NODE_CATEGORIES = {
   DATA_IMPORT: "data_import",
@@ -133,7 +141,7 @@ export const DATA_IMPORT_NODES = [
         type: "number",
         label: "数据起始列",
         required: true,
-        default: 0,
+        default: 2,
       },
       data_start_row: {
         type: "number",
@@ -330,12 +338,16 @@ export const DATA_PROCESS_NODES = [
         type: "multiselect",
         label: "目标列(Y)",
         // required: true,
-        description: "选择作为目标变量的列"
+        description: "选择作为目标变量的列",
+        refresh_button: true,
+        input_param_name: "columns"
       },
       feature_columns: {
         type: "multiselect",
         label: "特征列(X)",
-        description: "选择作为特征变量的列，留空则自动选择非目标列"
+        description: "选择作为特征变量的列，留空则自动选择非目标列",
+        refresh_button: true,
+        input_param_name: "columns"
       },
       drop_na: {
         type: "boolean",

@@ -156,6 +156,29 @@ class MinIOService:
         except S3Error:
             return False
 
+    def download_file_from_bucket(self, bucket_name, object_name):
+        """从指定bucket下载文件到内存
+
+        Args:
+            bucket_name: bucket名称
+            object_name: 对象名称
+
+        Returns:
+            bytes: 文件内容
+        """
+        try:
+            response = self.client.get_object(bucket_name=bucket_name, object_name=object_name)
+            file_data = response.read()
+            response.close()
+            response.release_conn()
+            
+            logger.info(f"文件下载成功: {bucket_name}/{object_name}")
+            return file_data
+
+        except S3Error as e:
+            logger.error(f"下载文件失败: {e}")
+            raise
+
 
 # 创建全局实例
 minio_service = MinIOService()

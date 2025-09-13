@@ -1,0 +1,203 @@
+{
+    "edges": [
+        {
+            "id": "edge_1757749900426_5hdfww3ca",
+            "to": "node_1757749891566_edb9737hr",
+            "from": "node_1757749888882_adc8x2fz3",
+            "text": "",
+            "toPort": "columns",
+            "fromPort": "columns",
+            "connectionType": "data"
+        },
+        {
+            "id": "edge_1757749902596_vwlhsog6z",
+            "to": "node_1757749891566_edb9737hr",
+            "from": "node_1757749888882_adc8x2fz3",
+            "text": "",
+            "toPort": "data",
+            "fromPort": "data",
+            "connectionType": "data"
+        }
+    ],
+    "nodes": [
+        {
+            "x": -434,
+            "y": -135,
+            "Fx": 0,
+            "Fy": 0,
+            "el": {
+                "offsetWidth": 366,
+                "offsetHeight": 364
+            },
+            "id": "node_1757749888882_adc8x2fz3",
+            "lot": {
+                "level": 0,
+                "childs": [],
+                "eached": true,
+                "placed": false,
+                "subling": {
+                    "level": 0,
+                    "all_size": 1,
+                    "all_strength": 1
+                },
+                "strength": 1,
+                "childs_size": 0,
+                "notLeafNode": false,
+                "strength_plus": 1,
+                "index_of_level": 0,
+                "index_of_parent": 0,
+                "strengthWithChilds": 1,
+                "strengthWithChilds_from": 0
+            },
+            "data": {
+                "type": "excel_import",
+                "error": null,
+                "input": [],
+                "config": {
+                    "bucket": "ai-instance-files",
+                    "file_name": "训练数据.xlsx",
+                    "column_row": 1,
+                    "sheet_name": "Sheet1",
+                    "object_name": "bea588ca85fa47a4b8bc7ea417c742d6/node_1757749888882_adc8x2fz3/训练数据.xlsx",
+                    "data_start_col": 0,
+                    "data_start_row": 3,
+                    "column_name_row": 2
+                },
+                "inputs": [],
+                "output": [
+                    {
+                        "name": "columnNames",
+                        "type": 1,
+                        "typeName": "array"
+                    },
+                    {
+                        "name": "columns",
+                        "type": 1,
+                        "typeName": "array"
+                    },
+                    {
+                        "name": "data",
+                        "type": 0,
+                        "typeName": "dataframe"
+                    }
+                ],
+                "result": null,
+                "status": "pending",
+                "options": [
+                    {
+                        "name": "column_name_row",
+                        "type": "number",
+                        "value": "2"
+                    },
+                    {
+                        "name": "column_row",
+                        "type": "number",
+                        "value": "1"
+                    },
+                    {
+                        "name": "data_start_col",
+                        "type": "number",
+                        "value": "0"
+                    },
+                    {
+                        "name": "data_start_row",
+                        "type": "number",
+                        "value": "3"
+                    },
+                    {
+                        "name": "sheet_name",
+                        "type": "string",
+                        "value": "Sheet1"
+                    }
+                ],
+                "outputs": [
+                    {
+                        "name": "columnNames",
+                        "type": "array",
+                        "label": "Array"
+                    },
+                    {
+                        "name": "columns",
+                        "type": "array",
+                        "label": "Array"
+                    },
+                    {
+                        "name": "data",
+                        "type": "dataframe",
+                        "label": "DataFrame"
+                    }
+                ],
+                "category": "data_import",
+                "description": ""
+            },
+            "text": "Excel导入",
+            "type": "node",
+            "color": "#52c41a",
+            "fixed": false,
+            "width": 350,
+            "height": "auto",
+            "isHide": false,
+            "isShow": true,
+            "zIndex": 0,
+            "opacity": 1,
+            "dragging": false,
+            "expanded": true,
+            "offset_x": 0,
+            "offset_y": 0,
+            "seeks_id": 2,
+            "selected": false,
+            "targetTo": [],
+            "className": "",
+            "fontColor": "#ffffff",
+            "nodeShape": 1,
+            "invisiable": false,
+            "singleNode": false,
+            "styleClass": "",
+            "targetFrom": [],
+            "disableDrag": false,
+            "targetNodes": []
+        },
+        {
+            "x": 3,
+            "y": -28,
+            "id": "node_1757749891566_edb9737hr",
+            "data": {
+                "type": "xy_split",
+                "error": null,
+                "config": {
+                    "drop_na": false
+                },
+                "inputs": [
+                    {
+                        "name": "data",
+                        "type": "dataframe",
+                        "label": "输入数据"
+                    },
+                    {
+                        "name": "columns",
+                        "type": "dataframe",
+                        "label": "处理列"
+                    }
+                ],
+                "result": null,
+                "status": "pending",
+                "outputs": [
+                    {
+                        "name": "x_data",
+                        "type": "dataframe",
+                        "label": "特征数据(X)"
+                    },
+                    {
+                        "name": "y_data",
+                        "type": "dataframe",
+                        "label": "目标数据(Y)"
+                    }
+                ],
+                "category": "data_process"
+            },
+            "text": "X-Y分离",
+            "color": "#1890ff",
+            "styleClass": "node-data_process"
+        }
+    ]
+}

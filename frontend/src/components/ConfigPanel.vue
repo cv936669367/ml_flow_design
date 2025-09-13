@@ -78,6 +78,20 @@
                         :value="option.value" />
                     </el-select>
 
+                    <!-- 多选器 -->
+                    <div v-else-if="param.type === 'multiselect'" class="multiselect-with-refresh">
+                      <el-select v-model="nodeConfig.config[param.name]" multiple @change="updateNodeConfig"
+                        style="width: 100%" :placeholder="'请选择' + param.label">
+                        <el-option v-for="option in param.options" :key="option.value" :label="option.label"
+                          :value="option.value" />
+                      </el-select>
+                      <el-button v-if="param.refresh_button" type="primary" size="small" :icon="Refresh"
+                        :loading="refreshLoading[param.name]" @click="refreshOptions(param)"
+                        style="margin-left: 8px; margin-top: 4px;">
+                        刷新选项
+                      </el-button>
+                    </div>
+
                     <!-- 范围选择 -->
                     <el-slider v-else-if="param.type === 'range'" v-model="nodeConfig.config[param.name]"
                       :min="param.min || 0" :max="param.max || 100" :step="param.step || 1" @change="updateNodeConfig"
@@ -108,11 +122,18 @@
                   </el-select>
 
                   <!-- 多选器 -->
-                  <el-select v-else-if="param.type === 'multiselect'" v-model="nodeConfig.config[param.name]" multiple
-                    @change="updateNodeConfig" style="width: 100%" :placeholder="'请选择' + param.label">
-                    <el-option v-for="option in param.options" :key="option.value" :label="option.label"
-                      :value="option.value" />
-                  </el-select>
+                  <div v-else-if="param.type === 'multiselect'" class="multiselect-with-refresh">
+                    <el-select v-model="nodeConfig.config[param.name]" multiple @change="updateNodeConfig"
+                      style="width: 100%" :placeholder="'请选择' + param.label">
+                      <el-option v-for="option in param.options" :key="option.value" :label="option.label"
+                        :value="option.value" />
+                    </el-select>
+                    <el-button v-if="param.refresh_button" type="primary" size="small" :icon="Refresh"
+                      :loading="refreshLoading[param.name]" @click="refreshOptions(param)"
+                      style="margin-left: 8px; margin-top: 4px;">
+                      刷新选项
+                    </el-button>
+                  </div>
 
                   <!-- 文件选择 -->
                   <div v-else-if="param.type === 'file'" class="file-upload-container">
@@ -252,10 +273,11 @@
 <script setup>
 import { ref, computed, watch } from "vue";
 import { ElMessage, ElMessageBox } from "element-plus";
-import { Upload, Document, Delete } from "@element-plus/icons-vue";
+import { Upload, Document, Delete, Refresh } from "@element-plus/icons-vue";
 import { useFlowStore } from "@/stores/flowStore";
 import { getNodeDefinition } from "@/utils/nodeTypes";
 import { uploadFileToMinio, delFileFromMinio } from "@/api/uploadApi";
+import { nodeUtilsApi } from "@/api/nodeUtilsApi";
 
 const props = defineProps({
   selectedNode: {
@@ -289,6 +311,9 @@ const nodeConfig = ref({
 
 // 拖拽状态
 const dragOver = ref(false);
+
+// 刷新按钮loading状态
+const refreshLoading = ref({});
 
 // 计算属性
 const nodeParameters = computed(() => {
@@ -345,7 +370,7 @@ watch(
 // 更新节点配置
 const updateNodeConfig = () => {
   if (!props.selectedNode) return;
-
+  console.log(nodeConfig.value, 'nodeConfig.value.config')
   const updatedNode = {
     ...props.selectedNode,
     text: nodeConfig.value.name,
@@ -553,6 +578,40 @@ const uploadSingleFile = async (file, param) => {
   } catch (error) {
     console.error("文件上传失败:", error);
     ElMessage.error("文件上传失败，请重试");
+  }
+};
+
+// 刷新选项方法
+const refreshOptions = async (param) => {
+  if (!props.selectedNode || !param.input_param_name) {
+    ElMessage.warning("缺少必要参数");
+    return;
+  }
+
+  try {
+    // 设置loading状态
+    refreshLoading.value[param.name] = true;
+
+    // 调用API获取选项
+    const response = await nodeUtilsApi.get_temp_input_options({
+      flow_instance_id: flowStore.currentInstanceId,
+      node_id: props.selectedNode.id,
+      input_param_name: param.input_param_name
+    });
+
+    if (response.data && response.data.options) {
+      // 更新参数的options
+      param.options = response.data.options;
+      ElMessage.success("选项刷新成功");
+    } else {
+      ElMessage.warning("未获取到选项数据");
+    }
+  } catch (error) {
+    console.error("刷新选项失败:", error);
+    ElMessage.error("刷新选项失败: " + (error.message || "未知错误"));
+  } finally {
+    // 清除loading状态
+    refreshLoading.value[param.name] = false;
   }
 };
 
