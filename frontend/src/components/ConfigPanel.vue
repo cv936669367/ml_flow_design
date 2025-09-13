@@ -355,7 +355,7 @@ const updateNodeConfig = () => {
       config: { ...nodeConfig.value.config },
     },
   };
-
+  console.log(updatedNode, 'updatedNode')
   emit("update-node", updatedNode);
 };
 
@@ -658,11 +658,10 @@ const removeFile = (param) => {
         delete nodeConfig.value.config[param.name]
         delete nodeConfig.value.config.object_name
         delete nodeConfig.value.config.bucket
+        updateNodeConfig();
         console.log(nodeConfig.value, 'nodeConfig.value')
       }
     })
-
-    updateNodeConfig();
     ElMessage.success("文件已删除");
   }).catch(() => {
     // 用户取消删除
