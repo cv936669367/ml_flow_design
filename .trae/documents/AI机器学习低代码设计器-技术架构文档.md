@@ -11,10 +11,12 @@ graph TD
     D --> F[Redis缓存层]
     E --> F
     E --> G[PostgreSQL数据库]
+    E --> L[MinIO对象存储]
     F --> H[任务队列 Redis DB0]
     F --> I[任务状态 Redis DB1]
     F --> J[流程变量池 Redis DB2]
     F --> K[分布式锁 Redis DB3]
+    J --> L
     
     subgraph "前端层"
         A
@@ -33,6 +35,7 @@ graph TD
     subgraph "数据存储层"
         F
         G
+        L
     end
     
     subgraph "Redis数据库分区"
@@ -45,56 +48,67 @@ graph TD
 
 ## 2. 技术描述
 
-- 前端: Vue.js 3 + Element Plus + VueFlow
-- 后端: Python Flask + Flask-SocketIO + Celery
-- 数据库: PostgreSQL 14+
-- 缓存: Redis 6+ (多数据库分区)
-- WebSocket: Flask-SocketIO
-- 任务队列: Celery + Redis
+* 前端: Vue.js 3 + Element Plus + relation-graph-vue3
+
+* 后端: Python Flask + Flask-SocketIO + Celery
+
+* 数据库: PostgreSQL 14+
+
+* 缓存: Redis 6+ (多数据库分区)
+
+* 对象存储: MinIO (存储复杂数据类型)
+
+* WebSocket: Flask-SocketIO
+
+* 任务队列: Celery + Redis
 
 ## 3. 路由定义
 
-| 路由 | 方法 | 用途 |
-|------|------|------|
-| /api/flow-instances | GET | 获取流程实例列表 |
-| /api/flow-instances | POST | 创建新的流程实例 |
-| /api/flow-instances/{id} | GET | 获取指定流程实例详情 |
-| /api/flow-instances/{id} | PUT | 更新流程实例(保存节点位置等) |
-| /api/flow-instances/{id} | DELETE | 删除流程实例 |
-| /api/flow-instances/{id}/execute | POST | 执行整个流程 |
-| /api/flow-instances/{id}/nodes/{nodeId}/execute | POST | 执行单个节点 |
-| /api/flow-instances/{id}/status | GET | 获取流程执行状态 |
-| /api/flow-instances/{id}/logs | GET | 获取流程执行日志 |
-| /api/flow-instances/{id}/variables | GET | 获取流程变量 |
-| /api/flow-instances/{id}/stop | POST | 停止流程执行 |
-| /api/node-types | GET | 获取可用节点类型 |
-| /api/node-types/{type}/schema | GET | 获取节点参数模式 |
+| 路由                                              | 方法     | 用途              |
+| ----------------------------------------------- | ------ | --------------- |
+| /api/flow-instances                             | GET    | 获取流程实例列表        |
+| /api/flow-instances                             | POST   | 创建新的流程实例        |
+| /api/flow-instances/{id}                        | GET    | 获取指定流程实例详情      |
+| /api/flow-instances/{id}                        | PUT    | 更新流程实例(保存节点位置等) |
+| /api/flow-instances/{id}                        | DELETE | 删除流程实例          |
+| /api/flow-instances/{id}/execute                | POST   | 执行整个流程          |
+| /api/flow-instances/{id}/nodes/{nodeId}/execute | POST   | 执行单个节点          |
+| /api/flow-instances/{id}/status                 | GET    | 获取流程执行状态        |
+| /api/flow-instances/{id}/logs                   | GET    | 获取流程执行日志        |
+| /api/flow-instances/{id}/variables              | GET    | 获取流程变量          |
+| /api/flow-instances/{id}/stop                   | POST   | 停止流程执行          |
+| /api/node-types                                 | GET    | 获取可用节点类型        |
+| /api/node-types/{type}/schema                   | GET    | 获取节点参数模式        |
 
 ## 4. API定义
 
 ### 4.1 核心API
 
 **流程实例管理**
+
 ```
 POST /api/flow-instances
 ```
 
 请求:
-| 参数名 | 参数类型 | 是否必需 | 描述 |
-|--------|----------|----------|------|
-| name | string | true | 流程实例名称 |
-| description | string | false | 流程描述 |
-| template_id | string | false | 基于模板创建 |
+
+| 参数名          | 参数类型   | 是否必需  | 描述     |
+| ------------ | ------ | ----- | ------ |
+| name         | string | true  | 流程实例名称 |
+| description  | string | false | 流程描述   |
+| template\_id | string | false | 基于模板创建 |
 
 响应:
-| 参数名 | 参数类型 | 描述 |
-|--------|----------|------|
-| instance_id | string | 流程实例ID |
-| name | string | 流程实例名称 |
-| status | string | 流程状态 |
-| created_at | string | 创建时间 |
+
+| 参数名          | 参数类型   | 描述     |
+| ------------ | ------ | ------ |
+| instance\_id | string | 流程实例ID |
+| name         | string | 流程实例名称 |
+| status       | string | 流程状态   |
+| created\_at  | string | 创建时间   |
 
 示例:
+
 ```json
 {
   "name": "数据分析流程",
@@ -103,39 +117,45 @@ POST /api/flow-instances
 ```
 
 **流程执行**
+
 ```
 POST /api/flow-instances/{id}/execute
 ```
 
 请求:
-| 参数名 | 参数类型 | 是否必需 | 描述 |
-|--------|----------|----------|------|
-| clear_previous | boolean | false | 是否清空之前的执行结果 |
+
+| 参数名             | 参数类型    | 是否必需  | 描述          |
+| --------------- | ------- | ----- | ----------- |
+| clear\_previous | boolean | false | 是否清空之前的执行结果 |
 
 响应:
-| 参数名 | 参数类型 | 描述 |
-|--------|----------|------|
-| execution_id | string | 执行ID |
-| status | string | 执行状态 |
+
+| 参数名           | 参数类型   | 描述   |
+| ------------- | ------ | ---- |
+| execution\_id | string | 执行ID |
+| status        | string | 执行状态 |
 
 **节点执行**
+
 ```
 POST /api/flow-instances/{id}/nodes/{nodeId}/execute
 ```
 
 请求:
-| 参数名 | 参数类型 | 是否必需 | 描述 |
-|--------|----------|----------|------|
-| parameters | object | false | 节点参数覆盖 |
-| validate_inputs | boolean | false | 是否验证输入约束 |
+
+| 参数名              | 参数类型    | 是否必需  | 描述       |
+| ---------------- | ------- | ----- | -------- |
+| parameters       | object  | false | 节点参数覆盖   |
+| validate\_inputs | boolean | false | 是否验证输入约束 |
 
 响应:
-| 参数名 | 参数类型 | 描述 |
-|--------|----------|------|
-| node_id | string | 节点ID |
-| status | string | 执行状态 |
-| output | object | 节点输出 |
-| logs | array | 执行日志 |
+
+| 参数名      | 参数类型   | 描述   |
+| -------- | ------ | ---- |
+| node\_id | string | 节点ID |
+| status   | string | 执行状态 |
+| output   | object | 节点输出 |
+| logs     | array  | 执行日志 |
 
 ## 5. 服务器架构图
 
@@ -152,6 +172,9 @@ graph TD
     F --> I[变量池管理]
     F --> J[锁管理]
     
+    C --> Q[MinIO存储服务]
+    I --> Q
+    
     C --> K[WebSocket事件处理]
     K --> L[实时通信]
     
@@ -159,6 +182,9 @@ graph TD
     M --> N[参数解析器]
     M --> O[依赖管理器]
     M --> P[执行调度器]
+    M --> R[变量管理器]
+    R --> I
+    R --> Q
     
     subgraph "控制器层"
         B
@@ -175,12 +201,14 @@ graph TD
         N
         O
         P
+        R
     end
     
     subgraph "数据层"
         D
         E
         F
+        Q
     end
 ```
 
@@ -190,46 +218,21 @@ graph TD
 
 ```mermaid
 erDiagram
-    FLOW_INSTANCES ||--o{ FLOW_NODES : contains
-    FLOW_INSTANCES ||--o{ FLOW_EDGES : contains
     FLOW_INSTANCES ||--o{ FLOW_EXECUTIONS : has
     FLOW_EXECUTIONS ||--o{ NODE_EXECUTIONS : contains
-    FLOW_NODES ||--o{ NODE_EXECUTIONS : executes
-    NODE_TYPES ||--o{ FLOW_NODES : defines
+    NODE_TYPES ||--o{ FLOW_INSTANCES : defines
     
     FLOW_INSTANCES {
         string id PK
         string name
         string description
-        json canvas_data
+        json flow_data
         string status
         datetime created_at
         datetime updated_at
         boolean is_locked
-    }
-    
-    FLOW_NODES {
-        string id PK
-        string instance_id FK
-        string node_type
-        string label
-        json position
-        json parameters
-        json input_schema
-        json output_schema
-        datetime created_at
-    }
-    
-    FLOW_EDGES {
-        string id PK
-        string instance_id FK
-        string source_node_id
-        string target_node_id
-        string source_port
-        string target_port
-        string data_type
-        boolean is_required
-        datetime created_at
+        integer node_count
+        integer edge_count
     }
     
     FLOW_EXECUTIONS {
@@ -269,61 +272,132 @@ erDiagram
 
 ### 6.2 数据定义语言
 
-**流程实例表 (flow_instances)**
+**流程实例表 (flow\_instances)**
+
 ```sql
 CREATE TABLE flow_instances (
     id VARCHAR(32) PRIMARY KEY DEFAULT replace(gen_random_uuid()::text, '-', ''),
     name VARCHAR(100) NOT NULL,
     description TEXT,
-    canvas_data JSONB NOT NULL DEFAULT '{}',
+    flow_data JSONB NOT NULL DEFAULT '{"nodes": [], "edges": []}',
     status VARCHAR(20) DEFAULT 'draft' CHECK (status IN ('draft', 'running', 'completed', 'error', 'stopped')),
     is_locked BOOLEAN DEFAULT FALSE,
+    node_count INTEGER DEFAULT 0,
+    edge_count INTEGER DEFAULT 0,
     created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
     updated_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
 );
 
 CREATE INDEX idx_flow_instances_status ON flow_instances(status);
 CREATE INDEX idx_flow_instances_created_at ON flow_instances(created_at DESC);
+CREATE INDEX idx_flow_instances_node_count ON flow_instances(node_count);
 ```
 
-**流程节点表 (flow_nodes)**
-```sql
-CREATE TABLE flow_nodes (
-    id VARCHAR(32) PRIMARY KEY DEFAULT replace(gen_random_uuid()::text, '-', ''),
-    instance_id VARCHAR(32) NOT NULL REFERENCES flow_instances(id) ON DELETE CASCADE,
-    node_type VARCHAR(50) NOT NULL,
-    label VARCHAR(100) NOT NULL,
-    position JSONB NOT NULL DEFAULT '{"x": 0, "y": 0}',
-    parameters JSONB NOT NULL DEFAULT '{}',
-    input_schema JSONB NOT NULL DEFAULT '{}',
-    output_schema JSONB NOT NULL DEFAULT '{}',
-    created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
-);
+**flow\_data字段结构说明**
 
-CREATE INDEX idx_flow_nodes_instance_id ON flow_nodes(instance_id);
-CREATE INDEX idx_flow_nodes_type ON flow_nodes(node_type);
+flow\_data字段采用JSONB格式存储，包含完整的流程图数据：
+
+```json
+{
+  "nodes": [
+    {
+      "id": "node_1757169979066_gfrime4qr",
+      "text": "Excel导入",
+      "x": -324.4985115297379,
+      "y": -218.5425184926679,
+      "data": {
+        "type": "excel_import",
+        "category": "data_import",
+        "config": {
+          "sheet_name": "Sheet1",
+          "data_start_col": 0,
+          "data_start_row": 3,
+          "column_row": 1,
+          "column_name_row": 2
+        },
+        "inputs": [],
+        "outputs": [
+          {
+            "name": "data",
+            "label": "DataFrame",
+            "type": "dataframe"
+          },
+          {
+            "name": "columnNames",
+            "label": "Array",
+            "type": "array"
+          }
+        ],
+        "status": "pending",
+        "result": null,
+        "error": null
+      },
+      "styleClass": "node-data_import",
+      "color": "#52c41a"
+    },
+    {
+      "id": "node_1757169981777_tknc0kiuo",
+      "text": "数据清洗",
+      "x": -50.2,
+      "y": -180.3,
+      "data": {
+        "type": "data_cleaning",
+        "category": "data_processing",
+        "config": {
+          "remove_duplicates": true,
+          "handle_missing": "drop"
+        },
+        "inputs": [
+          {
+            "name": "data",
+            "label": "DataFrame",
+            "type": "dataframe",
+            "required": true
+          }
+        ],
+        "outputs": [
+          {
+            "name": "cleaned_data",
+            "label": "DataFrame",
+            "type": "dataframe"
+          }
+        ],
+        "status": "pending",
+        "result": null,
+        "error": null
+      },
+      "styleClass": "node-data_processing",
+      "color": "#1890ff"
+    }
+  ],
+  "edges": [
+    {
+      "id": "edge_1757169985337_iu5d3i29z",
+      "from": "node_1757169979066_gfrime4qr",
+      "to": "node_1757169981777_tknc0kiuo",
+      "fromPort": "data",
+      "toPort": "data",
+      "connectionType": "data",
+      "text": ""
+    }
+  ]
+}
 ```
 
-**流程连线表 (flow_edges)**
-```sql
-CREATE TABLE flow_edges (
-    id VARCHAR(32) PRIMARY KEY DEFAULT replace(gen_random_uuid()::text, '-', ''),
-    instance_id VARCHAR(32) NOT NULL REFERENCES flow_instances(id) ON DELETE CASCADE,
-    source_node_id VARCHAR(32) NOT NULL REFERENCES flow_nodes(id) ON DELETE CASCADE,
-    target_node_id VARCHAR(32) NOT NULL REFERENCES flow_nodes(id) ON DELETE CASCADE,
-    source_port VARCHAR(50) NOT NULL,
-    target_port VARCHAR(50) NOT NULL,
-    data_type VARCHAR(50) NOT NULL,
-    is_required BOOLEAN DEFAULT FALSE,
-    created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
-);
+**优势：**
 
-CREATE INDEX idx_flow_edges_instance_id ON flow_edges(instance_id);
-CREATE INDEX idx_flow_edges_source ON flow_edges(source_node_id);
-CREATE INDEX idx_flow_edges_target ON flow_edges(target_node_id);
-```
+* 简化数据库结构，减少表关联查询
 
-**流程执行表 (flow_executions)**
+* 提高数据读写性能
+
+* 便于前端直接使用，减少数据转换
+
+* 支持复杂的嵌套数据结构
+
+* 利用PostgreSQL的JSONB索引能力
+
+**流程执行表 (flow\_executions)**
+
 ```sql
 CREATE TABLE flow_executions (
     id VARCHAR(32) PRIMARY KEY DEFAULT replace(gen_random_uuid()::text, '-', ''),
@@ -341,12 +415,14 @@ CREATE INDEX idx_flow_executions_status ON flow_executions(status);
 CREATE INDEX idx_flow_executions_start_time ON flow_executions(start_time DESC);
 ```
 
-**节点执行表 (node_executions)**
+**节点执行表 (node\_executions)**
+
 ```sql
 CREATE TABLE node_executions (
     id VARCHAR(32) PRIMARY KEY DEFAULT replace(gen_random_uuid()::text, '-', ''),
     execution_id VARCHAR(32) NOT NULL REFERENCES flow_executions(id) ON DELETE CASCADE,
-    node_id VARCHAR(32) NOT NULL REFERENCES flow_nodes(id) ON DELETE CASCADE,
+    node_canvas_id VARCHAR(50) NOT NULL,  -- 节点在画布中的ID
+    node_type VARCHAR(50) NOT NULL,       -- 节点类型
     status VARCHAR(20) DEFAULT 'pending' CHECK (status IN ('pending', 'running', 'success', 'error', 'cancelled')),
     start_time TIMESTAMP WITH TIME ZONE,
     end_time TIMESTAMP WITH TIME ZONE,
@@ -358,11 +434,13 @@ CREATE TABLE node_executions (
 );
 
 CREATE INDEX idx_node_executions_execution_id ON node_executions(execution_id);
-CREATE INDEX idx_node_executions_node_id ON node_executions(node_id);
+CREATE INDEX idx_node_executions_node_canvas_id ON node_executions(node_canvas_id);
 CREATE INDEX idx_node_executions_status ON node_executions(status);
+CREATE INDEX idx_node_executions_node_type ON node_executions(node_type);
 ```
 
-**节点类型表 (node_types)**
+**节点类型表 (node\_types)**
+
 ```sql
 CREATE TABLE node_types (
     id VARCHAR(32) PRIMARY KEY DEFAULT replace(gen_random_uuid()::text, '-', ''),
@@ -391,14 +469,19 @@ INSERT INTO node_types (name, category, input_schema, output_schema, parameter_s
 ## 7. Redis数据结构设计
 
 ### 7.1 数据库分区
-- **DB 0**: 任务队列 (Celery)
-- **DB 1**: 任务状态缓存
-- **DB 2**: 流程变量池
-- **DB 3**: 分布式锁
+
+* **DB 0**: 任务队列 (Celery)
+
+* **DB 1**: 任务状态缓存
+
+* **DB 2**: 流程变量池
+
+* **DB 3**: 分布式锁
 
 ### 7.2 Redis键设计
 
 **任务状态 (DB 1)**
+
 ```
 flow:execution:{execution_id}:status -> hash
   - status: running/completed/error
@@ -415,16 +498,42 @@ node:execution:{node_id}:status -> hash
 ```
 
 **流程变量池 (DB 2)**
-```
-flow:variables:{execution_id} -> hash
-  - node:{node_id}:output -> json
-  - global:{var_name} -> value
 
+```
+# 节点参数精确管理
+flow:variables:{execution_id}:node:{node_id}:params -> hash
+  - {param_name}:type -> string (basic/dataframe/model/numpy)
+  - {param_name}:value -> string (直接值或MinIO引用)
+  - {param_name}:minio_ref -> string (MinIO对象引用，仅复杂类型)
+  - {param_name}:metadata -> json (数据元信息：shape、dtype等)
+
+# 节点输出管理
+flow:variables:{execution_id}:node:{node_id}:outputs -> hash
+  - {output_name}:type -> string
+  - {output_name}:value -> string
+  - {output_name}:minio_ref -> string
+  - {output_name}:metadata -> json
+
+# 全局变量
+flow:variables:{execution_id}:global -> hash
+  - {var_name}:type -> string
+  - {var_name}:value -> string
+  - {var_name}:minio_ref -> string
+
+# 节点执行缓存
 flow:cache:{execution_id}:{node_id} -> json
   - 节点执行结果缓存
+
+# 参数类型映射
+flow:param_types -> hash
+  - basic -> "string,number,boolean,array,object"
+  - dataframe -> "pandas.DataFrame"
+  - model -> "sklearn,tensorflow,pytorch,xgboost"
+  - numpy -> "numpy.ndarray,numpy.matrix"
 ```
 
 **分布式锁 (DB 3)**
+
 ```
 lock:flow:{instance_id} -> string (execution_id)
 lock:node:{node_id} -> string (execution_id)
@@ -433,6 +542,7 @@ lock:node:{node_id} -> string (execution_id)
 ## 8. WebSocket事件设计
 
 ### 8.1 客户端订阅事件
+
 ```javascript
 // 订阅流程执行状态
 socket.emit('subscribe_flow', {instance_id: 'xxx'})
@@ -442,6 +552,7 @@ socket.emit('subscribe_node', {node_id: 'xxx'})
 ```
 
 ### 8.2 服务端推送事件
+
 ```javascript
 // 流程状态更新
 socket.emit('flow_status_update', {
@@ -473,6 +584,7 @@ socket.emit('execution_log', {
 ## 9. 核心服务类设计
 
 ### 9.1 FlowInstanceService
+
 ```python
 class FlowInstanceService:
     def create_instance(self, name, description=None, template_id=None)
@@ -484,6 +596,7 @@ class FlowInstanceService:
 ```
 
 ### 9.2 FlowExecutionService
+
 ```python
 class FlowExecutionService:
     def start_execution(self, instance_id, clear_previous=True)
@@ -493,6 +606,7 @@ class FlowExecutionService:
 ```
 
 ### 9.3 NodeExecutionEngine
+
 ```python
 class NodeExecutionEngine:
     def execute_node(self, node_id, execution_id, input_data=None)
@@ -502,6 +616,7 @@ class NodeExecutionEngine:
 ```
 
 ### 9.4 RedisManager
+
 ```python
 class RedisManager:
     def __init__(self):
@@ -518,9 +633,235 @@ class RedisManager:
     def release_lock(self, resource_id, execution_id)
 ```
 
-## 10. 参数连接和依赖管理
+### 9.5 VariableManager
 
-### 10.1 参数连接验证
+```python
+class VariableManager:
+    def __init__(self, redis_manager, minio_storage):
+        self.redis = redis_manager.variables
+        self.storage = minio_storage
+    
+    def set_node_param(self, execution_id, node_id, param_name, value, param_type=None):
+        # 设置节点参数，自动识别类型并选择存储策略
+        pass
+    
+    def get_node_param(self, execution_id, node_id, param_name):
+        # 获取节点参数，自动从Redis或MinIO加载
+        pass
+    
+    def set_node_output(self, execution_id, node_id, output_name, value, output_type=None):
+        # 设置节点输出
+        pass
+    
+    def get_node_output(self, execution_id, node_id, output_name):
+        # 获取节点输出
+        pass
+    
+    def set_global_variable(self, execution_id, var_name, value, var_type=None):
+        # 设置全局变量
+        pass
+    
+    def get_global_variable(self, execution_id, var_name):
+        # 获取全局变量
+        pass
+    
+    def detect_data_type(self, value):
+        # 自动检测数据类型
+        # 返回: basic/dataframe/model/numpy
+        pass
+    
+    def should_store_in_minio(self, value, data_type):
+        # 判断是否需要存储到MinIO
+        # 复杂类型(dataframe/model/numpy)存储到MinIO
+        pass
+    
+    def clear_execution_variables(self, execution_id):
+        # 清理执行相关的所有变量
+        pass
+```
+
+### 9.6 MinIOStorageService
+
+```python
+class MinIOStorageService:
+    def __init__(self, endpoint, access_key, secret_key, bucket_name="ai-flow-data"):
+        self.client = Minio(endpoint, access_key, secret_key)
+        self.bucket = bucket_name
+        self._ensure_bucket_exists()
+    
+    def store_dataframe(self, df, object_name):
+        # 存储pandas DataFrame
+        # 使用pickle序列化，返回MinIO对象引用
+        pass
+    
+    def load_dataframe(self, object_name):
+        # 加载pandas DataFrame
+        pass
+    
+    def store_model(self, model, object_name, model_type="sklearn"):
+        # 存储机器学习模型
+        # 支持sklearn、tensorflow、pytorch等
+        pass
+    
+    def load_model(self, object_name, model_type="sklearn"):
+        # 加载机器学习模型
+        pass
+    
+    def store_numpy_array(self, array, object_name):
+        # 存储numpy数组
+        # 使用numpy.save格式
+        pass
+    
+    def load_numpy_array(self, object_name):
+        # 加载numpy数组
+        pass
+    
+    def store_generic_object(self, obj, object_name):
+        # 存储通用Python对象
+        # 使用pickle序列化
+        pass
+    
+    def load_generic_object(self, object_name):
+        # 加载通用Python对象
+        pass
+    
+    def delete_object(self, object_name):
+        # 删除对象
+        pass
+    
+    def generate_object_name(self, execution_id, node_id, param_name, data_type):
+        # 生成对象名称
+        # 格式: {execution_id}/{node_id}/{param_name}.{extension}
+        pass
+    
+    def get_object_metadata(self, object_name):
+        # 获取对象元数据
+        pass
+```
+
+## 10. 变量存储策略和数据流管理
+
+### 10.1 数据类型分类和存储策略
+
+**基础类型 (Basic Types)**
+
+* 类型：string, number, boolean, array, object
+
+* 存储位置：Redis
+
+* 存储格式：JSON序列化
+
+* 适用场景：配置参数、简单数值、小型数组
+
+**DataFrame类型**
+
+* 类型：pandas.DataFrame
+
+* 存储位置：MinIO
+
+* 存储格式：pickle序列化
+
+* Redis存储：引用路径 + 元数据(shape, columns, dtypes)
+
+* 适用场景：数据表、特征矩阵
+
+**模型类型 (Model Types)**
+
+* 类型：sklearn, tensorflow, pytorch, xgboost模型
+
+* 存储位置：MinIO
+
+* 存储格式：模型特定格式(joblib, SavedModel, .pth, .model)
+
+* Redis存储：引用路径 + 元数据(model\_type, version, metrics)
+
+* 适用场景：训练好的机器学习模型
+
+**NumPy类型**
+
+* 类型：numpy.ndarray, numpy.matrix
+
+* 存储位置：MinIO
+
+* 存储格式：numpy.save (.npy)
+
+* Redis存储：引用路径 + 元数据(shape, dtype, size)
+
+* 适用场景：大型数值数组、矩阵运算
+
+### 10.2 存储决策流程
+
+```mermaid
+flowchart TD
+    A[接收数据] --> B{检测数据类型}
+    B -->|基础类型| C[直接存储到Redis]
+    B -->|DataFrame| D[存储到MinIO]
+    B -->|Model| E[存储到MinIO]
+    B -->|NumPy| F[存储到MinIO]
+    
+    D --> G[生成MinIO引用]
+    E --> G
+    F --> G
+    
+    G --> H[在Redis存储引用和元数据]
+    C --> I[完成存储]
+    H --> I
+```
+
+### 10.3 数据生命周期管理
+
+**创建阶段**
+
+1. 节点执行产生输出数据
+2. VariableManager检测数据类型
+3. 根据类型选择存储策略
+4. 生成唯一的对象名称
+5. 存储数据并记录引用
+
+**访问阶段**
+
+1. 节点请求输入参数
+2. 从Redis获取参数信息
+3. 判断是否需要从MinIO加载
+4. 返回完整的数据对象
+
+**清理阶段**
+
+1. 流程执行完成或失败
+2. 清理Redis中的变量引用
+3. 删除MinIO中的临时对象
+4. 保留重要的模型和结果数据
+
+### 10.4 性能优化策略
+
+**缓存机制**
+
+* 频繁访问的数据保持在内存中
+
+* 使用LRU策略管理内存缓存
+
+* 大型数据的懒加载
+
+**并发控制**
+
+* 读写锁保护数据一致性
+
+* 异步存储减少阻塞
+
+* 批量操作提高效率
+
+**存储优化**
+
+* 数据压缩减少存储空间
+
+* 增量存储支持版本管理
+
+* 自动清理过期数据
+
+## 11. 参数连接和依赖管理
+
+### 11.1 参数连接验证
+
 ```python
 class ParameterConnectionValidator:
     def validate_connection(self, source_node, target_node, source_port, target_port):
@@ -534,7 +875,8 @@ class ParameterConnectionValidator:
         pass
 ```
 
-### 10.2 依赖解析器
+### 11.2 依赖解析器
+
 ```python
 class DependencyResolver:
     def get_node_dependencies(self, node_id, instance_id):

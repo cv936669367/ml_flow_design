@@ -293,14 +293,8 @@ def delete_node_type(node_type_id: str):
         if not node_type:
             return error_response(message="节点类型不存在", status_code=404)
 
-        # 检查是否有关联的节点在使用
-        from models.flow_nodes import FlowNode
-
-        related_nodes = FlowNode.query.filter_by(node_type=node_type.name).first()
-        if related_nodes:
-            return error_response(
-                message="该节点类型正在被使用，无法删除", status_code=400
-            )
+        # 注意：由于已移除flow_nodes表，暂时跳过节点使用检查
+        # 在实际应用中，可以通过检查flow_instances中的flow_data来验证节点类型是否在使用
 
         # 删除节点类型
         db.session.delete(node_type)

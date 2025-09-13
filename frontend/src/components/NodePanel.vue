@@ -2,22 +2,12 @@
   <div class="node-panel">
     <div class="panel-header">
       <h3>节点库</h3>
-      <el-input
-        v-model="searchText"
-        placeholder="搜索节点..."
-        :prefix-icon="Search"
-        size="small"
-        clearable
-      />
+      <el-input v-model="searchText" placeholder="搜索节点..." :prefix-icon="Search" size="small" clearable />
     </div>
 
     <div class="panel-content">
       <!-- 动态生成所有节点分类 -->
-      <div
-        v-for="category in ALL_CATEGORIES"
-        :key="category"
-        class="node-category"
-      >
+      <div v-for="category in ALL_CATEGORIES" :key="category" class="node-category">
         <div class="category-header" @click="toggleCategory(category)">
           <el-icon>▼</el-icon>
           <el-icon class="category-icon">{{ CATEGORY_CONFIG[category].icon }}</el-icon>
@@ -25,19 +15,13 @@
           <span class="node-count">({{ filteredNodesByCategory[category]?.length || 0 }})</span>
         </div>
         <div class="category-content" v-show="categoryExpanded[category]">
-          <div
-            v-for="node in filteredNodesByCategory[category]"
-            :key="node.type"
-            class="node-item"
-            :draggable="true"
-            @dragstart="handleDragStart($event, node)"
-            @click="addNodeToCanvas(node, $event)"
-          >
+          <div v-for="node in filteredNodesByCategory[category]" :key="node.type" class="node-item" :draggable="true"
+            @dragstart="handleDragStart($event, node)">
             <el-icon class="node-icon">{{ CATEGORY_CONFIG[category].nodeIcon }}</el-icon>
             <div class="node-info">
-               <span class="node-label">{{ node.label }}</span>
-               <span class="node-desc">{{ node.description || '暂无描述' }}</span>
-             </div>
+              <span class="node-label">{{ node.label }}</span>
+              <span class="node-desc">{{ node.description || '暂无描述' }}</span>
+            </div>
           </div>
         </div>
       </div>
@@ -57,11 +41,11 @@ import {
   Promotion,
   DataAnalysis,
 } from "@element-plus/icons-vue";
- import {
-   CATEGORY_CONFIG,
-   NODES_BY_CATEGORY,
-   ALL_CATEGORIES,
- } from "../utils/nodeTypes";
+import {
+  CATEGORY_CONFIG,
+  NODES_BY_CATEGORY,
+  ALL_CATEGORIES,
+} from "../utils/nodeTypes";
 
 const emit = defineEmits(["add-node"]);
 
@@ -118,15 +102,6 @@ const toggleCategory = (category) => {
   categoryExpanded[category] = !categoryExpanded[category];
 };
 
-// 添加节点到画布
-const addNodeToCanvas = (nodeType, event) => {
-  emit("add-node", nodeType);
-  // 可以添加一些视觉反馈
-  event.target.style.transform = "scale(0.95)";
-  setTimeout(() => {
-    event.target.style.transform = "";
-  }, 150);
-};
 
 // 处理拖拽开始
 const handleDragStart = (event, nodeType) => {

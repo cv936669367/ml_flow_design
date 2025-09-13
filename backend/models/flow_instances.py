@@ -25,9 +25,9 @@ class FlowInstance(BaseModel):
     # 流程描述
     description = Column(Text, nullable=True, comment="流程描述")
     
-    # 画布数据JSON（包含节点位置、连线等）
-    canvas_data = Column(
-        JSONB, nullable=False, default={}, comment="画布数据JSON，包含节点、边、参数等信息"
+    # 流程数据JSON（包含节点和连线的完整信息）
+    flow_data = Column(
+        JSONB, nullable=False, default={"nodes": [], "edges": []}, comment="流程数据JSON，包含节点和边的完整信息"
     )
     
     # 流程状态：draft-草稿，running-运行中，completed-已完成，error-错误，stopped-已停止
@@ -65,22 +65,22 @@ class FlowInstance(BaseModel):
         转换为字典格式
         """
         result = super().to_dict()
-        # 确保canvas_data是字典格式
-        if isinstance(self.canvas_data, str):
-            result["canvas_data"] = json.loads(self.canvas_data)
+        # 确保flow_data是字典格式
+        if isinstance(self.flow_data, str):
+            result["flow_data"] = json.loads(self.flow_data)
         else:
-            result["canvas_data"] = self.canvas_data or {}
+            result["flow_data"] = self.flow_data or {"nodes": [], "edges": []}
         return result
     
-    def update_canvas_data(self, canvas_data):
+    def update_flow_data(self, flow_data):
         """
-        更新画布数据
+        更新流程数据
         """
-        self.canvas_data = canvas_data
+        self.flow_data = flow_data
         # 更新节点和边数量
-        if isinstance(canvas_data, dict):
-            self.node_count = len(canvas_data.get("nodes", []))
-            self.edge_count = len(canvas_data.get("edges", []))
+        if isinstance(flow_data, dict):
+            self.node_count = len(flow_data.get("nodes", []))
+            self.edge_count = len(flow_data.get("edges", []))
     
     def lock(self):
         """

@@ -15,8 +15,13 @@ class MinIOService:
         self.client = None
         self.temp_bucket = self.config['temp_bucket']
         self.formal_bucket = self.config['formal_bucket']
-        self._init_client()
-        self._ensure_buckets_exist()
+        self.is_available = False
+        try:
+            self._init_client()
+            self._ensure_buckets_exist()
+            self.is_available = True
+        except Exception as e:
+            logger.warning(f"MinIO服务初始化失败，将在后续操作中重试: {e}")
     
     def _init_client(self):
         """初始化MinIO客户端"""

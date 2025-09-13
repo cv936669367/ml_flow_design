@@ -2,7 +2,7 @@
   <div class="flow-canvas-relation" ref="canvasContainer">
     <RelationGraph ref="relationGraphRef" :options="graphOptions" :on-node-click="handleNodeClick"
       :on-line-click="handleLineClick" :on-canvas-click="handleCanvasClick" @drop="handleDrop"
-      @dragover="handleDragOver">
+      @dragover="handleDragOver" :on-node-drag-end="onNodeDragEnd">
       <template #node="{ node }">
         <VipDemo4AIModel :node="node" :dataTypeColorMap="dataTypeColorMap" :disabled="props.disabled"
           @port-mousedown="handlePortMouseDown" @execute-node="handleNodeSlotEvent" />
@@ -136,8 +136,13 @@ const dataTypeToNumber = {
   default: 0,
 };
 
+const onNodeDragEnd = (node) => {
+  flowStore.nodes.find((n) => n.id === node.id).x = node.x;
+  flowStore.nodes.find((n) => n.id === node.id).y = node.y;
+}
 // 将flowStore节点数据转换为relation-graph格式
 const convertNodesToRGFormat = () => {
+  console.log(123123123, '123123s')
   return flowStore.nodes.map((node) => {
     const nodeDefinition = getNodeDefinition(node.data.type);
 
@@ -158,11 +163,12 @@ const convertNodesToRGFormat = () => {
     const options = [];
     if (node.data.config) {
       Object.entries(node.data.config).forEach(([key, value]) => {
-        options.push({
+        const option = {
           name: key,
           type: typeof value === "number" ? "number" : "string",
           value: String(value),
-        });
+        };
+        options.push(option);
       });
     }
 
@@ -175,9 +181,6 @@ const convertNodesToRGFormat = () => {
       height: "auto",
       color: node.color || "rgba(64,64,64,0.8)",
       fontColor: "#ffffff",
-      borderColor:
-        flowStore.selectedNode?.id === node.id ? "#00d4ff" : "#666666",
-      borderWidth: flowStore.selectedNode?.id === node.id ? 2 : 1,
       nodeShape: 1,
       data: {
         ...node.data,
@@ -224,38 +227,228 @@ const convertEdgesToRGFormat = () => {
   });
 };
 
-// 计算图数据
-const graphData = computed(() => ({
-  rootId: flowStore.nodes.length > 0 ? flowStore.nodes[0].id : "",
-  nodes: convertNodesToRGFormat(),
-  lines: [], // 使用elementLines而不是lines
-  elementLines: convertEdgesToRGFormat(),
-}));
+// 响应式节点数据 - 直接绑定到RelationGraph
+const rgNodes = computed(() => {
+  const result = convertNodesToRGFormat();
+  return result;
+});
 
-// 更新图数据（仅在初始化或完全重建时使用）
-const updateGraph = async () => {
+// 响应式连线数据 - 直接绑定到RelationGraph  
+const rgLines = computed(() => convertEdgesToRGFormat());
+
+// 更新图数据 - 使用局部更新避免画布刷新
+const updateGraphData = async () => {
   if (!relationGraphRef.value) return;
 
   try {
     const graphInstance = relationGraphRef.value.getInstance();
-    await graphInstance.setJsonData(graphData.value);
-    await graphInstance.moveToCenter(); // 根据节点分布找到画面中心并居中
-    await graphInstance.zoomToFit(); // 缩放到合适大小，以让所有节点可以在可见区域展示
+    const graphData = {
+      rootId: rgNodes.value.length > 0 ? rgNodes.value[0].id : "",
+      nodes: rgNodes.value,
+      lines: [],
+      elementLines: rgLines.value,
+    };
+    await graphInstance.setJsonData(graphData);
   } catch (error) {
     console.error("更新图数据失败:", error);
   }
 };
 
+// 局部更新节点数据 - 避免画布刷新
+const updateNodesPartially = async (newNodes, oldNodes = []) => {
+  if (!relationGraphRef.value) return;
+
+  try {
+    const graphInstance = relationGraphRef.value.getInstance();
+
+    // 比较新旧节点，找出变化
+    const oldNodeMap = new Map(oldNodes.map(node => [node.id, node]));
+    const newNodeMap = new Map(newNodes.map(node => [node.id, node]));
+
+    // 找出需要更新的节点（更精确的比较）
+    const nodesToUpdate = [];
+    for (const newNode of newNodes) {
+      const oldNode = oldNodeMap.get(newNode.id);
+      if (!oldNode) {
+        // 新节点
+        nodesToUpdate.push({ type: 'add', node: newNode });
+      } else {
+        // 检查节点是否有变化（特别关注配置变化）
+        const hasConfigChange = JSON.stringify(oldNode.data?.options) !== JSON.stringify(newNode.data?.options);
+        const hasBorderChange = oldNode.borderColor !== newNode.borderColor || oldNode.borderWidth !== newNode.borderWidth;
+        const hasOtherChange = JSON.stringify(oldNode) !== JSON.stringify(newNode);
+
+        if (hasConfigChange || hasBorderChange || hasOtherChange) {
+          nodesToUpdate.push({ type: 'update', node: newNode, oldNode });
+        }
+      }
+    }
+
+    // 找出需要删除的节点
+    for (const oldNode of oldNodes) {
+      if (!newNodeMap.has(oldNode.id)) {
+        nodesToUpdate.push({ type: 'remove', node: oldNode });
+      }
+    }
+
+    // 如果没有变化，直接返回
+    if (nodesToUpdate.length === 0) {
+      return;
+    }
+
+    // 逐个处理节点变化
+    for (const { type, node, oldNode } of nodesToUpdate) {
+      try {
+        if (type === 'add') {
+          graphInstance.addNodes([node]);
+        } else if (type === 'remove') {
+          graphInstance.removeNodeById(node.id);
+        } else if (type === 'update') {
+          // 尝试获取现有节点并更新
+          const existingNode = graphInstance.getNodeById(node.id);
+          if (existingNode) {
+            // 更新现有节点的属性（避免完全替换）
+            existingNode.borderColor = node.borderColor;
+            existingNode.borderWidth = node.borderWidth;
+            existingNode.data = { ...existingNode.data, ...node.data };
+
+          } else {
+            // 节点不存在，添加新节点
+            graphInstance.addNodes([node]);
+          }
+        }
+      } catch (error) {
+        console.warn(`Failed to ${type} node ${node.id}, falling back to remove/add:`, error);
+        // 如果操作失败，尝试删除后重新添加
+        try {
+          graphInstance.removeNodeById(node.id);
+        } catch (e) {
+          // 忽略删除失败
+        }
+        if (type !== 'remove') {
+          graphInstance.addNodes([node]);
+        }
+      }
+    }
+
+
+  } catch (error) {
+    // 如果局部更新失败，回退到全量更新
+    await updateGraphData();
+  }
+};
+
+// 局部更新连线数据 - 避免画布刷新
+const updateLinesPartially = async (newLines, oldLines = []) => {
+  if (!relationGraphRef.value) return;
+
+  try {
+    const graphInstance = relationGraphRef.value.getInstance();
+
+    // 比较新旧连线，找出变化
+    const oldLineMap = new Map(oldLines.map(line => [line.id, line]));
+    const newLineMap = new Map(newLines.map(line => [line.id, line]));
+
+    // 找出需要添加的连线
+    const linesToAdd = newLines.filter(line => !oldLineMap.has(line.id));
+
+    // 找出需要删除的连线
+    const linesToRemove = oldLines.filter(line => !newLineMap.has(line.id));
+
+
+    // 删除连线
+    for (const lineToRemove of linesToRemove) {
+      try {
+        graphInstance.removeElementLineById(lineToRemove.id);
+      } catch (error) {
+        console.warn(`Failed to remove line ${lineToRemove.id}:`, error);
+      }
+    }
+
+    // 添加连线
+    if (linesToAdd.length > 0) {
+      try {
+        graphInstance.addElementLines(linesToAdd);
+      } catch (error) {
+        console.warn(`Failed to add lines:`, error);
+      }
+    }
+
+  } catch (error) {
+    console.error("局部更新连线失败:", error);
+    // 如果局部更新失败，回退到全量更新
+    await updateGraphData();
+  }
+};
+
+// 初始化图布局（仅在组件挂载时使用）
+const initializeGraph = async () => {
+  if (!relationGraphRef.value) return;
+
+  try {
+    await updateGraphData();
+
+    // 初始化后设置初始数据，避免后续触发不必要的更新
+    previousNodes = JSON.parse(JSON.stringify(rgNodes.value));
+    previousLines = JSON.parse(JSON.stringify(rgLines.value));
+
+    const graphInstance = relationGraphRef.value.getInstance();
+    await graphInstance.moveToCenter(); // 根据节点分布找到画面中心并居中
+    await graphInstance.zoomToFit(); // 缩放到合适大小，以让所有节点可以在可见区域展示
+  } catch (error) {
+    console.error("初始化图布局失败:", error);
+  }
+};
+
+// 存储上一次的节点和连线数据，用于比较变化
+let previousNodes = [];
+let previousLines = [];
+
+// 监听节点数据变化 - 使用局部更新
+watch(
+  rgNodes,
+  async (newNodes) => {
+    // 如果是初始化（没有之前的数据），使用全量更新
+    if (previousNodes.length === 0 && newNodes.length > 0) {
+      await updateGraphData();
+    } else {
+      // 使用局部更新
+      await updateNodesPartially(newNodes, previousNodes);
+    }
+
+    // 更新上一次的数据
+    previousNodes = JSON.parse(JSON.stringify(newNodes));
+  },
+  { deep: true }
+);
+
+// 监听连线数据变化 - 使用局部更新
+watch(
+  rgLines,
+  async (newLines) => {
+    // 如果是初始化（没有之前的数据），使用全量更新
+    if (previousLines.length === 0 && newLines.length > 0) {
+      await updateGraphData();
+    } else {
+      // 使用局部更新
+      await updateLinesPartially(newLines, previousLines);
+    }
+
+    // 更新上一次的数据
+    previousLines = JSON.parse(JSON.stringify(newLines));
+  },
+  { deep: true }
+);
+
 // 轻量级刷新（仅在必要时使用，如删除操作）
 const refreshGraph = async () => {
   await nextTick();
-  updateGraph();
+  initializeGraph();
 };
 
 // 处理拖拽放置
 const handleDrop = async (event) => {
   event.preventDefault();
-
   try {
     const nodeType = event.dataTransfer.getData("application/json");
     const nodeData = JSON.parse(nodeType);
@@ -273,15 +466,12 @@ const handleDrop = async (event) => {
       templateNode: JSON.parse(JSON.stringify(nodeData)),
       onCreateNode: (x, y) => {
         const nodeSize = { width: 350, height: 120 }; // 使用固定的节点尺寸
-        console.log("new node：", x, y, nodeSize.width, nodeSize.height);
 
         // 计算节点位置（考虑节点宽高的一半偏移）
         const position = {
           x: x - nodeSize.width / 2,
           y: y - nodeSize.height / 2,
         };
-
-        console.log("Drop position (transformed):", position);
 
         // 添加节点到flowStore（保持数据同步）
         flowStore.addNode(nodeData, position);
@@ -337,7 +527,7 @@ const handleDrop = async (event) => {
             result: newNode.data.result || null,
           },
         };
-
+        console.log(rgNode, 'node1')
         graphInstance.addNodes([rgNode]);
       },
     });
@@ -347,14 +537,15 @@ const handleDrop = async (event) => {
 };
 
 const handleDragOver = (event) => {
+  console.log(12312321)
   event.preventDefault();
   event.dataTransfer.dropEffect = "copy";
 };
 
 // 处理节点点击
 const handleNodeClick = (node, event) => {
+  console.log(node, 'node2')
   const graphInstance = relationGraphRef.value.getInstance();
-  console.log("graphInstance:", relationGraphRef.value);
   const elLines = graphInstance.getElementLines();
   elLines.forEach((line) => {
     const keywords = `_${node.id}-`;
@@ -367,7 +558,6 @@ const handleNodeClick = (node, event) => {
 
 // 处理连线点击
 const handleLineClick = (line, link, event) => {
-  console.log(line, link, "line, link");
 
   // 启用relation-graph内置的连线选中视觉效果
   if (relationGraphRef.value) {
@@ -568,11 +758,10 @@ const handleConnectionMouseUp = (event) => {
 
       try {
         graphInstance.addElementLines([rgLine]);
-        console.log("🟢 成功添加连线到relation-graph");
         // 显示成功消息
         ElMessage.success("连线创建成功");
       } catch (error) {
-        console.error("🔴 添加连线到relation-graph失败:", error);
+        console.error("添加连线到relation-graph失败:", error);
         ElMessage.error("连线创建失败: " + error.message);
       }
     } else {
@@ -621,13 +810,6 @@ const findTargetPortElement = (element) => {
 
 // 验证连接是否有效
 const validateConnection = (connectionState, targetNode, targetPortName) => {
-  console.log("验证连接:", {
-    startNode: connectionState.startNode.id,
-    startPort: connectionState.startPort.name,
-    startPortType: connectionState.startPortType,
-    targetNode: targetNode.id,
-    targetPort: targetPortName,
-  });
 
   // 不能连接到自己
   if (connectionState.startNode.id === targetNode.id) {
@@ -753,6 +935,7 @@ const isSpecialNode = (nodeType) => {
   return specialNodes.includes(nodeType);
 };
 
+
 // 简化的选中节点监听 - 避免频繁DOM操作
 watch(
   () => flowStore.selectedNode?.id,
@@ -783,7 +966,7 @@ watch(
 // 组件挂载后初始化
 onMounted(async () => {
   await nextTick();
-  updateGraph();
+  initializeGraph();
 });
 
 // 处理节点组件事件

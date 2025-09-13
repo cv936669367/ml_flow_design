@@ -53,7 +53,7 @@ request.interceptors.response.use(
 
       switch (status) {
         case 400:
-          errorMsg = data.error || "请求参数错误";
+          errorMsg = data.message || "请求参数错误";
           break;
         case 401:
           errorMsg = "未授权访问";
@@ -65,10 +65,10 @@ request.interceptors.response.use(
           errorMsg = "请求的资源不存在";
           break;
         case 500:
-          errorMsg = data.error || "服务器内部错误";
+          errorMsg = data.message || "服务器内部错误";
           break;
         default:
-          errorMsg = data.error || `请求失败 (${status})`;
+          errorMsg = data.message || `请求失败 (${status})`;
       }
     } else if (error.request) {
       // 请求已发出但没有收到响应

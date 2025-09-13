@@ -14,7 +14,6 @@ export const useFlowStore = defineStore("flow", () => {
   const flowData = reactive({});
   const isExecuting = ref(false);
   const executionResults = reactive({});
-
   // 计算属性
   const nodeCount = computed(() => nodes.value.length);
   const edgeCount = computed(() => edges.value.length);
@@ -284,7 +283,7 @@ export const useFlowStore = defineStore("flow", () => {
   const updateNode = (updatedNode) => {
     const nodeIndex = nodes.value.findIndex((n) => n.id === updatedNode.id);
     if (nodeIndex > -1) {
-      nodes.value[nodeIndex] = { ...nodes.value[nodeIndex], ...updatedNode };
+      nodes.value[nodeIndex] = updatedNode
     }
   };
 
@@ -320,6 +319,7 @@ export const useFlowStore = defineStore("flow", () => {
 
   // 选择节点
   const selectNode = (node) => {
+    console.log(node, 'node')
     selectedNode.value = node;
     selectedEdge.value = null;
   };
@@ -351,7 +351,7 @@ export const useFlowStore = defineStore("flow", () => {
       const nodeDefinition = getNodeDefinition(node.data.type);
       if (nodeDefinition) {
         Object.entries(nodeDefinition.config).forEach(([key, configDef]) => {
-          if (configDef.required && !node.data.config[key]) {
+          if (configDef.required && (node.data.config[key] === undefined || node.data.config[key] === null || node.data.config[key] === '')) {
             errors.push(`节点 "${node.text}" 缺少必需配置: ${configDef.label}`);
           }
         });
@@ -526,7 +526,7 @@ export const useFlowStore = defineStore("flow", () => {
         result = await flowApi.updateFlowInstance(currentInstanceId.value, {
           name,
           description,
-          canvas_data: flowData,
+          flow_data: flowData,
         });
       } else {
         // 创建新实例
@@ -543,7 +543,6 @@ export const useFlowStore = defineStore("flow", () => {
       }
     } catch (error) {
       console.error("Save flow instance error:", error);
-      ElMessage.error("流程实例保存出错");
       return null;
     }
   };
@@ -557,6 +556,7 @@ export const useFlowStore = defineStore("flow", () => {
 
       if (result.success) {
         const instanceData = result.data;
+        currentInstanceId.value = instanceData.id;
         console.log("Instance data:", instanceData);
 
         // 增强数据结构兼容性 - 支持多种可能的数据格式
@@ -565,8 +565,6 @@ export const useFlowStore = defineStore("flow", () => {
         // 尝试不同的数据结构路径
         if (instanceData.flow_data) {
           flowData = instanceData.flow_data;
-        } else if (instanceData.canvas_data) {
-          flowData = instanceData.canvas_data;
         } else if (instanceData.data) {
           flowData = instanceData.data;
         } else {

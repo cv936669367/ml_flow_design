@@ -12,7 +12,8 @@ from datetime import datetime
 from concurrent.futures import ThreadPoolExecutor, Future
 from sqlalchemy.exc import SQLAlchemyError
 
-from models import db, FlowInstance, FlowNode, FlowEdge, FlowExecution, NodeExecution
+from models import db, FlowInstance, FlowExecution, NodeExecution
+from models.flow_instances import FlowInstance
 from utils.redis_manager import get_redis_manager
 from .flow_instance_service import FlowInstanceService
 
@@ -146,21 +147,26 @@ class FlowExecutionService:
             execution_id: 执行ID
         """
         try:
-            nodes = FlowNode.query.filter_by(instance_id=instance_id, status=1).all()
+            # 从FlowInstance的flow_data中获取节点
+            instance = FlowInstance.query.get(instance_id)
+            if not instance or not instance.flow_data:
+                raise Exception(f"流程实例不存在或无数据: {instance_id}")
+            
+            nodes = instance.flow_data.get('nodes', [])
             
             for node in nodes:
                 node_execution = NodeExecution(
                     execution_id=execution_id,
-                    node_id=node.id,
+                    node_canvas_id=node['id'],
                     node_status="pending"
                 )
                 db.session.add(node_execution)
                 
                 # 设置Redis状态
-                self.redis_manager.set_node_status(node.id, execution_id, {
+                self.redis_manager.set_node_status(node['id'], execution_id, {
                     'status': 'pending',
-                    'node_type': node.node_type,
-                    'label': node.label
+                    'node_type': node['data']['type'],
+                    'label': node.get('text', node['data']['type'])
                 })
             
             db.session.commit()
@@ -324,7 +330,7 @@ class FlowExecutionService:
             try:
                 # 获取节点执行记录
                 node_execution = NodeExecution.query.filter_by(
-                    execution_id=execution_id, node_id=node_id
+                    execution_id=execution_id, node_canvas_id=node_id
                 ).first()
                 
                 if not node_execution:
@@ -337,7 +343,19 @@ class FlowExecutionService:
                     return True
                 
                 # 获取节点信息
-                node = FlowNode.query.get(node_id)
+                execution = FlowExecution.query.get(execution_id)
+                if not execution:
+                    logger.error(f"执行记录不存在: {execution_id}")
+                    return False
+                
+                instance = FlowInstance.query.get(execution.instance_id)
+                if not instance or not instance.flow_data:
+                    logger.error(f"流程实例不存在或无数据: {execution.instance_id}")
+                    return False
+                
+                # 从flow_data中查找节点
+                nodes = instance.flow_data.get('nodes', [])
+                node = next((n for n in nodes if n['id'] == node_id), None)
                 if not node:
                     logger.error(f"节点不存在: {node_id}")
                     return False
@@ -418,7 +436,7 @@ class FlowExecutionService:
                 
                 # 更新执行记录
                 node_execution = NodeExecution.query.filter_by(
-                    execution_id=execution_id, node_id=node_id
+                    execution_id=execution_id, node_canvas_id=node_id
                 ).first()
                 
                 if node_execution:
@@ -450,7 +468,17 @@ class FlowExecutionService:
         """
         try:
             # 获取输入连线
-            incoming_edges = FlowEdge.query.filter_by(target_node_id=node_id, status=1).all()
+            execution = FlowExecution.query.get(execution_id)
+            if not execution:
+                return True
+            
+            instance = FlowInstance.query.get(execution.instance_id)
+            if not instance or not instance.flow_data:
+                return True
+            
+            # 从flow_data中筛选目标节点的输入连线
+            edges = instance.flow_data.get('edges', [])
+            incoming_edges = [edge for edge in edges if edge.get('to') == node_id]
             
             # 如果没有输入连线，则可以执行
             if not incoming_edges:
@@ -460,23 +488,25 @@ class FlowExecutionService:
             for edge in incoming_edges:
                 # 检查源节点是否已完成执行
                 source_execution = NodeExecution.query.filter_by(
-                    execution_id=execution_id, node_id=edge.source_node_id
+                    execution_id=execution_id, node_canvas_id=edge.get('from')
                 ).first()
                 
                 # 源节点必须执行成功
                 if not source_execution or source_execution.node_status != 'success':
-                    logger.debug(f"节点 {node_id} 等待依赖节点 {edge.source_node_id} 完成执行")
+                    logger.debug(f"节点 {node_id} 等待依赖节点 {edge.get('from')} 完成执行")
                     return False
                 
                 # 检查源节点的输出数据是否可用
-                source_output = self.redis_manager.get_node_variables(execution_id, edge.source_node_id)
+                source_output = self.redis_manager.get_node_variables(execution_id, edge.get('from'))
                 if not source_output:
-                    logger.debug(f"节点 {node_id} 等待依赖节点 {edge.source_node_id} 的输出数据")
+                    logger.debug(f"节点 {node_id} 等待依赖节点 {edge.get('from')} 的输出数据")
                     return False
                 
-                # 如果是必需参数，还要检查具体的输出端口
-                if edge.is_required and edge.source_port not in source_output:
-                    logger.debug(f"节点 {node_id} 缺少必需输入: {edge.target_port} (来自 {edge.source_node_id}.{edge.source_port})")
+                # 检查具体的输出端口（flow_data中的边结构可能不包含is_required字段）
+                from_port = edge.get('fromPort')
+                to_port = edge.get('toPort')
+                if from_port and from_port not in source_output:
+                    logger.debug(f"节点 {node_id} 缺少必需输入: {to_port} (来自 {edge.get('from')}.{from_port})")
                     return False
             
             logger.debug(f"节点 {node_id} 的所有依赖都已满足")
@@ -503,35 +533,48 @@ class FlowExecutionService:
             input_data = {}
             
             # 获取输入连线
-            incoming_edges = FlowEdge.query.filter_by(target_node_id=node_id, status=1).all()
+            execution = FlowExecution.query.get(execution_id)
+            if not execution:
+                return {}
+            
+            instance = FlowInstance.query.get(execution.instance_id)
+            if not instance or not instance.flow_data:
+                return {}
+            
+            # 从flow_data中筛选目标节点的输入连线
+            edges = instance.flow_data.get('edges', [])
+            incoming_edges = [edge for edge in edges if edge.get('to') == node_id]
             
             # 按目标端口分组，支持多个源连接到同一个目标端口
             port_connections = {}
             for edge in incoming_edges:
-                if edge.target_port not in port_connections:
-                    port_connections[edge.target_port] = []
-                port_connections[edge.target_port].append(edge)
+                target_port = edge.get('toPort')
+                if target_port not in port_connections:
+                    port_connections[target_port] = []
+                port_connections[target_port].append(edge)
             
             for target_port, edges in port_connections.items():
                 if len(edges) == 1:
                     # 单一连接
                     edge = edges[0]
-                    source_output = self.redis_manager.get_node_variables(execution_id, edge.source_node_id)
+                    source_output = self.redis_manager.get_node_variables(execution_id, edge.get('from'))
                     
-                    if source_output and edge.source_port in source_output:
-                        input_data[target_port] = source_output[edge.source_port]
-                        logger.debug(f"节点 {node_id} 获取输入 {target_port} 来自 {edge.source_node_id}.{edge.source_port}")
+                    source_port = edge.get('fromPort')
+                    if source_output and source_port in source_output:
+                        input_data[target_port] = source_output[source_port]
+                        logger.debug(f"节点 {node_id} 获取输入 {target_port} 来自 {edge.get('from')}.{source_port}")
                     
                 else:
                     # 多个连接到同一个端口（如表格合并节点）
                     multi_inputs = []
                     for edge in edges:
-                        source_output = self.redis_manager.get_node_variables(execution_id, edge.source_node_id)
-                        if source_output and edge.source_port in source_output:
+                        source_output = self.redis_manager.get_node_variables(execution_id, edge.get('from'))
+                        source_port = edge.get('fromPort')
+                        if source_output and source_port in source_output:
                             multi_inputs.append({
-                                'source_node_id': edge.source_node_id,
-                                'source_port': edge.source_port,
-                                'data': source_output[edge.source_port]
+                                'source_node_id': edge.get('from'),
+                                'source_port': source_port,
+                                'data': source_output[source_port]
                             })
                     
                     if multi_inputs:
@@ -638,22 +681,33 @@ class FlowExecutionService:
         """
         try:
             # 获取节点
-            node = FlowNode.query.filter_by(id=node_id, instance_id=instance_id, status=1).first()
+            instance = FlowInstance.query.get(instance_id)
+            if not instance or not instance.flow_data:
+                return False, "流程实例不存在或无数据", None
+            
+            # 从flow_data中查找节点
+            nodes = instance.flow_data.get('nodes', [])
+            node = next((n for n in nodes if n['id'] == node_id), None)
             if not node:
                 return False, "节点不存在", None
             
             # 验证输入约束
             if validate_inputs:
-                # 检查必需输入是否已连接
+                # 检查必需输入是否已连接（从flow_data获取边信息）
+                edges = instance.flow_data.get('edges', [])
+                incoming_edges = [edge for edge in edges if edge.get('to') == node_id]
+                
                 required_inputs = []
-                if node.input_schema:
-                    for port, config in node.input_schema.items():
-                        if config.get('required', False):
-                            required_inputs.append(port)
+                # 注意：flow_data中的节点结构可能不包含input_schema，需要根据实际结构调整
+                node_data = node.get('data', {})
+                if node_data.get('input_schema'):
+                     for port, config in node_data['input_schema'].items():
+                         if config.get('required', False):
+                             required_inputs.append(port)
                 
                 # 检查连接
-                incoming_edges = FlowEdge.query.filter_by(target_node_id=node_id, status=1).all()
-                connected_ports = {edge.target_port for edge in incoming_edges}
+                # incoming_edges 已在上面获取
+                connected_ports = {edge.get('toPort') for edge in incoming_edges if edge.get('toPort')}
                 
                 missing_inputs = set(required_inputs) - connected_ports
                 if missing_inputs:
@@ -717,11 +771,18 @@ class FlowExecutionService:
             variables = execution.variables or {}
             
             # 从Redis获取节点输出变量
-            nodes = FlowNode.query.filter_by(instance_id=execution.instance_id, status=1).all()
+            # 从FlowInstance的flow_data中获取节点
+            instance = FlowInstance.query.get(execution.instance_id)
+            if not instance or not instance.flow_data:
+                logger.error(f"流程实例不存在或无数据: {execution.instance_id}")
+                return variables
+            
+            nodes = instance.flow_data.get('nodes', [])
             for node in nodes:
-                node_vars = self.redis_manager.get_node_variables(execution_id, node.id)
+                node_vars = self.redis_manager.get_node_variables(execution_id, node['id'])
                 if node_vars:
-                    variables[f"node_{node.canvas_id}"] = node_vars
+                    # 使用节点ID作为变量键，因为flow_data中可能没有canvas_id字段
+                    variables[f"node_{node['id']}"] = node_vars
             
             return variables
             

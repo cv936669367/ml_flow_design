@@ -41,6 +41,13 @@ export const flowApi = {
       data,
     });
   },
+  updateFlowData(instanceId, data) {
+    return request({
+      method: "PUT",
+      url: `/api/flow-instances/${instanceId}/flow_data`,
+      data,
+    });
+  },
 
   // 删除流程实例
   deleteFlowInstance(instanceId) {
@@ -61,11 +68,11 @@ export const flowApi = {
 
   // ========== 流程执行 ==========
   // 执行流程实例
-  executeFlowInstance(instanceId, executionMode = "sequential") {
+  executeFlowInstance(instanceId) {
     return request({
       method: "POST",
-      url: `/api/flow-instances/${instanceId}/execute`,
-      data: { execution_mode: executionMode },
+      url: `/api/flow-executions/start`,
+      data: { instance_id: instanceId, execution_mode: 'full' },
     });
   },
 
@@ -156,31 +163,6 @@ export const flowApi = {
     });
   },
 
-  // 获取执行状态
-  getExecutionStatus(executionId) {
-    return request({
-      method: "GET",
-      url: `/api/flows/execution/status/${executionId}`,
-    });
-  },
-
-  // 停止执行
-  stopExecution(executionId) {
-    return request({
-      method: "POST",
-      url: `/api/flows/execution/stop/${executionId}`,
-    });
-  },
-
-  // 获取执行历史
-  getExecutionHistory(flowId, limit = 10) {
-    return request({
-      method: "GET",
-      url: `/api/flows/execution/history/${flowId}`,
-      params: { limit },
-    });
-  },
-
   // 列出所有流程（废弃，使用getFlowInstances）
   listFlows() {
     console.warn("listFlows is deprecated, use getFlowInstances instead");
@@ -219,18 +201,6 @@ export const flowApi = {
     return upload("/api/flow-instances/import", formData);
   },
 
-  // 导出流程（废弃）
-  exportFlow(flowId, format = "json") {
-    console.warn("exportFlow is deprecated, use exportFlowInstance instead");
-    return this.exportFlowInstance(flowId, format);
-  },
-
-  // 导入流程（废弃）
-  importFlow(file) {
-    console.warn("importFlow is deprecated, use importFlowInstance instead");
-    return this.importFlowInstance(file);
-  },
-
   // ========== 统计和元数据 ==========
   // 获取流程实例统计信息
   getFlowInstanceStats(instanceId) {
@@ -238,22 +208,6 @@ export const flowApi = {
       method: "GET",
       url: `/api/flow-instances/${instanceId}/stats`,
     });
-  },
-
-  // 获取流程统计信息（废弃）
-  getFlowStats(flowId) {
-    console.warn(
-      "getFlowStats is deprecated, use getFlowInstanceStats instead",
-    );
-    return this.getFlowInstanceStats(flowId);
-  },
-
-  // 更新流程元数据（废弃）
-  updateFlowMetadata(flowId, metadata) {
-    console.warn(
-      "updateFlowMetadata is deprecated, use updateFlowInstance instead",
-    );
-    return this.updateFlowInstance(flowId, metadata);
   },
 };
 

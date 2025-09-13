@@ -13,7 +13,7 @@ from typing import Dict, List, Optional, Any, Tuple, Type
 from datetime import datetime
 from abc import ABC, abstractmethod
 
-from models import FlowNode, NodeType, NodeExecution
+from models import NodeType, NodeExecution
 from utils.redis_manager import get_redis_manager
 
 logger = logging.getLogger(__name__)
@@ -26,12 +26,12 @@ class BaseNodeExecutor(ABC):
     所有具体的节点执行器都应该继承此类
     """
     
-    def __init__(self, node: FlowNode, execution_id: str):
+    def __init__(self, node: Dict[str, Any], execution_id: str):
         """
         初始化执行器
         
         Args:
-            node: 节点对象
+            node: 节点数据字典（来自flow_data）
             execution_id: 执行ID
         """
         self.node = node
@@ -64,10 +64,14 @@ class BaseNodeExecutor(ABC):
         """
         errors = []
         
-        if not self.node.input_schema:
+        # 从节点数据中获取输入模式
+        node_data = self.node.get('data', {})
+        input_schema = node_data.get('input_schema')
+        
+        if not input_schema:
             return True, errors
         
-        for port, config in self.node.input_schema.items():
+        for port, config in input_schema.items():
             if config.get('required', False) and port not in input_data:
                 errors.append(f"缺少必需输入: {port}")
             
@@ -115,7 +119,7 @@ class BaseNodeExecutor(ABC):
             level: 日志级别
         """
         self.logger.log(getattr(logging, level.upper()), message)
-        self.redis_manager.add_node_log(self.node.id, self.execution_id, message, level)
+        self.redis_manager.add_node_log(self.node['id'], self.execution_id, message, level)
 
 
 class DataImportExecutor(BaseNodeExecutor):
@@ -128,10 +132,12 @@ class DataImportExecutor(BaseNodeExecutor):
         执行数据导入
         """
         try:
-            self.log(f"开始执行数据导入节点: {self.node.label}")
+            node_data = self.node.get('data', {})
+            node_label = self.node.get('text', node_data.get('type', 'unknown'))
+            self.log(f"开始执行数据导入节点: {node_label}")
             
             # 获取参数
-            params = self.node.parameters or {}
+            params = node_data.get('config', {})
             file_path = params.get('file_path')
             
             if not file_path:
@@ -140,7 +146,8 @@ class DataImportExecutor(BaseNodeExecutor):
             # 模拟数据导入
             import pandas as pd
             
-            if self.node.node_type == 'csv_import':
+            node_type = node_data.get('type')
+            if node_type == 'csv_import':
                 encoding = params.get('encoding', 'utf-8')
                 separator = params.get('separator', ',')
                 
@@ -156,7 +163,7 @@ class DataImportExecutor(BaseNodeExecutor):
                     'type': 'dataframe'
                 }
                 
-            elif self.node.node_type == 'excel_import':
+            elif node_type == 'excel_import':
                 sheet_name = params.get('sheet_name', 0)
                 
                 # 模拟数据
@@ -169,11 +176,11 @@ class DataImportExecutor(BaseNodeExecutor):
                     'type': 'dataframe'
                 }
                 
-            elif self.node.node_type == 'api_import':
+            elif node_type == 'api_import':
                 return self._execute_api_import(params)
             
             else:
-                return False, f"不支持的数据导入类型: {self.node.node_type}", {}
+                return False, f"不支持的数据导入类型: {node_type}", {}
             
             self.log(f"数据导入成功: {data['rows']} 行, {len(data['columns'])} 列")
             
@@ -194,7 +201,9 @@ class DataProcessingExecutor(BaseNodeExecutor):
         执行数据处理
         """
         try:
-            self.log(f"开始执行数据处理节点: {self.node.label}")
+            node_data = self.node.get('data', {})
+            node_label = self.node.get('text', node_data.get('type', 'unknown'))
+            self.log(f"开始执行数据处理节点: {node_label}")
             
             # 获取输入数据
             data = input_data.get('data')
@@ -202,9 +211,10 @@ class DataProcessingExecutor(BaseNodeExecutor):
                 return False, "缺少输入数据", {}
             
             # 获取参数
-            params = self.node.parameters or {}
+            params = node_data.get('config', {})
             
-            if self.node.node_type == 'data_cleaning':
+            node_type = node_data.get('type')
+            if node_type == 'data_cleaning':
                 remove_duplicates = params.get('remove_duplicates', True)
                 handle_missing = params.get('handle_missing', 'drop')
                 
@@ -215,7 +225,7 @@ class DataProcessingExecutor(BaseNodeExecutor):
                 
                 self.log(f"数据清洗完成: {processed_data['rows']} 行")
                 
-            elif self.node.node_type == 'train_test_split':
+            elif node_type == 'train_test_split':
                 test_size = params.get('test_size', 0.2)
                 random_state = params.get('random_state', 42)
                 
@@ -804,12 +814,12 @@ class NodeExecutionEngine:
             'roc_curve': EvaluationExecutor,
         }
     
-    def execute_node(self, node: FlowNode, execution_id: str, input_data: Dict[str, Any]) -> Tuple[bool, str, Dict[str, Any]]:
+    def execute_node(self, node: Dict[str, Any], execution_id: str, input_data: Dict[str, Any]) -> Tuple[bool, str, Dict[str, Any]]:
         """
         执行节点
         
         Args:
-            node: 节点对象
+            node: 节点数据字典（来自flow_data）
             execution_id: 执行ID
             input_data: 输入数据
             
@@ -817,10 +827,15 @@ class NodeExecutionEngine:
             (是否成功, 消息, 输出数据)
         """
         try:
+            # 获取节点类型
+            node_type = node.get('data', {}).get('type')
+            if not node_type:
+                return False, "节点类型未定义", {}
+            
             # 获取执行器类
-            executor_class = self.executors.get(node.node_type)
+            executor_class = self.executors.get(node_type)
             if not executor_class:
-                return False, f"不支持的节点类型: {node.node_type}", {}
+                return False, f"不支持的节点类型: {node_type}", {}
             
             # 创建执行器实例
             executor = executor_class(node, execution_id)
@@ -834,31 +849,35 @@ class NodeExecutionEngine:
             success, message, output_data = executor.execute(input_data)
             
             if success:
-                logger.info(f"节点执行成功: {node.id} ({node.node_type})")
+                logger.info(f"节点执行成功: {node['id']} ({node_type})")
             else:
-                logger.error(f"节点执行失败: {node.id} ({node.node_type}) - {message}")
+                logger.error(f"节点执行失败: {node['id']} ({node_type}) - {message}")
             
             return success, message, output_data
             
         except Exception as e:
-            logger.error(f"节点执行异常: {node.id} - {str(e)}")
+            logger.error(f"节点执行异常: {node.get('id', 'unknown')} - {str(e)}")
             return False, f"执行异常: {str(e)}", {}
     
-    def validate_node_inputs(self, node: FlowNode, input_data: Dict[str, Any]) -> Tuple[bool, List[str]]:
+    def validate_node_inputs(self, node: Dict[str, Any], input_data: Dict[str, Any]) -> Tuple[bool, List[str]]:
         """
         验证节点输入
         
         Args:
-            node: 节点对象
+            node: 节点数据字典（来自flow_data）
             input_data: 输入数据
             
         Returns:
             (是否有效, 错误列表)
         """
         try:
-            executor_class = self.executors.get(node.node_type)
+            node_type = node.get('data', {}).get('type')
+            if not node_type:
+                return False, ["节点类型未定义"]
+            
+            executor_class = self.executors.get(node_type)
             if not executor_class:
-                return False, [f"不支持的节点类型: {node.node_type}"]
+                return False, [f"不支持的节点类型: {node_type}"]
             
             # 创建临时执行器实例
             executor = executor_class(node, "validation")
@@ -880,14 +899,18 @@ class NodeExecutionEngine:
             依赖节点ID列表
         """
         try:
-            from models import FlowEdge
+            from models.flow_instances import FlowInstance
             
-            # 获取输入连线
-            incoming_edges = FlowEdge.query.filter_by(
-                target_node_id=node_id, instance_id=instance_id, status=1
-            ).all()
+            # 从FlowInstance的flow_data中获取边信息
+            instance = FlowInstance.query.get(instance_id)
+            if not instance or not instance.flow_data:
+                return []
             
-            return [edge.source_node_id for edge in incoming_edges]
+            # 筛选目标节点的输入连线
+            edges = instance.flow_data.get('edges', [])
+            incoming_edges = [edge for edge in edges if edge.get('to') == node_id]
+            
+            return [edge.get('from') for edge in incoming_edges if edge.get('from')]
             
         except Exception as e:
             logger.error(f"获取节点依赖失败: {str(e)}")
@@ -905,7 +928,7 @@ class NodeExecutionEngine:
             是否可以执行
         """
         try:
-            from models import FlowEdge, FlowExecution
+            from models import FlowExecution
             
             # 获取执行记录
             execution = FlowExecution.query.get(execution_id)

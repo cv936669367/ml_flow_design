@@ -1,6 +1,15 @@
 """
 Author: H_x
 Date: 2025-08-21 18:28:13
+LastEditTime: 2025-09-06 23:03:23
+LastEditors: H_x
+Description: 
+FilePath: /ai_flow_design/backend/models/__init__.py
+"""
+
+"""
+Author: H_x
+Date: 2025-08-21 18:28:13
 LastEditTime: 2025-08-21 19:48:10
 LastEditors: H_x
 Description: 
@@ -23,8 +32,6 @@ from .base import BaseModel
 from .node_config_type import NodeType
 from .node_config_info import NodeConfigInfo
 from .flow_instances import FlowInstance
-from .flow_nodes import FlowNode
-from .flow_edges import FlowEdge
 from .flow_executions import FlowExecution
 from .node_executions import NodeExecution
 
@@ -34,8 +41,6 @@ __all__ = [
     "NodeType",
     "NodeConfigInfo",
     "FlowInstance",
-    "FlowNode",
-    "FlowEdge",
     "FlowExecution",
     "NodeExecution",
 ]

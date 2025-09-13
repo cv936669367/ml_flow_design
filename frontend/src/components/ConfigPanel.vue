@@ -2,12 +2,7 @@
   <div class="config-panel">
     <div class="panel-header">
       <h3>配置面板</h3>
-      <el-button
-        v-if="selectedNode"
-        type="danger"
-        size="small"
-        @click="deleteNode"
-      >
+      <el-button v-if="selectedNode" type="danger" size="small" @click="deleteNode">
         删除节点
       </el-button>
     </div>
@@ -19,32 +14,17 @@
           <h4>基本信息</h4>
           <el-form :model="nodeConfig" label-width="80px" size="small">
             <el-form-item label="节点id">
-              <el-input
-                v-model="nodeConfig.id"
-                disabled
-                @input="updateNodeConfig"
-                placeholder="请输入节点id"
-              />
+              <el-input v-model="nodeConfig.id" disabled @input="updateNodeConfig" placeholder="请输入节点id" />
             </el-form-item>
             <el-form-item label="节点名称">
-              <el-input
-                v-model="nodeConfig.name"
-                disabled
-                @input="updateNodeConfig"
-                placeholder="请输入节点名称"
-              />
+              <el-input v-model="nodeConfig.name" disabled @input="updateNodeConfig" placeholder="请输入节点名称" />
             </el-form-item>
             <el-form-item label="节点类型">
               <el-input :value="nodeConfig.type" disabled />
             </el-form-item>
             <el-form-item label="描述">
-              <el-input
-                v-model="nodeConfig.description"
-                type="textarea"
-                :rows="2"
-                @input="updateNodeConfig"
-                placeholder="请输入节点描述"
-              />
+              <el-input v-model="nodeConfig.description" type="textarea" :rows="2" @input="updateNodeConfig"
+                placeholder="请输入节点描述" />
             </el-form-item>
           </el-form>
         </div>
@@ -53,197 +33,94 @@
         <div class="config-section" v-if="nodeParameters.length > 0">
           <h4>参数配置</h4>
           <el-form :model="nodeConfig.config" label-width="100px" size="small">
-            <el-form-item
-              v-for="param in nodeParameters"
-              :key="param.name"
-              :label="param.label"
-              :required="param.required"
-            >
+            <el-form-item v-for="param in nodeParameters" :key="param.name" :label="param.label"
+              :required="param.required">
               <!-- 参数连接端口 -->
-              <div
-                v-if="isParameterConnectable(param)"
-                class="parameter-connection-wrapper"
-              >
+              <div v-if="isParameterConnectable(param)" class="parameter-connection-wrapper">
                 <div class="parameter-input-port">
-                  <div
-                    class="port-dot parameter-port"
-                    :class="{ connected: isParameterConnected(param.name) }"
-                    :data-node="selectedNode?.id"
-                    :data-port="param.name"
-                    :data-port-type="'parameter'"
-                    @mousedown="handleParameterPortMouseDown($event, param)"
-                    :title="
-                      isParameterConnected(param.name)
-                        ? '已连接参数'
-                        : '可连接参数'
-                    "
-                  ></div>
+                  <div class="port-dot parameter-port" :class="{ connected: isParameterConnected(param.name) }"
+                    :data-node="selectedNode?.id" :data-port="param.name" :data-port-type="'parameter'"
+                    @mousedown="handleParameterPortMouseDown($event, param)" :title="isParameterConnected(param.name)
+                      ? '已连接参数'
+                      : '可连接参数'
+                      "></div>
                   <span class="parameter-label">{{ param.label }}</span>
-                  <el-button
-                    v-if="isParameterConnected(param.name)"
-                    type="text"
-                    size="small"
-                    @click="disconnectParameter(param.name)"
-                    class="disconnect-btn"
-                  >
+                  <el-button v-if="isParameterConnected(param.name)" type="text" size="small"
+                    @click="disconnectParameter(param.name)" class="disconnect-btn">
                     断开连接
                   </el-button>
                 </div>
 
                 <!-- 当参数已连接时，显示连接值而不是输入框 -->
-                <div
-                  v-if="isParameterConnected(param.name)"
-                  class="connected-parameter-value"
-                >
-                  <el-input
-                    :value="getConnectedParameterValue(param.name)"
-                    disabled
-                    :placeholder="'来自连接的值'"
-                  />
+                <div v-if="isParameterConnected(param.name)" class="connected-parameter-value">
+                  <el-input :value="getConnectedParameterValue(param.name)" disabled :placeholder="'来自连接的值'" />
                 </div>
 
                 <!-- 当参数未连接时，显示正常的输入控件 -->
                 <div v-else>
                   <!-- 字符串输入 -->
-                  <el-input
-                    v-if="param.type === 'string'"
-                    v-model="nodeConfig.config[param.name]"
-                    :placeholder="param.placeholder || param.default"
-                    @input="updateNodeConfig"
-                  />
+                  <el-input v-if="param.type === 'string'" v-model="nodeConfig.config[param.name]"
+                    :placeholder="param.placeholder || param.default" @input="updateNodeConfig" />
 
                   <!-- 数字输入 -->
-                  <el-input-number
-                    v-else-if="param.type === 'number'"
-                    v-model="nodeConfig.config[param.name]"
-                    :min="param.min"
-                    :max="param.max"
-                    :step="param.step || 1"
-                    :precision="param.precision"
-                    @change="updateNodeConfig"
-                    style="width: 100%"
-                  />
+                  <el-input-number v-else-if="param.type === 'number'" v-model="nodeConfig.config[param.name]"
+                    :min="param.min" :max="param.max" :step="param.step || 1" :precision="param.precision"
+                    @change="updateNodeConfig" style="width: 100%" />
 
                   <!-- 布尔值选择 -->
-                  <el-switch
-                    v-else-if="param.type === 'boolean'"
-                    v-model="nodeConfig.config[param.name]"
-                    @change="updateNodeConfig"
-                  />
+                  <el-switch v-else-if="param.type === 'boolean'" v-model="nodeConfig.config[param.name]"
+                    @change="updateNodeConfig" />
 
                   <!-- 选择器 -->
-                  <el-select
-                    v-else-if="param.type === 'select'"
-                    v-model="nodeConfig.config[param.name]"
-                    @change="updateNodeConfig"
-                    style="width: 100%"
-                    :placeholder="'请选择' + param.label"
-                  >
-                    <el-option
-                      v-for="option in param.options"
-                      :key="option.value"
-                      :label="option.label"
-                      :value="option.value"
-                    />
+                  <el-select v-else-if="param.type === 'select'" v-model="nodeConfig.config[param.name]"
+                    @change="updateNodeConfig" style="width: 100%" :placeholder="'请选择' + param.label">
+                    <el-option v-for="option in param.options" :key="option.value" :label="option.label"
+                      :value="option.value" />
                   </el-select>
 
                   <!-- 范围选择 -->
-                  <el-slider
-                    v-else-if="param.type === 'range'"
-                    v-model="nodeConfig.config[param.name]"
-                    :min="param.min || 0"
-                    :max="param.max || 100"
-                    :step="param.step || 1"
-                    @change="updateNodeConfig"
-                    show-input
-                  />
+                  <el-slider v-else-if="param.type === 'range'" v-model="nodeConfig.config[param.name]"
+                    :min="param.min || 0" :max="param.max || 100" :step="param.step || 1" @change="updateNodeConfig"
+                    show-input />
                 </div>
               </div>
 
               <!-- 不可连接的参数，使用原有的渲染方式 -->
               <div style="width:100%" v-else>
                 <!-- 字符串输入 -->
-                <el-input
-                  v-if="param.type === 'string'"
-                  v-model="nodeConfig.config[param.name]"
-                  :placeholder="param.placeholder || param.default"
-                  @input="updateNodeConfig"
-                />
+                <el-input v-if="param.type === 'string'" v-model="nodeConfig.config[param.name]"
+                  :placeholder="param.placeholder || param.default" @input="updateNodeConfig" />
 
                 <!-- 数字输入 -->
-                <el-input-number
-                  v-else-if="param.type === 'number'"
-                  v-model="nodeConfig.config[param.name]"
-                  :min="param.min"
-                  :max="param.max"
-                  :step="param.step || 1"
-                  :precision="param.precision"
-                  @change="updateNodeConfig"
-                  style="width: 100%"
-                />
+                <el-input-number v-else-if="param.type === 'number'" v-model="nodeConfig.config[param.name]"
+                  :min="param.min" :max="param.max" :step="param.step || 1" :precision="param.precision"
+                  @change="updateNodeConfig" style="width: 100%" />
 
                 <!-- 布尔值选择 -->
-                <el-switch
-                  v-else-if="param.type === 'boolean'"
-                  v-model="nodeConfig.config[param.name]"
-                  @change="updateNodeConfig"
-                />
+                <el-switch v-else-if="param.type === 'boolean'" v-model="nodeConfig.config[param.name]"
+                  @change="updateNodeConfig" />
 
                 <!-- 选择器 -->
-                <el-select
-                  v-else-if="param.type === 'select'"
-                  v-model="nodeConfig.config[param.name]"
-                  @change="updateNodeConfig"
-                  style="width: 100%"
-                  :placeholder="'请选择' + param.label"
-                >
-                  <el-option
-                    v-for="option in param.options"
-                    :key="option.value"
-                    :label="option.label"
-                    :value="option.value"
-                  />
+                <el-select v-else-if="param.type === 'select'" v-model="nodeConfig.config[param.name]"
+                  @change="updateNodeConfig" style="width: 100%" :placeholder="'请选择' + param.label">
+                  <el-option v-for="option in param.options" :key="option.value" :label="option.label"
+                    :value="option.value" />
                 </el-select>
 
                 <!-- 多选器 -->
-                <el-select
-                  v-else-if="param.type === 'multiselect'"
-                  v-model="nodeConfig.config[param.name]"
-                  multiple
-                  @change="updateNodeConfig"
-                  style="width: 100%"
-                  :placeholder="'请选择' + param.label"
-                >
-                  <el-option
-                    v-for="option in param.options"
-                    :key="option.value"
-                    :label="option.label"
-                    :value="option.value"
-                  />
+                <el-select v-else-if="param.type === 'multiselect'" v-model="nodeConfig.config[param.name]" multiple
+                  @change="updateNodeConfig" style="width: 100%" :placeholder="'请选择' + param.label">
+                  <el-option v-for="option in param.options" :key="option.value" :label="option.label"
+                    :value="option.value" />
                 </el-select>
 
                 <!-- 文件选择 -->
                 <div v-else-if="param.type === 'file'" class="file-input">
-                  <div
-                    class="file-drop-zone"
-                    :class="{ 'drag-over': dragOver }"
-                    @dragover.prevent="handleDragOver"
-                    @dragleave.prevent="handleDragLeave"
-                    @drop.prevent="handleDrop($event, param)"
-                  >
-                    <el-input
-                      v-model="nodeConfig.config[param.name]"
-                      :placeholder="
-                        param.placeholder || '请选择文件或拖拽到此处'
-                      "
-                      readonly
-                    />
-                    <el-button
-                      type="primary"
-                      size="small"
-                      @click="selectFile(param)"
-                      style="margin-left: 8px"
-                    >
+                  <div class="file-drop-zone" :class="{ 'drag-over': dragOver }" @dragover.prevent="handleDragOver"
+                    @dragleave.prevent="handleDragLeave" @drop.prevent="handleDrop($event, param)">
+                    <el-input v-model="nodeConfig.config[param.name]" :placeholder="param.placeholder || '请选择文件或拖拽到此处'
+                      " readonly />
+                    <el-button type="primary" size="small" @click="selectFile(param)" style="margin-left: 8px">
                       选择文件
                     </el-button>
                   </div>
@@ -253,33 +130,17 @@
                 </div>
 
                 <!-- 范围选择 -->
-                <el-slider
-                  v-else-if="param.type === 'range'"
-                  v-model="nodeConfig.config[param.name]"
-                  :min="param.min || 0"
-                  :max="param.max || 100"
-                  :step="param.step || 1"
-                  @change="updateNodeConfig"
-                  show-input
-                />
+                <el-slider v-else-if="param.type === 'range'" v-model="nodeConfig.config[param.name]"
+                  :min="param.min || 0" :max="param.max || 100" :step="param.step || 1" @change="updateNodeConfig"
+                  show-input />
 
                 <!-- 文本区域 -->
-                <el-input
-                  v-else-if="param.type === 'textarea'"
-                  v-model="nodeConfig.config[param.name]"
-                  type="textarea"
-                  :rows="param.rows || 3"
-                  :placeholder="param.placeholder"
-                  @input="updateNodeConfig"
-                />
+                <el-input v-else-if="param.type === 'textarea'" v-model="nodeConfig.config[param.name]" type="textarea"
+                  :rows="param.rows || 3" :placeholder="param.placeholder" @input="updateNodeConfig" />
 
                 <!-- 默认文本输入 -->
-                <el-input
-                  v-else
-                  v-model="nodeConfig.config[param.name]"
-                  :placeholder="param.placeholder || param.default"
-                  @input="updateNodeConfig"
-                />
+                <el-input v-else v-model="nodeConfig.config[param.name]"
+                  :placeholder="param.placeholder || param.default" @input="updateNodeConfig" />
               </div>
 
               <!-- 参数说明 -->
@@ -290,61 +151,46 @@
           </el-form>
         </div>
 
-        <!-- 执行状态 -->
-        <div class="config-section">
-          <h4>执行状态</h4>
-          <div class="status-info">
-            <el-tag
-              :type="getStatusType(selectedNode.data.status)"
-              size="small"
-            >
-              {{ getStatusText(selectedNode.data.status) }}
-            </el-tag>
-            <div v-if="selectedNode.data.error" class="error-message">
-              <el-alert
-                :title="selectedNode.data.error"
-                type="error"
-                :closable="false"
-                show-icon
-              />
-            </div>
-            <div v-if="selectedNode.data.result" class="result-info">
-              <el-collapse>
-                <el-collapse-item title="执行结果" name="result">
-                  <pre class="result-content">{{
-                    formatResult(selectedNode.data.result)
-                  }}</pre>
-                </el-collapse-item>
-              </el-collapse>
+        <template v-if="flowStore.currentExecutionId">
+          <!-- 执行状态 -->
+          <div class="config-section">
+            <h4>执行状态</h4>
+            <div class="status-info">
+              <el-tag :type="getStatusType(selectedNode.data.status)" size="small">
+                {{ getStatusText(selectedNode.data.status) }}
+              </el-tag>
+              <div v-if="selectedNode.data.error" class="error-message">
+                <el-alert :title="selectedNode.data.error" type="error" :closable="false" show-icon />
+              </div>
+              <div v-if="selectedNode.data.result" class="result-info">
+                <el-collapse>
+                  <el-collapse-item title="执行结果" name="result">
+                    <pre class="result-content">{{
+                      formatResult(selectedNode.data.result)
+                    }}</pre>
+                  </el-collapse-item>
+                </el-collapse>
+              </div>
             </div>
           </div>
-        </div>
 
-        <!-- 操作按钮 -->
-        <div class="config-section">
-          <h4>操作</h4>
-          <div class="action-buttons">
-            <el-button
-              type="primary"
-              size="small"
-              @click="executeNode"
-              :loading="selectedNode.data.status === 'running'"
-              :disabled="!canExecuteNode"
-            >
-              执行节点
-            </el-button>
-            <el-button
-              size="small"
-              @click="resetNode"
-              :disabled="selectedNode.data.status === 'running'"
-            >
-              重置状态
-            </el-button>
-            <el-button size="small" @click="duplicateNode">
-              复制节点
-            </el-button>
+          <!-- 操作按钮 -->
+          <div class="config-section">
+            <h4>操作</h4>
+            <div class="action-buttons">
+              <el-button type="primary" size="small" @click="executeNode"
+                :loading="selectedNode.data.status === 'running'" :disabled="!canExecuteNode">
+                执行节点
+              </el-button>
+              <el-button size="small" @click="resetNode" :disabled="selectedNode.data.status === 'running'">
+                重置状态
+              </el-button>
+              <el-button size="small" @click="duplicateNode">
+                复制节点
+              </el-button>
+            </div>
           </div>
-        </div>
+        </template>
       </div>
 
       <!-- 连线配置 -->
@@ -669,7 +515,6 @@ const selectFile = (param) => {
   input.multiple = param.multiple || false;
   input.onchange = (event) => {
     const files = event.target.files;
-    console.log(files, "files");
     if (files && files.length == 1) {
       nodeConfig.value.config[param.name] = files[0].name;
       updateNodeConfig();

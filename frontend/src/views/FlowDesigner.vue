@@ -46,7 +46,7 @@
     <div class="main-content">
       <!-- 左侧节点面板 -->
       <div class="left-panel" :class="{ show: showLeftPanel, disabled: flowStore.isExecuting }" v-show="showLeftPanel">
-        <NodePanel @add-node="handleAddNode" :disabled="flowStore.isExecuting" />
+        <NodePanel :disabled="flowStore.isExecuting" />
       </div>
 
       <!-- 中央画布 -->
@@ -163,45 +163,6 @@ const flowList = ref([]);
 const selectedFlowId = ref(null);
 const loadingFlow = ref(false);
 
-// 事件处理
-const handleAddNode = (nodeData, position) => {
-  // 检查是否正在执行
-  if (flowStore.isExecuting) {
-    ElMessage.warning("流程执行中，无法添加节点");
-    return;
-  }
-
-  // 获取画布容器的位置信息
-  const canvasElement = flowCanvasRef.value?.$el;
-  if (!canvasElement) return;
-
-  const rect = canvasElement.getBoundingClientRect();
-  const clientX = position.x - rect.left;
-  const clientY = position.y - rect.top;
-
-  // 获取relation-graph实例
-  const graphInstance =
-    flowCanvasRef.value?.relationGraphRef.value?.getInstance();
-  if (!graphInstance) return;
-
-  // 获取画布的变换矩阵
-  const mapElement = graphInstance.$dom.querySelector(".rel-map");
-  const canvasTransform = window.getComputedStyle(mapElement).transform;
-  const matrix = new DOMMatrix(canvasTransform);
-
-  // 逆变换将屏幕坐标转换为画布坐标
-  const point = new DOMPoint(clientX, clientY);
-  const canvasPoint = point.matrixTransform(matrix.inverse());
-
-  // 添加节点到画布
-  flowStore.addNode(nodeData, { x: canvasPoint.x, y: canvasPoint.y });
-
-  // 刷新画布
-  if (flowCanvasRef.value?.refreshGraph) {
-    flowCanvasRef.value.refreshGraph();
-  }
-};
-
 // 面板切换函数
 const toggleLeftPanel = () => {
   showLeftPanel.value = !showLeftPanel.value;
@@ -218,6 +179,9 @@ const handleUpdateNode = (updatedNode) => {
     return;
   }
   flowStore.updateNode(updatedNode);
+
+  // 不再需要手动刷新画布，FlowCanvasRelation.vue已经实现了响应式更新
+  // 当flowStore.nodes发生变化时，会自动触发局部更新
 };
 
 const handleExecuteNode = async (node) => {
@@ -261,7 +225,7 @@ const handleExecuteNode = async (node) => {
         result.data?.output_data &&
         Object.keys(result.data.output_data).length > 0
       ) {
-        console.log("节点输出数据:", result.data.output_data);
+        // 节点输出数据已保存到状态中
       }
     } else {
       // 执行失败
@@ -381,7 +345,14 @@ const handleExecuteFlow = async () => {
       ElMessage.error(`流程验证失败: ${errors.join(", ")}`);
       return;
     }
-
+    const flowData = {
+      nodes: flowStore.nodes,
+      edges: flowStore.edges,
+    };
+    // 执行前保存
+    await flowApi.updateFlowData(flowStore.currentInstanceId, {
+      flow_data: flowData,
+    });
     const success = await flowStore.executeFlowInstance();
     if (success) {
       ElMessage.success("流程执行完成");
@@ -392,13 +363,18 @@ const handleExecuteFlow = async () => {
   }
 };
 
-const handleSaveFlow = () => {
+const handleSaveFlow = async () => {
   if (flowStore.nodeCount === 0) {
     ElMessage.warning("流程为空，无法保存");
     return;
   }
   saveForm.name = "";
   saveForm.description = "";
+  if (flowStore.currentInstanceId) {
+    const { data } = await flowApi.getFlowInstance(flowStore.currentInstanceId);
+    saveForm.name = data.name;
+    saveForm.description = data.description;
+  }
   saveDialogVisible.value = true;
 };
 
@@ -420,7 +396,6 @@ const confirmSaveFlow = async () => {
 const handleLoadFlow = async () => {
   try {
     const result = await flowApi.getFlowInstances();
-    console.log("API response:", result); // Debug logging
 
     if (result.success) {
       // Handle different API response structures
@@ -445,13 +420,11 @@ const handleLoadFlow = async () => {
       flowList.value = flowData;
       selectedFlowId.value = null;
       loadDialogVisible.value = true;
-
-      console.log("Flow list set to:", flowList.value); // Debug logging
     } else {
       ElMessage.error("获取流程实例列表失败");
     }
   } catch (error) {
-    console.error("Error loading flow list:", error); // Debug logging
+    console.error("Error loading flow list:", error);
     ElMessage.error("获取流程实例列表出错");
     // Ensure flowList is reset to empty array on error
     flowList.value = [];
@@ -459,9 +432,7 @@ const handleLoadFlow = async () => {
 };
 
 const selectFlow = (flow) => {
-  console.log("选择流程实例:", flow);
   selectedFlowId.value = flow.id;
-  console.log("当前选中的流程ID:", selectedFlowId.value);
 };
 
 const confirmLoadFlow = async () => {
@@ -470,7 +441,6 @@ const confirmLoadFlow = async () => {
     return;
   }
 
-  console.log("开始加载流程实例:", selectedFlowId.value);
   loadingFlow.value = true;
 
   try {
@@ -487,7 +457,7 @@ const confirmLoadFlow = async () => {
         flowCanvasRef.value.refreshGraph();
       }
 
-      console.log("流程实例加载完成，画布已刷新");
+      // 流程实例加载完成，画布已刷新
     } else {
       ElMessage.error("流程实例加载失败，请重试");
     }

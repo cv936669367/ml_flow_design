@@ -33,8 +33,7 @@ class CreateFlowInstanceSchema(Schema):
     name = fields.Str(required=True, validate=lambda x: len(x.strip()) > 0)
     description = fields.Str(load_default="")
     template_id = fields.Str(load_default=None, allow_none=True)
-    canvas_data = fields.Dict(load_default={})
-    flow_data = fields.Dict(load_default={})  # 兼容前端发送的flow_data字段
+    flow_data = fields.Dict(load_default={"nodes": [], "edges": []})
 
 
 class UpdateFlowInstanceSchema(Schema):
@@ -42,15 +41,13 @@ class UpdateFlowInstanceSchema(Schema):
 
     name = fields.Str(validate=lambda x: len(x.strip()) > 0)
     description = fields.Str()
-    canvas_data = fields.Dict()
+    flow_data = fields.Dict()
 
 
-class UpdateCanvasSchema(Schema):
-    """更新画布数据请求参数Schema"""
+class UpdateFlowSchema(Schema):
+    """更新流程数据请求参数Schema"""
 
-    canvas_data = fields.Dict(required=True)
-    nodes = fields.List(fields.Dict(), load_default=[])
-    edges = fields.List(fields.Dict(), load_default=[])
+    flow_data = fields.Dict(required=True)
 
 
 class ListFlowInstancesSchema(Schema):
@@ -62,7 +59,9 @@ class ListFlowInstancesSchema(Schema):
     status = fields.Str(load_default=None, allow_none=True)
     template_id = fields.Str(load_default=None, allow_none=True)
     sort_by = fields.Str(load_default="created_at")
-    sort_order = fields.Str(load_default="desc", validate=lambda x: x in ["asc", "desc"])
+    sort_order = fields.Str(
+        load_default="desc", validate=lambda x: x in ["asc", "desc"]
+    )
 
 
 # ==================== API路由 ====================
@@ -82,15 +81,12 @@ def create_flow_instance():
         schema = CreateFlowInstanceSchema()
         data = schema.load(request.get_json() or {})
 
-        # 处理字段映射：优先使用flow_data，如果不存在则使用canvas_data
-        canvas_data = data.get("canvas_data", {})
-
         # 创建流程实例
         success, message, instance = flow_instance_service.create_instance(
             name=data["name"],
             description=data["description"],
             template_id=data["template_id"],
-            canvas_data=canvas_data,
+            flow_data=data["flow_data"],
         )
 
         if not success:
@@ -209,10 +205,13 @@ def update_flow_instance(instance_id: str):
         data = schema.load(request.get_json() or {})
 
         # 更新流程实例
-        instance = flow_instance_service.update_instance(instance_id, **data)
+        success, message, instance = flow_instance_service.update_instance(
+            instance_id, **data
+        )
 
-        if not instance:
-            return error_response(message="流程实例不存在", status_code=404)
+        if not success:
+            status_code = 404 if "不存在" in message else 400
+            return error_response(message=message, status_code=status_code)
 
         logger.info(f"更新流程实例成功: {instance_id}")
 
@@ -261,11 +260,11 @@ def delete_flow_instance(instance_id: str):
         )
 
 
-@flow_instances_bp.route("/<instance_id>/canvas", methods=["PUT"])
+@flow_instances_bp.route("/<instance_id>/flow_data", methods=["PUT"])
 # @require_auth
-def update_canvas_data(instance_id: str):
+def update_flow_data(instance_id: str):
     """
-    更新画布数据
+    更新流程数据
 
     Args:
         instance_id: 流程实例ID
@@ -275,34 +274,35 @@ def update_canvas_data(instance_id: str):
     """
     try:
         # 参数验证
-        schema = UpdateCanvasSchema()
+        schema = UpdateFlowSchema()
         data = schema.load(request.get_json() or {})
 
-        # 更新画布数据
-        instance = flow_instance_service.update_canvas_data(
+        # 更新流程数据
+        success, message = flow_instance_service.update_flow_data(
             instance_id=instance_id,
-            canvas_data=data["canvas_data"],
-            nodes=data["nodes"],
-            edges=data["edges"],
+            flow_data=data["flow_data"],
         )
 
-        if not instance:
-            return error_response(message="流程实例不存在", status_code=404)
+        if not success:
+            return error_response(message=message, status_code=404)
 
-        logger.info(f"更新画布数据成功: {instance_id}")
+        # 获取更新后的实例
+        instance = flow_instance_service.get_instance(instance_id)
 
-        return success_response(data=instance.to_dict(), message="画布数据更新成功")
+        logger.info(f"更新流程数据成功: {instance_id}")
+
+        return success_response(data=instance.to_dict(), message="流程数据更新成功")
 
     except ValidationError as e:
-        logger.warning(f"更新画布数据参数验证失败: {e.messages}")
+        logger.warning(f"更新流程数据参数验证失败: {e.messages}")
         return error_response(
             message="参数验证失败", details=e.messages, status_code=400
         )
 
     except Exception as e:
-        logger.error(f"更新画布数据失败: {str(e)}")
+        logger.error(f"更新流程数据失败: {str(e)}")
         return error_response(
-            message="更新画布数据失败", details=str(e), status_code=500
+            message="更新流程数据失败", details=str(e), status_code=500
         )
 
 

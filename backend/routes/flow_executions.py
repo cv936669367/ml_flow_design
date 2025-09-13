@@ -92,8 +92,8 @@ def start_execution():
 
         # 开始执行
         if execution_mode == "full":
-            execution_id = flow_execution_service.start_flow_execution(
-                instance_id=instance_id, variables=variables
+            execution_id = flow_execution_service.start_execution(
+                instance_id=instance_id
             )
         else:
             execution_id = flow_execution_service.execute_single_node(

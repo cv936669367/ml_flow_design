@@ -11,6 +11,7 @@ import os
 from flask import Flask
 from flask_cors import CORS
 from flask_socketio import SocketIO
+from flask_migrate import Migrate
 
 from config import get_config, create_directories, get_websocket_config
 from models import db
@@ -50,6 +51,9 @@ def create_app(config_name=None):
 
     # 初始化数据库
     db.init_app(app)
+    
+    # 初始化Flask-Migrate
+    migrate = Migrate(app, db)
 
     # 配置CORS - 添加完整的CORS支持
     CORS(

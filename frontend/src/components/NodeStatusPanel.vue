@@ -1,5 +1,5 @@
 <template>
-  <div class="node-status-panel" v-if="node">
+  <div class="node-status-panel" v-if="node && flowStore.currentExecutionId">
     <!-- 状态头部 -->
     <div class="status-header" @click="toggleExpanded">
       <div class="status-info">
