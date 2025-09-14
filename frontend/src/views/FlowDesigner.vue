@@ -4,10 +4,8 @@
     <div class="toolbar">
       <div class="toolbar-left">
         <h1 class="title">
-          <el-icon>
-            <DataAnalysis />
-          </el-icon>
-          AI机器学习低代码设计器
+          <img src="@/assets/logo.png" alt="Logo" class="logo" />
+          幻想机器学习低代码流程设计器
         </h1>
       </div>
       <div class="toolbar-center">
@@ -102,7 +100,7 @@
           <template #default="{ row }">
             <el-tag :type="row.status === 'active' ? 'success' : 'info'">{{
               row.status
-              }}</el-tag>
+            }}</el-tag>
           </template>
         </el-table-column>
         <el-table-column prop="created_at" label="创建时间" width="180" />
@@ -122,7 +120,6 @@
 import { ref, reactive, onMounted, onBeforeUnmount } from "vue";
 import { ElMessage, ElMessageBox } from "element-plus";
 import {
-  DataAnalysis,
   Document,
   FolderOpened,
   Delete,
@@ -540,9 +537,11 @@ onBeforeUnmount(() => {
   margin: 0;
 }
 
-.toolbar-left .title .el-icon {
+.toolbar-left .title .logo {
+  width: 55px;
+  height: 55px;
   margin-right: 8px;
-  color: #00d4ff;
+  object-fit: contain;
 }
 
 .toolbar-right {

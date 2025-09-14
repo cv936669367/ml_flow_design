@@ -1,4 +1,4 @@
-# AI机器学习低代码设计器 - 技术架构文档
+# 幻想机器学习低代码流程设计器 - 技术架构文档
 
 ## 1. 架构设计
 
@@ -17,27 +17,27 @@ graph TD
     F --> J[流程变量池 Redis DB2]
     F --> K[分布式锁 Redis DB3]
     J --> L
-    
+
     subgraph "前端层"
         A
     end
-    
+
     subgraph "通信层"
         B
         C
     end
-    
+
     subgraph "后端服务层"
         D
         E
     end
-    
+
     subgraph "数据存储层"
         F
         G
         L
     end
-    
+
     subgraph "Redis数据库分区"
         H
         I
@@ -80,9 +80,9 @@ graph TD
 | /api/node-types                                 | GET    | 获取可用节点类型        |
 | /api/node-types/{type}/schema                   | GET    | 获取节点参数模式        |
 
-## 4. API定义
+## 4. API 定义
 
-### 4.1 核心API
+### 4.1 核心 API
 
 **流程实例管理**
 
@@ -100,19 +100,19 @@ POST /api/flow-instances
 
 响应:
 
-| 参数名          | 参数类型   | 描述     |
-| ------------ | ------ | ------ |
-| instance\_id | string | 流程实例ID |
-| name         | string | 流程实例名称 |
-| status       | string | 流程状态   |
-| created\_at  | string | 创建时间   |
+| 参数名          | 参数类型   | 描述      |
+| ------------ | ------ | ------- |
+| instance\_id | string | 流程实例 ID |
+| name         | string | 流程实例名称  |
+| status       | string | 流程状态    |
+| created\_at  | string | 创建时间    |
 
 示例:
 
 ```json
 {
-  "name": "数据分析流程",
-  "description": "客户数据分析和预测模型"
+    "name": "数据分析流程",
+    "description": "客户数据分析和预测模型"
 }
 ```
 
@@ -130,10 +130,10 @@ POST /api/flow-instances/{id}/execute
 
 响应:
 
-| 参数名           | 参数类型   | 描述   |
-| ------------- | ------ | ---- |
-| execution\_id | string | 执行ID |
-| status        | string | 执行状态 |
+| 参数名           | 参数类型   | 描述    |
+| ------------- | ------ | ----- |
+| execution\_id | string | 执行 ID |
+| status        | string | 执行状态  |
 
 **节点执行**
 
@@ -150,12 +150,12 @@ POST /api/flow-instances/{id}/nodes/{nodeId}/execute
 
 响应:
 
-| 参数名      | 参数类型   | 描述   |
-| -------- | ------ | ---- |
-| node\_id | string | 节点ID |
-| status   | string | 执行状态 |
-| output   | object | 节点输出 |
-| logs     | array  | 执行日志 |
+| 参数名      | 参数类型   | 描述    |
+| -------- | ------ | ----- |
+| node\_id | string | 节点 ID |
+| status   | string | 执行状态  |
+| output   | object | 节点输出  |
+| logs     | array  | 执行日志  |
 
 ## 5. 服务器架构图
 
@@ -165,19 +165,19 @@ graph TD
     B --> C[业务服务层]
     C --> D[数据访问层]
     D --> E[数据库]
-    
+
     C --> F[Redis管理器]
     F --> G[任务队列管理]
     F --> H[状态管理]
     F --> I[变量池管理]
     F --> J[锁管理]
-    
+
     C --> Q[MinIO存储服务]
     I --> Q
-    
+
     C --> K[WebSocket事件处理]
     K --> L[实时通信]
-    
+
     C --> M[节点执行引擎]
     M --> N[参数解析器]
     M --> O[依赖管理器]
@@ -185,11 +185,11 @@ graph TD
     M --> R[变量管理器]
     R --> I
     R --> Q
-    
+
     subgraph "控制器层"
         B
     end
-    
+
     subgraph "服务层"
         C
         G
@@ -203,7 +203,7 @@ graph TD
         P
         R
     end
-    
+
     subgraph "数据层"
         D
         E
@@ -221,7 +221,7 @@ erDiagram
     FLOW_INSTANCES ||--o{ FLOW_EXECUTIONS : has
     FLOW_EXECUTIONS ||--o{ NODE_EXECUTIONS : contains
     NODE_TYPES ||--o{ FLOW_INSTANCES : defines
-    
+
     FLOW_INSTANCES {
         string id PK
         string name
@@ -234,7 +234,7 @@ erDiagram
         integer node_count
         integer edge_count
     }
-    
+
     FLOW_EXECUTIONS {
         string id PK
         string instance_id FK
@@ -244,7 +244,7 @@ erDiagram
         json variables
         text error_message
     }
-    
+
     NODE_EXECUTIONS {
         string id PK
         string execution_id FK
@@ -257,7 +257,7 @@ erDiagram
         text logs
         text error_message
     }
-    
+
     NODE_TYPES {
         string id PK
         string name
@@ -293,94 +293,94 @@ CREATE INDEX idx_flow_instances_created_at ON flow_instances(created_at DESC);
 CREATE INDEX idx_flow_instances_node_count ON flow_instances(node_count);
 ```
 
-**flow\_data字段结构说明**
+**flow\_data 字段结构说明**
 
-flow\_data字段采用JSONB格式存储，包含完整的流程图数据：
+flow\_data 字段采用 JSONB 格式存储，包含完整的流程图数据：
 
 ```json
 {
-  "nodes": [
-    {
-      "id": "node_1757169979066_gfrime4qr",
-      "text": "Excel导入",
-      "x": -324.4985115297379,
-      "y": -218.5425184926679,
-      "data": {
-        "type": "excel_import",
-        "category": "data_import",
-        "config": {
-          "sheet_name": "Sheet1",
-          "data_start_col": 0,
-          "data_start_row": 3,
-          "column_row": 1,
-          "column_name_row": 2
+    "nodes": [
+        {
+            "id": "node_1757169979066_gfrime4qr",
+            "text": "Excel导入",
+            "x": -324.4985115297379,
+            "y": -218.5425184926679,
+            "data": {
+                "type": "excel_import",
+                "category": "data_import",
+                "config": {
+                    "sheet_name": "Sheet1",
+                    "data_start_col": 0,
+                    "data_start_row": 3,
+                    "column_row": 1,
+                    "column_name_row": 2
+                },
+                "inputs": [],
+                "outputs": [
+                    {
+                        "name": "data",
+                        "label": "DataFrame",
+                        "type": "dataframe"
+                    },
+                    {
+                        "name": "columnNames",
+                        "label": "Array",
+                        "type": "array"
+                    }
+                ],
+                "status": "pending",
+                "result": null,
+                "error": null
+            },
+            "styleClass": "node-data_import",
+            "color": "#52c41a"
         },
-        "inputs": [],
-        "outputs": [
-          {
-            "name": "data",
-            "label": "DataFrame",
-            "type": "dataframe"
-          },
-          {
-            "name": "columnNames",
-            "label": "Array",
-            "type": "array"
-          }
-        ],
-        "status": "pending",
-        "result": null,
-        "error": null
-      },
-      "styleClass": "node-data_import",
-      "color": "#52c41a"
-    },
-    {
-      "id": "node_1757169981777_tknc0kiuo",
-      "text": "数据清洗",
-      "x": -50.2,
-      "y": -180.3,
-      "data": {
-        "type": "data_cleaning",
-        "category": "data_processing",
-        "config": {
-          "remove_duplicates": true,
-          "handle_missing": "drop"
-        },
-        "inputs": [
-          {
-            "name": "data",
-            "label": "DataFrame",
-            "type": "dataframe",
-            "required": true
-          }
-        ],
-        "outputs": [
-          {
-            "name": "cleaned_data",
-            "label": "DataFrame",
-            "type": "dataframe"
-          }
-        ],
-        "status": "pending",
-        "result": null,
-        "error": null
-      },
-      "styleClass": "node-data_processing",
-      "color": "#1890ff"
-    }
-  ],
-  "edges": [
-    {
-      "id": "edge_1757169985337_iu5d3i29z",
-      "from": "node_1757169979066_gfrime4qr",
-      "to": "node_1757169981777_tknc0kiuo",
-      "fromPort": "data",
-      "toPort": "data",
-      "connectionType": "data",
-      "text": ""
-    }
-  ]
+        {
+            "id": "node_1757169981777_tknc0kiuo",
+            "text": "数据清洗",
+            "x": -50.2,
+            "y": -180.3,
+            "data": {
+                "type": "data_cleaning",
+                "category": "data_processing",
+                "config": {
+                    "remove_duplicates": true,
+                    "handle_missing": "drop"
+                },
+                "inputs": [
+                    {
+                        "name": "data",
+                        "label": "DataFrame",
+                        "type": "dataframe",
+                        "required": true
+                    }
+                ],
+                "outputs": [
+                    {
+                        "name": "cleaned_data",
+                        "label": "DataFrame",
+                        "type": "dataframe"
+                    }
+                ],
+                "status": "pending",
+                "result": null,
+                "error": null
+            },
+            "styleClass": "node-data_processing",
+            "color": "#1890ff"
+        }
+    ],
+    "edges": [
+        {
+            "id": "edge_1757169985337_iu5d3i29z",
+            "from": "node_1757169979066_gfrime4qr",
+            "to": "node_1757169981777_tknc0kiuo",
+            "fromPort": "data",
+            "toPort": "data",
+            "connectionType": "data",
+            "text": ""
+        }
+    ]
 }
 ```
 
@@ -394,7 +394,7 @@ flow\_data字段采用JSONB格式存储，包含完整的流程图数据：
 
 * 支持复杂的嵌套数据结构
 
-* 利用PostgreSQL的JSONB索引能力
+* 利用 PostgreSQL 的 JSONB 索引能力
 
 **流程执行表 (flow\_executions)**
 
@@ -466,7 +466,7 @@ INSERT INTO node_types (name, category, input_schema, output_schema, parameter_s
 ('table_merge', 'data_processing', '{"data1": {"type": "dataframe", "required": true}, "data2": {"type": "dataframe", "required": true}}', '{"merged_data": {"type": "dataframe"}}', '{"on": {"type": "string", "required": true}, "how": {"type": "string", "default": "inner"}}', 'merge', '表格合并节点');
 ```
 
-## 7. Redis数据结构设计
+## 7. Redis 数据结构设计
 
 ### 7.1 数据库分区
 
@@ -478,7 +478,7 @@ INSERT INTO node_types (name, category, input_schema, output_schema, parameter_s
 
 * **DB 3**: 分布式锁
 
-### 7.2 Redis键设计
+### 7.2 Redis 键设计
 
 **任务状态 (DB 1)**
 
@@ -539,16 +539,16 @@ lock:flow:{instance_id} -> string (execution_id)
 lock:node:{node_id} -> string (execution_id)
 ```
 
-## 8. WebSocket事件设计
+## 8. WebSocket 事件设计
 
 ### 8.1 客户端订阅事件
 
 ```javascript
 // 订阅流程执行状态
-socket.emit('subscribe_flow', {instance_id: 'xxx'})
+socket.emit("subscribe_flow", { instance_id: "xxx" })
 
 // 订阅节点执行状态
-socket.emit('subscribe_node', {node_id: 'xxx'})
+socket.emit("subscribe_node", { node_id: "xxx" })
 ```
 
 ### 8.2 服务端推送事件
@@ -624,7 +624,7 @@ class RedisManager:
         self.task_status = redis.Redis(db=1)     # 任务状态
         self.variables = redis.Redis(db=2)       # 变量池
         self.locks = redis.Redis(db=3)           # 分布式锁
-    
+
     def set_execution_status(self, execution_id, status_data)
     def get_execution_status(self, execution_id)
     def set_node_variables(self, execution_id, node_id, output_data)
@@ -640,41 +640,41 @@ class VariableManager:
     def __init__(self, redis_manager, minio_storage):
         self.redis = redis_manager.variables
         self.storage = minio_storage
-    
+
     def set_node_param(self, execution_id, node_id, param_name, value, param_type=None):
         # 设置节点参数，自动识别类型并选择存储策略
         pass
-    
+
     def get_node_param(self, execution_id, node_id, param_name):
         # 获取节点参数，自动从Redis或MinIO加载
         pass
-    
+
     def set_node_output(self, execution_id, node_id, output_name, value, output_type=None):
         # 设置节点输出
         pass
-    
+
     def get_node_output(self, execution_id, node_id, output_name):
         # 获取节点输出
         pass
-    
+
     def set_global_variable(self, execution_id, var_name, value, var_type=None):
         # 设置全局变量
         pass
-    
+
     def get_global_variable(self, execution_id, var_name):
         # 获取全局变量
         pass
-    
+
     def detect_data_type(self, value):
         # 自动检测数据类型
         # 返回: basic/dataframe/model/numpy
         pass
-    
+
     def should_store_in_minio(self, value, data_type):
         # 判断是否需要存储到MinIO
         # 复杂类型(dataframe/model/numpy)存储到MinIO
         pass
-    
+
     def clear_execution_variables(self, execution_id):
         # 清理执行相关的所有变量
         pass
@@ -688,52 +688,52 @@ class MinIOStorageService:
         self.client = Minio(endpoint, access_key, secret_key)
         self.bucket = bucket_name
         self._ensure_bucket_exists()
-    
+
     def store_dataframe(self, df, object_name):
         # 存储pandas DataFrame
         # 使用pickle序列化，返回MinIO对象引用
         pass
-    
+
     def load_dataframe(self, object_name):
         # 加载pandas DataFrame
         pass
-    
+
     def store_model(self, model, object_name, model_type="sklearn"):
         # 存储机器学习模型
         # 支持sklearn、tensorflow、pytorch等
         pass
-    
+
     def load_model(self, object_name, model_type="sklearn"):
         # 加载机器学习模型
         pass
-    
+
     def store_numpy_array(self, array, object_name):
         # 存储numpy数组
         # 使用numpy.save格式
         pass
-    
+
     def load_numpy_array(self, object_name):
         # 加载numpy数组
         pass
-    
+
     def store_generic_object(self, obj, object_name):
         # 存储通用Python对象
         # 使用pickle序列化
         pass
-    
+
     def load_generic_object(self, object_name):
         # 加载通用Python对象
         pass
-    
+
     def delete_object(self, object_name):
         # 删除对象
         pass
-    
+
     def generate_object_name(self, execution_id, node_id, param_name, data_type):
         # 生成对象名称
         # 格式: {execution_id}/{node_id}/{param_name}.{extension}
         pass
-    
+
     def get_object_metadata(self, object_name):
         # 获取对象元数据
         pass
@@ -749,35 +749,35 @@ class MinIOStorageService:
 
 * 存储位置：Redis
 
-* 存储格式：JSON序列化
+* 存储格式：JSON 序列化
 
 * 适用场景：配置参数、简单数值、小型数组
 
-**DataFrame类型**
+**DataFrame 类型**
 
 * 类型：pandas.DataFrame
 
 * 存储位置：MinIO
 
-* 存储格式：pickle序列化
+* 存储格式：pickle 序列化
 
-* Redis存储：引用路径 + 元数据(shape, columns, dtypes)
+* Redis 存储：引用路径 + 元数据(shape, columns, dtypes)
 
 * 适用场景：数据表、特征矩阵
 
 **模型类型 (Model Types)**
 
-* 类型：sklearn, tensorflow, pytorch, xgboost模型
+* 类型：sklearn, tensorflow, pytorch, xgboost 模型
 
 * 存储位置：MinIO
 
 * 存储格式：模型特定格式(joblib, SavedModel, .pth, .model)
 
-* Redis存储：引用路径 + 元数据(model\_type, version, metrics)
+* Redis 存储：引用路径 + 元数据(model\_type, version, metrics)
 
 * 适用场景：训练好的机器学习模型
 
-**NumPy类型**
+**NumPy 类型**
 
 * 类型：numpy.ndarray, numpy.matrix
 
@@ -785,7 +785,7 @@ class MinIOStorageService:
 
 * 存储格式：numpy.save (.npy)
 
-* Redis存储：引用路径 + 元数据(shape, dtype, size)
+* Redis 存储：引用路径 + 元数据(shape, dtype, size)
 
 * 适用场景：大型数值数组、矩阵运算
 
@@ -798,11 +798,11 @@ flowchart TD
     B -->|DataFrame| D[存储到MinIO]
     B -->|Model| E[存储到MinIO]
     B -->|NumPy| F[存储到MinIO]
-    
+
     D --> G[生成MinIO引用]
     E --> G
     F --> G
-    
+
     G --> H[在Redis存储引用和元数据]
     C --> I[完成存储]
     H --> I
@@ -813,7 +813,7 @@ flowchart TD
 **创建阶段**
 
 1. 节点执行产生输出数据
-2. VariableManager检测数据类型
+2. VariableManager 检测数据类型
 3. 根据类型选择存储策略
 4. 生成唯一的对象名称
 5. 存储数据并记录引用
@@ -821,15 +821,15 @@ flowchart TD
 **访问阶段**
 
 1. 节点请求输入参数
-2. 从Redis获取参数信息
-3. 判断是否需要从MinIO加载
+2. 从 Redis 获取参数信息
+3. 判断是否需要从 MinIO 加载
 4. 返回完整的数据对象
 
 **清理阶段**
 
 1. 流程执行完成或失败
-2. 清理Redis中的变量引用
-3. 删除MinIO中的临时对象
+2. 清理 Redis 中的变量引用
+3. 删除 MinIO 中的临时对象
 4. 保留重要的模型和结果数据
 
 ### 10.4 性能优化策略
@@ -838,7 +838,7 @@ flowchart TD
 
 * 频繁访问的数据保持在内存中
 
-* 使用LRU策略管理内存缓存
+* 使用 LRU 策略管理内存缓存
 
 * 大型数据的懒加载
 
@@ -869,7 +869,7 @@ class ParameterConnectionValidator:
         # 验证必需参数
         # 验证循环依赖
         pass
-    
+
     def check_data_type_compatibility(self, source_type, target_type):
         # 数据类型兼容性检查
         pass
@@ -882,14 +882,15 @@ class DependencyResolver:
     def get_node_dependencies(self, node_id, instance_id):
         # 获取节点的所有依赖
         pass
-    
+
     def resolve_execution_order(self, instance_id):
         # 拓扑排序计算执行顺序
         pass
-    
+
     def check_node_ready(self, node_id, execution_id):
         # 检查节点是否可以执行（所有依赖已完成）
         pass
 ```
 
-这个技术架构文档为AI机器学习低代码设计器提供了完整的后端设计方案，涵盖了流程实例管理、节点执行、参数连接、实时通信等所有核心功能。
+这个技术架构文档为幻想机器学习低代码流程设计器提供了完整的后端设计方案，涵盖了流程实例管理、节点执行、参数连接、实时通信
+等所有核心功能。

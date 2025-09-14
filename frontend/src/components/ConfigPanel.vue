@@ -325,7 +325,7 @@ const nodeParameters = computed(() => {
   // 将config对象转换为parameters数组格式
   return Object.entries(nodeDefinition.config).map(([name, config]) => ({
     name,
-    ...config
+    ...config,
   }));
 });
 
@@ -370,7 +370,8 @@ watch(
 // 更新节点配置
 const updateNodeConfig = () => {
   if (!props.selectedNode) return;
-  console.log(nodeConfig.value, 'nodeConfig.value.config')
+  console.log(props.selectedNode, 'props.selectedNode')
+  console.log(nodeConfig.value, 'props.selectedNode')
   const updatedNode = {
     ...props.selectedNode,
     text: nodeConfig.value.name,
@@ -583,6 +584,7 @@ const uploadSingleFile = async (file, param) => {
 
 // 刷新选项方法
 const refreshOptions = async (param) => {
+  console.log(param, 'asdasdasdasdasd')
   if (!props.selectedNode || !param.input_param_name) {
     ElMessage.warning("缺少必要参数");
     return;
