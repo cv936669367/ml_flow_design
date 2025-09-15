@@ -284,7 +284,7 @@ def update_flow_data(instance_id: str):
         )
 
         if not success:
-            return error_response(message=message, status_code=404)
+            return error_response(message=message, status_code=500)
 
         # 获取更新后的实例
         instance = flow_instance_service.get_instance(instance_id)

@@ -92,9 +92,11 @@ def start_execution():
 
         # 开始执行
         if execution_mode == "full":
-            execution_id = flow_execution_service.start_execution(
+            success, message, execution_id = flow_execution_service.start_execution(
                 instance_id=instance_id
             )
+            if not success:
+                return error_response(message=message, status_code=400)
         else:
             execution_id = flow_execution_service.execute_single_node(
                 instance_id=instance_id, node_id=node_id, validate_inputs=variables

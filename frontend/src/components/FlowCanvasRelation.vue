@@ -441,6 +441,9 @@ const handleCanvasClick = (event) => {
   elLines.forEach((line) => {
     line.animation = undefined;
   });
+  if (graphInstance) {
+    graphInstance.clearChecked();
+  }
 };
 
 // 处理端口鼠标按下事件

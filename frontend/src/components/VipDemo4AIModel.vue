@@ -45,12 +45,8 @@
                                 <div> {{ opt.name }}</div>
                             </div>
                             <div class="c-col-right">
-                                <el-tooltip 
-                                    :content="opt.value" 
-                                    :disabled="!shouldShowTooltip(opt.value)"
-                                    placement="top"
-                                    effect="dark"
-                                >
+                                <el-tooltip :content="truncateText(`${opt.value}\n`, 100)"
+                                    :disabled="!shouldShowTooltip(opt.value)" placement="top" effect="dark">
                                     <div class="truncated-text">{{ truncateText(opt.value) }}</div>
                                 </el-tooltip>
                             </div>
@@ -143,13 +139,13 @@ watch(() => nodeStatus.value?.status, (newStatus) => {
 });
 
 // 文本截断功能
-const truncateText = (text: string, maxLength: number = 20) => {
+const truncateText = (text: string, maxLength: number = 15) => {
     if (!text || typeof text !== 'string') return text;
     return text.length > maxLength ? text.substring(0, maxLength) + '...' : text;
 };
 
 // 判断是否需要显示Tooltip
-const shouldShowTooltip = (text: string, maxLength: number = 20) => {
+const shouldShowTooltip = (text: string, maxLength: number = 15) => {
     if (!text || typeof text !== 'string') return false;
     return text.length > maxLength;
 };
@@ -241,7 +237,7 @@ const shouldShowTooltip = (text: string, maxLength: number = 20) => {
     .c-col-right {
         width: 50%;
         text-align: right;
-        
+
         .truncated-text {
             overflow: hidden;
             text-overflow: ellipsis;

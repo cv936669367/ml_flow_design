@@ -1,7 +1,7 @@
 /*
  * @Author: H_x
  * @Date: 2025-09-03 13:14:44
- * @LastEditTime: 2025-09-14 00:43:35
+ * @LastEditTime: 2025-09-15 10:44:59
  * @LastEditors: H_x
  * @Description: 
  * @FilePath: /ai_flow_design/frontend/src/utils/nodeTypes.js
@@ -34,7 +34,7 @@ export const CATEGORY_CONFIG = {
     expanded: true
   },
   [NODE_CATEGORIES.MODEL]: {
-    label: "机器学习模型",
+    label: "传统模型",
     icon: "🧠",
     nodeIcon: "🧠",
     expanded: true
@@ -295,8 +295,8 @@ export const DATA_PROCESS_NODES = [
     color: "#1890ff",
     description: "填充缺失数据值",
     inputs: [
-      { name: "data", label: "输入数据", type: "dataframe" },
       { name: "columns", label: "处理列", type: "dataframe" },
+      { name: "data", label: "输入数据", type: "dataframe" },
     ],
     outputs: [{ name: "data", label: "处理后数据", type: "dataframe" }],
     config: {
@@ -307,17 +307,16 @@ export const DATA_PROCESS_NODES = [
           { label: "均值", value: "mean" },
           { label: "中位数", value: "median" },
           { label: "众数", value: "mode" },
-          { label: "常数", value: "constant" },
         ],
         default: "mean",
       },
-      columns: { type: "multiselect", label: "处理列" },
-      fill_value: {
-        type: "number",
-        label: "填充值",
-        default: 0,
-        connectable: true,
-        acceptedTypes: ["number", "optimization_result"],
+      handle_columns: {
+        type: "multiselect",
+        label: "处理列",
+        required: true,
+        description: "请选择需要补全的列",
+        refresh_button: true,
+        input_param_name: "columns"
       },
     },
   },
@@ -334,18 +333,19 @@ export const DATA_PROCESS_NODES = [
       { name: "y_data", label: "目标数据(Y)", type: "dataframe" },
     ],
     config: {
-      target_columns: {
-        type: "multiselect",
-        label: "目标列(Y)",
-        // required: true,
-        description: "选择作为目标变量的列",
-        refresh_button: true,
-        input_param_name: "columns"
-      },
       feature_columns: {
         type: "multiselect",
         label: "特征列(X)",
+        required: true,
         description: "选择作为特征变量的列，留空则自动选择非目标列",
+        refresh_button: true,
+        input_param_name: "columns"
+      },
+      target_columns: {
+        type: "multiselect",
+        label: "目标列(Y)",
+        required: true,
+        description: "选择作为目标变量的列",
         refresh_button: true,
         input_param_name: "columns"
       },

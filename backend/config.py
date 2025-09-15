@@ -65,14 +65,19 @@ class Config:
     REDIS_DB_TASK_QUEUE = int(os.getenv("REDIS_DB_TASK_QUEUE", 0))  # 任务队列
     REDIS_DB_TASK_STATUS = int(os.getenv("REDIS_DB_TASK_STATUS", 1))  # 任务状态
     REDIS_DB_FLOW_VARIABLES = int(os.getenv("REDIS_DB_FLOW_VARIABLES", 2))  # 流程变量池
-    REDIS_DB_DISTRIBUTED_LOCKS = int(os.getenv("REDIS_DB_DISTRIBUTED_LOCKS", 3))  # 分布式锁
-    
+    REDIS_DB_DISTRIBUTED_LOCKS = int(
+        os.getenv("REDIS_DB_DISTRIBUTED_LOCKS", 3)
+    )  # 分布式锁
+
     # 任务队列配置
-    CELERY_BROKER_URL = os.getenv("CELERY_BROKER_URL", f"redis://{REDIS_HOST}:{REDIS_PORT}/{REDIS_DB_TASK_QUEUE}")
-    CELERY_RESULT_BACKEND = os.getenv(
-        "CELERY_RESULT_BACKEND", f"redis://{REDIS_HOST}:{REDIS_PORT}/{REDIS_DB_TASK_QUEUE}"
+    CELERY_BROKER_URL = os.getenv(
+        "CELERY_BROKER_URL", f"redis://{REDIS_HOST}:{REDIS_PORT}/{REDIS_DB_TASK_QUEUE}"
     )
-    
+    CELERY_RESULT_BACKEND = os.getenv(
+        "CELERY_RESULT_BACKEND",
+        f"redis://{REDIS_HOST}:{REDIS_PORT}/{REDIS_DB_TASK_QUEUE}",
+    )
+
     # WebSocket配置
     WEBSOCKET_ENABLED = os.getenv("WEBSOCKET_ENABLED", "True").lower() == "true"
     WEBSOCKET_CORS_ALLOWED_ORIGINS = os.getenv("WEBSOCKET_CORS_ALLOWED_ORIGINS", "*")
@@ -87,20 +92,20 @@ class Config:
     # 分页配置
     DEFAULT_PAGE_SIZE = int(os.getenv("DEFAULT_PAGE_SIZE", 20))
     MAX_PAGE_SIZE = int(os.getenv("MAX_PAGE_SIZE", 100))
-    
+
     # 执行配置
     MAX_CONCURRENT_EXECUTIONS = int(os.getenv("MAX_CONCURRENT_EXECUTIONS", 10))
     EXECUTION_TIMEOUT = int(os.getenv("EXECUTION_TIMEOUT", 3600))  # 1小时
     NODE_EXECUTION_TIMEOUT = int(os.getenv("NODE_EXECUTION_TIMEOUT", 300))  # 5分钟
-    
+
     # 锁配置
     LOCK_TIMEOUT = int(os.getenv("LOCK_TIMEOUT", 300))  # 5分钟
     LOCK_RETRY_DELAY = float(os.getenv("LOCK_RETRY_DELAY", 0.1))  # 100毫秒
-    
+
     # 清理配置
     CLEANUP_INTERVAL = int(os.getenv("CLEANUP_INTERVAL", 3600))  # 1小时
     EXECUTION_RETENTION_DAYS = int(os.getenv("EXECUTION_RETENTION_DAYS", 30))  # 30天
-    
+
     # MinIO配置
     MINIO_ENDPOINT = os.getenv("MINIO_ENDPOINT", "localhost:9000")
     MINIO_ACCESS_KEY = os.getenv("MINIO_ACCESS_KEY", "root")

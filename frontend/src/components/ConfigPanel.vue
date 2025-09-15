@@ -35,72 +35,7 @@
           <el-form :model="nodeConfig.config" label-width="100px" size="small">
             <template v-for="param in nodeParameters" :key="param.name">
               <el-form-item v-if="param.show != false" :label="param.label" :required="param.required">
-                <!-- 参数连接端口 -->
-                <div v-if="isParameterConnectable(param)" class="parameter-connection-wrapper">
-                  <div class="parameter-input-port">
-                    <div class="port-dot parameter-port" :class="{ connected: isParameterConnected(param.name) }"
-                      :data-node="selectedNode?.id" :data-port="param.name" :data-port-type="'parameter'"
-                      @mousedown="handleParameterPortMouseDown($event, param)" :title="isParameterConnected(param.name)
-                        ? '已连接参数'
-                        : '可连接参数'
-                        "></div>
-                    <span class="parameter-label">{{ param.label }}</span>
-                    <el-button v-if="isParameterConnected(param.name)" type="text" size="small"
-                      @click="disconnectParameter(param.name)" class="disconnect-btn">
-                      断开连接
-                    </el-button>
-                  </div>
-
-                  <!-- 当参数已连接时，显示连接值而不是输入框 -->
-                  <div v-if="isParameterConnected(param.name)" class="connected-parameter-value">
-                    <el-input :value="getConnectedParameterValue(param.name)" disabled :placeholder="'来自连接的值'" />
-                  </div>
-
-                  <!-- 当参数未连接时，显示正常的输入控件 -->
-                  <div v-else>
-                    <!-- 字符串输入 -->
-                    <el-input v-if="param.type === 'string'" v-model="nodeConfig.config[param.name]"
-                      :placeholder="param.placeholder || param.default" @input="updateNodeConfig" />
-
-                    <!-- 数字输入 -->
-                    <el-input-number v-else-if="param.type === 'number'" v-model="nodeConfig.config[param.name]"
-                      :min="param.min" :max="param.max" :step="param.step || 1" :precision="param.precision"
-                      @change="updateNodeConfig" style="width: 100%" />
-
-                    <!-- 布尔值选择 -->
-                    <el-switch v-else-if="param.type === 'boolean'" v-model="nodeConfig.config[param.name]"
-                      @change="updateNodeConfig" />
-
-                    <!-- 选择器 -->
-                    <el-select v-else-if="param.type === 'select'" v-model="nodeConfig.config[param.name]"
-                      @change="updateNodeConfig" style="width: 100%" :placeholder="'请选择' + param.label">
-                      <el-option v-for="option in param.options" :key="option.value" :label="option.label"
-                        :value="option.value" />
-                    </el-select>
-
-                    <!-- 多选器 -->
-                    <div v-else-if="param.type === 'multiselect'" class="multiselect-with-refresh">
-                      <el-select v-model="nodeConfig.config[param.name]" multiple @change="updateNodeConfig"
-                        style="width: 100%" :placeholder="'请选择' + param.label">
-                        <el-option v-for="option in param.options" :key="option.value" :label="option.label"
-                          :value="option.value" />
-                      </el-select>
-                      <el-button v-if="param.refresh_button" type="primary" size="small" :icon="Refresh"
-                        :loading="refreshLoading[param.name]" @click="refreshOptions(param)"
-                        style="margin-left: 8px; margin-top: 4px;">
-                        刷新选项
-                      </el-button>
-                    </div>
-
-                    <!-- 范围选择 -->
-                    <el-slider v-else-if="param.type === 'range'" v-model="nodeConfig.config[param.name]"
-                      :min="param.min || 0" :max="param.max || 100" :step="param.step || 1" @change="updateNodeConfig"
-                      show-input />
-                  </div>
-                </div>
-
-                <!-- 不可连接的参数，使用原有的渲染方式 -->
-                <div style="width:100%" v-else>
+                <div style="width:100%">
                   <!-- 字符串输入 -->
                   <el-input v-if="param.type === 'string'" v-model="nodeConfig.config[param.name]"
                     :placeholder="param.placeholder || param.default" @input="updateNodeConfig" />
@@ -115,16 +50,17 @@
                     @change="updateNodeConfig" />
 
                   <!-- 选择器 -->
-                  <el-select v-else-if="param.type === 'select'" v-model="nodeConfig.config[param.name]"
-                    @change="updateNodeConfig" style="width: 100%" :placeholder="'请选择' + param.label">
+                  <el-select filterable clearable v-else-if="param.type === 'select'"
+                    v-model="nodeConfig.config[param.name]" @change="updateNodeConfig" style="width: 100%"
+                    :placeholder="'请选择' + param.label">
                     <el-option v-for="option in param.options" :key="option.value" :label="option.label"
                       :value="option.value" />
                   </el-select>
 
                   <!-- 多选器 -->
                   <div v-else-if="param.type === 'multiselect'" class="multiselect-with-refresh">
-                    <el-select v-model="nodeConfig.config[param.name]" multiple @change="updateNodeConfig"
-                      style="width: 100%" :placeholder="'请选择' + param.label">
+                    <el-select filterable clearable v-model="nodeConfig.config[param.name]" multiple
+                      @change="updateNodeConfig" style="width: 100%" :placeholder="'请选择' + param.label">
                       <el-option v-for="option in param.options" :key="option.value" :label="option.label"
                         :value="option.value" />
                     </el-select>
@@ -315,6 +251,9 @@ const dragOver = ref(false);
 // 刷新按钮loading状态
 const refreshLoading = ref({});
 
+// 存储动态获取的参数选项
+const parameterOptions = ref({});
+
 // 计算属性
 const nodeParameters = computed(() => {
   if (!props.selectedNode) return [];
@@ -326,6 +265,8 @@ const nodeParameters = computed(() => {
   return Object.entries(nodeDefinition.config).map(([name, config]) => ({
     name,
     ...config,
+    // 如果有动态获取的选项，则使用动态选项
+    options: parameterOptions.value[name] || config.options || []
   }));
 });
 
@@ -352,6 +293,9 @@ watch(
         description: newNode.data.description || "",
         config: { ...newNode.data.config },
       };
+
+      // 清理之前节点的动态选项
+      parameterOptions.value = {};
 
       // 初始化默认参数值
       nodeParameters.value.forEach((param) => {
@@ -446,77 +390,9 @@ const resetNode = () => {
   ElMessage.success("节点状态已重置");
 };
 
-// 参数连接相关方法
-const isParameterConnectable = (param) => {
-  return param.connectable === true;
-};
 
-const isParameterConnected = (paramName) => {
-  if (!props.selectedNode) return false;
-  return flowStore.isParameterConnected(props.selectedNode.id, paramName);
-};
 
-const getParameterConnectionSource = (paramName) => {
-  if (!props.selectedNode) return "";
-  const connections = flowStore.getParameterConnections(props.selectedNode.id);
-  const connection = connections.find(
-    (conn) => conn.parameterName === paramName,
-  );
-  if (connection) {
-    const sourceNode = flowStore.nodes.find(
-      (node) => node.id === connection.from,
-    );
-    return sourceNode ? sourceNode.text || sourceNode.data.type : "未知节点";
-  }
-  return "";
-};
 
-const getConnectedParameterValue = (paramName) => {
-  if (!props.selectedNode) return "";
-  const value = flowStore.getParameterValue(props.selectedNode.id, paramName);
-  return value !== undefined ? String(value) : "等待连接值";
-};
-
-const disconnectParameter = (paramName) => {
-  if (!props.selectedNode) return;
-
-  const connections = flowStore.getParameterConnections(props.selectedNode.id);
-  const connection = connections.find(
-    (conn) => conn.parameterName === paramName,
-  );
-
-  if (connection) {
-    flowStore.removeEdge(connection.id);
-    ElMessage.success("参数连接已断开");
-  }
-};
-
-// 处理参数端口鼠标按下事件
-const handleParameterPortMouseDown = (event, param) => {
-  // 阻止事件冒泡，避免触发其他事件
-  event.preventDefault();
-  event.stopPropagation();
-
-  // 获取端口位置
-  const rect = event.target.getBoundingClientRect();
-  const portPosition = {
-    x: rect.left + rect.width / 2,
-    y: rect.top + rect.height / 2,
-  };
-
-  // 创建自定义事件
-  const customEvent = new CustomEvent("parameter-port-mousedown", {
-    detail: {
-      nodeId: props.selectedNode.id,
-      parameterName: param.name,
-      portPosition: portPosition,
-    },
-    bubbles: true,
-  });
-
-  // 触发自定义事件
-  document.dispatchEvent(customEvent);
-};
 
 // 复制节点
 const duplicateNode = () => {
@@ -584,7 +460,7 @@ const uploadSingleFile = async (file, param) => {
 
 // 刷新选项方法
 const refreshOptions = async (param) => {
-  console.log(param, 'asdasdasdasdasd')
+  console.log(param, 'refreshOptions called')
   if (!props.selectedNode || !param.input_param_name) {
     ElMessage.warning("缺少必要参数");
     return;
@@ -602,8 +478,8 @@ const refreshOptions = async (param) => {
     });
 
     if (response.data && response.data.options) {
-      // 更新参数的options
-      param.options = response.data.options;
+      // 将获取的选项存储到parameterOptions中
+      parameterOptions.value[param.name] = response.data.options;
       ElMessage.success("选项刷新成功");
     } else {
       ElMessage.warning("未获取到选项数据");

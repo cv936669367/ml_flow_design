@@ -182,94 +182,8 @@ export const useFlowStore = defineStore("flow", () => {
     return null;
   };
 
-  // 添加参数连接
-  const addParameterConnection = (connectionData) => {
-    const fromNode = nodes.value.find((n) => n.id === connectionData.from);
-    const toNode = nodes.value.find((n) => n.id === connectionData.to);
 
-    if (!fromNode || !toNode) {
-      ElMessage.error("无效的连接节点");
-      return null;
-    }
 
-    // 检查是否已存在相同的参数连接
-    const existingConnection = edges.value.find(
-      (e) =>
-        e.to === connectionData.to &&
-        e.connectionType === "parameter" &&
-        e.parameterName === connectionData.toPort,
-    );
-
-    if (existingConnection) {
-      ElMessage.warning("该参数已有连接，将替换现有连接");
-      removeEdge(existingConnection.id);
-    }
-
-    // 验证参数连接
-    const edgeData = {
-      ...connectionData,
-      connectionType: "parameter",
-      parameterName: connectionData.toPort,
-    };
-
-    const isValid = validateParameterConnection(fromNode, toNode, edgeData);
-    if (!isValid) {
-      return null;
-    }
-
-    const newEdge = {
-      id: `param_edge_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`,
-      from: connectionData.from,
-      to: connectionData.to,
-      fromPort: connectionData.fromPort,
-      toPort: connectionData.toPort,
-      connectionType: "parameter",
-      parameterName: connectionData.toPort,
-      text: "",
-    };
-
-    edges.value.push(newEdge);
-    ElMessage.success("参数连接创建成功");
-    return newEdge;
-  };
-
-  // 获取节点的参数连接
-  const getParameterConnections = (nodeId) => {
-    return edges.value.filter(
-      (e) => e.to === nodeId && e.connectionType === "parameter",
-    );
-  };
-
-  // 获取参数的连接值
-  const getParameterValue = (nodeId, parameterName) => {
-    const paramConnection = edges.value.find(
-      (e) =>
-        e.to === nodeId &&
-        e.connectionType === "parameter" &&
-        e.parameterName === parameterName,
-    );
-
-    if (paramConnection) {
-      const sourceNode = nodes.value.find((n) => n.id === paramConnection.from);
-      if (sourceNode && sourceNode.data.result) {
-        // 从源节点的执行结果中获取值
-        const outputData = sourceNode.data.result[paramConnection.fromPort];
-        return outputData;
-      }
-    }
-
-    return null;
-  };
-
-  // 检查参数是否已连接
-  const isParameterConnected = (nodeId, parameterName) => {
-    return edges.value.some(
-      (e) =>
-        e.to === nodeId &&
-        e.connectionType === "parameter" &&
-        e.parameterName === parameterName,
-    );
-  };
 
   // 更新节点配置
   const updateNodeConfig = (nodeId, config) => {
@@ -804,10 +718,6 @@ export const useFlowStore = defineStore("flow", () => {
 
 
     // 参数连接相关方法
-    addParameterConnection,
     validateParameterConnection,
-    getParameterConnections,
-    getParameterValue,
-    isParameterConnected,
   };
 });
