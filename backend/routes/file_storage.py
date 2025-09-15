@@ -22,7 +22,9 @@ from datetime import datetime, timedelta
 from flask import Blueprint, request, jsonify
 from werkzeug.utils import secure_filename
 
-from services.minio_service import minio_service
+from services.minio_storage_service import MinIOStorageService
+
+minio_service = MinIOStorageService()
 from utils.response import success_response, error_response
 from utils.auth import require_auth
 
@@ -111,7 +113,7 @@ def upload_file():
             object_name = f"{path}/{file.filename}" if path else file.filename
         # 上传文件到MinIO
         try:
-            result_path = minio_service.upload_file_to_bucket(
+            result_path = minio_service.upload_file(
                 file_data=file,
                 bucket_name=bucket,
                 object_name=object_name,
@@ -154,11 +156,11 @@ def get_download_url(bucket, object_name):
     """
     try:
         # 检查文件是否存在
-        if not minio_service.file_exists_in_bucket(bucket, object_name):
+        if not minio_service.file_exists(bucket, object_name):
             return error_response("文件不存在", 404)
 
         # 生成预签名下载URL
-        download_url = minio_service.get_presigned_url_for_bucket(
+        download_url = minio_service.get_presigned_url(
             bucket_name=bucket, object_name=object_name, expires=timedelta(hours=1)
         )
 
@@ -190,7 +192,7 @@ def get_file_info(bucket, object_name):
     """
     try:
         # 获取文件信息
-        file_info = minio_service.get_file_info_from_bucket(bucket, object_name)
+        file_info = minio_service.get_file_info(bucket, object_name)
 
         return success_response({"fileInfo": file_info})
 
@@ -226,11 +228,11 @@ def delete_file():
             return error_response("缺少path参数", 400)
 
         # 检查文件是否存在
-        if not minio_service.file_exists_in_bucket(bucket, object_name):
+        if not minio_service.file_exists(bucket, object_name):
             return error_response("文件不存在", 404)
 
         # 删除文件
-        minio_service.client.remove_object(bucket_name=bucket, object_name=object_name)
+        minio_service.delete_file(bucket_name=bucket, object_name=object_name)
 
         logger.info(f"文件删除成功: {bucket}/{object_name}")
 

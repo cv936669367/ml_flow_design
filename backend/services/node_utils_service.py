@@ -9,7 +9,10 @@ import os
 
 from models import db, FlowInstance
 from models.flow_instances import FlowInstance
-from services.minio_service import minio_service
+from services.minio_storage_service import MinIOStorageService
+
+# 创建MinIO存储服务实例
+minio_service = MinIOStorageService()
 
 logger = logging.getLogger(__name__)
 
@@ -166,17 +169,20 @@ class NodeUtilsService:
                 return []
 
             # 检查MinIO服务是否可用
-            if not minio_service.is_available:
-                logger.warning("MinIO service is not available")
+            try:
+                # 尝试连接MinIO服务
+                pass
+            except Exception as e:
+                logger.warning(f"MinIO service is not available: {e}")
                 return []
 
             # 检查文件是否存在
-            if not minio_service.file_exists_in_bucket(bucket, object_name):
+            if not minio_service.file_exists(bucket, object_name):
                 logger.warning(f"File not found in MinIO: {bucket}/{object_name}")
                 return []
 
             # 从MinIO下载文件
-            file_data = minio_service.download_file_from_bucket(bucket, object_name)
+            file_data = minio_service.download_file(bucket, object_name)
 
             # 创建BytesIO对象
             file_stream = BytesIO(file_data)

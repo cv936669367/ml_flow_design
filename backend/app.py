@@ -21,7 +21,7 @@ from utils.redis_manager import get_redis_manager
 
 # 配置日志
 logging.basicConfig(
-    level=logging.INFO, format="%(asctime)s - %(name)s - %(levelname)s - %(message)s"
+    level=logging.DEBUG, format="%(asctime)s - %(name)s - %(levelname)s - %(message)s"
 )
 logger = logging.getLogger(__name__)
 
@@ -366,21 +366,13 @@ if __name__ == "__main__":
 
     logger.info(f"启动幻想机器学习低代码流程设计器后端服务...")
     logger.info(f"访问地址: http://localhost:{port}")
-    print(socketio, "socketio")
     # 启动应用
-    # 如果是调试模式，禁用SocketIO以支持断点调试
-    if app.config.get('DEBUG', False):
-        logger.info("调试模式：使用Flask运行以支持断点调试")
-        app.run(host="0.0.0.0", port=port, debug=True)
+    if socketio:
+        socketio.run(
+            app, host="0.0.0.0", port=port, debug=app.config.get("DEBUG", False)
+        )
+
     else:
-        if socketio:
-            # 生产模式：使用SocketIO运行
-            socketio.run(
-                app,
-                host="0.0.0.0",
-                port=port,
-                debug=False
-            )
-        else:
-            # 使用Flask运行
-            app.run(host="0.0.0.0", port=port, debug=False)
+        # 使用Flask运行
+        app.run(host="0.0.0.0", port=port, debug=True)
+        # app.run(host="0.0.0.0", port=port, debug=app.config.get("DEBUG", False))

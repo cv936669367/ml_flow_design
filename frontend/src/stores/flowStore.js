@@ -308,7 +308,7 @@ export const useFlowStore = defineStore("flow", () => {
 
       // 使用流程实例执行
       const result = await flowApi.executeFlowInstance(currentInstanceId.value);
-
+      console.log(result, 'result')
       // 更新执行结果
       if (result.success) {
         // 处理执行结果
@@ -318,7 +318,14 @@ export const useFlowStore = defineStore("flow", () => {
 
           // 订阅WebSocket执行状态更新
           if (wsConnected.value) {
-            wsClient.subscribeFlowExecution(result.data.execution_id);
+            // 使用正确的WebSocket订阅方法
+            wsClient.send({
+              type: "subscribe_flow",
+              payload: {
+                instance_id: currentInstanceId.value,
+                execution_id: result.data.execution_id
+              }
+            });
           }
         }
 
@@ -356,13 +363,6 @@ export const useFlowStore = defineStore("flow", () => {
     console.warn("executeFlow is deprecated, use executeFlowInstance instead");
     if (currentInstanceId.value) {
       return executeFlowInstance();
-    }
-
-    // 如果没有实例ID，使用旧的执行方式
-    const errors = validateFlow();
-    if (errors.length > 0) {
-      ElMessage.error(`流程验证失败: ${errors.join(", ")}`);
-      return false;
     }
 
     isExecuting.value = true;
@@ -556,7 +556,13 @@ export const useFlowStore = defineStore("flow", () => {
   const clearFlow = () => {
     // 断开WebSocket订阅
     if (currentExecutionId.value) {
-      wsClient.unsubscribeFlowExecution(currentExecutionId.value);
+      wsClient.send({
+        type: "unsubscribe_flow",
+        payload: {
+          instance_id: currentInstanceId.value,
+          execution_id: currentExecutionId.value
+        }
+      });
       currentExecutionId.value = null;
     }
 
@@ -598,20 +604,21 @@ export const useFlowStore = defineStore("flow", () => {
   // ========== WebSocket集成 ==========
   // 初始化WebSocket连接
   const initWebSocket = () => {
-    const protocol = window.location.protocol === "https:" ? "wss:" : "ws:";
-    const wsUrl = `${protocol}//${window.location.host}/ws`;
-
+    // 使用环境变量VITE_API_BASE_URL构建Socket.IO URL
+    const apiBaseUrl = import.meta.env.VITE_API_BASE_URL || 'http://localhost:5001';
+    const wsUrl = apiBaseUrl; // Socket.IO客户端会自动处理协议和路径
+    console.log(wsUrl, 'Socket.IO URL')
     wsClient.connect(wsUrl);
 
     // 监听连接状态
-    wsClient.on("connected", () => {
+    wsClient.on("connect", () => {
       wsConnected.value = true;
-      console.log("WebSocket连接成功");
+      console.log("Socket.IO连接成功");
     });
 
-    wsClient.on("disconnected", () => {
+    wsClient.on("disconnect", () => {
       wsConnected.value = false;
-      console.log("WebSocket连接断开");
+      console.log("Socket.IO连接断开");
     });
 
     // 监听节点状态更新
@@ -628,14 +635,60 @@ export const useFlowStore = defineStore("flow", () => {
     });
 
     // 监听流程执行状态更新
-    wsClient.on("flow_execution_update", (data) => {
+    wsClient.on("flow_status_update", (data) => {
       console.log("收到流程执行状态更新:", data);
-      if (data.status === "completed") {
+
+      // 更新执行状态
+      if (data.status === "running") {
+        isExecuting.value = true;
+        if (data.progress !== undefined) {
+          // 可以在这里更新进度条
+          console.log(`流程执行进度: ${data.progress}%`);
+        }
+        if (data.current_node) {
+          console.log(`当前执行节点: ${data.current_node}`);
+        }
+      } else if (data.status === "completed") {
         isExecuting.value = false;
         ElMessage.success("流程执行完成");
-      } else if (data.status === "failed") {
+        // 取消订阅
+        if (currentExecutionId.value) {
+          wsClient.send({
+            type: "unsubscribe_flow",
+            payload: {
+              instance_id: currentInstanceId.value,
+              execution_id: currentExecutionId.value
+            }
+          });
+          currentExecutionId.value = null;
+        }
+      } else if (data.status === "error") {
         isExecuting.value = false;
         ElMessage.error(`流程执行失败: ${data.error || "未知错误"}`);
+        // 取消订阅
+        if (currentExecutionId.value) {
+          wsClient.send({
+            type: "unsubscribe_flow",
+            payload: {
+              instance_id: currentInstanceId.value,
+              execution_id: currentExecutionId.value
+            }
+          });
+          currentExecutionId.value = null;
+        }
+      } else if (data.status === "unlocked") {
+        console.log("流程实例已解锁");
+        // 取消订阅
+        if (currentExecutionId.value) {
+          wsClient.send({
+            type: "unsubscribe_flow",
+            payload: {
+              instance_id: currentInstanceId.value,
+              execution_id: currentExecutionId.value
+            }
+          });
+          currentExecutionId.value = null;
+        }
       }
     });
 
@@ -661,7 +714,13 @@ export const useFlowStore = defineStore("flow", () => {
   // 断开WebSocket连接
   const disconnectWebSocket = () => {
     if (currentExecutionId.value) {
-      wsClient.unsubscribeFlowExecution(currentExecutionId.value);
+      wsClient.send({
+        type: "unsubscribe_flow",
+        payload: {
+          instance_id: currentInstanceId.value,
+          execution_id: currentExecutionId.value
+        }
+      });
     }
     wsClient.close();
     wsConnected.value = false;

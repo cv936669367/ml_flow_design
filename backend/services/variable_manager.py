@@ -990,7 +990,7 @@ class VariableManager:
             if minio_keys and self.minio_storage.is_available:
                 for minio_key in minio_keys:
                     try:
-                        self.minio_storage.delete_object(minio_key)
+                        self.minio_storage.delete_file('ai-instance-files', minio_key)
                     except Exception as e:
                         logger.warning(f"删除MinIO对象失败: {e}")
             

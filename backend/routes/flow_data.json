@@ -1,18 +1,18 @@
 {
     "edges": [
         {
-            "id": "edge_1757749900426_5hdfww3ca",
-            "to": "node_1757749891566_edb9737hr",
-            "from": "node_1757749888882_adc8x2fz3",
+            "id": "edge_1757904316881_kibdbsspb",
+            "to": "node_1757904313281_8272kssy1",
+            "from": "node_1757904204343_2lfotndgn",
             "text": "",
             "toPort": "columns",
             "fromPort": "columns",
             "connectionType": "data"
         },
         {
-            "id": "edge_1757749902596_vwlhsog6z",
-            "to": "node_1757749891566_edb9737hr",
-            "from": "node_1757749888882_adc8x2fz3",
+            "id": "edge_1757904318449_ix19g3j2p",
+            "to": "node_1757904313281_8272kssy1",
+            "from": "node_1757904204343_2lfotndgn",
             "text": "",
             "toPort": "data",
             "fromPort": "data",
@@ -21,15 +21,15 @@
     ],
     "nodes": [
         {
-            "x": -434,
-            "y": -135,
+            "x": -457.03092783505156,
+            "y": -133.5,
             "Fx": 0,
             "Fy": 0,
             "el": {
                 "offsetWidth": 366,
                 "offsetHeight": 364
             },
-            "id": "node_1757749888882_adc8x2fz3",
+            "id": "node_1757904204343_2lfotndgn",
             "lot": {
                 "level": 0,
                 "childs": [],
@@ -58,8 +58,8 @@
                     "file_name": "训练数据.xlsx",
                     "column_row": 1,
                     "sheet_name": "Sheet1",
-                    "object_name": "bea588ca85fa47a4b8bc7ea417c742d6/node_1757749888882_adc8x2fz3/训练数据.xlsx",
-                    "data_start_col": 0,
+                    "object_name": "6f1f0caf03e04766bf707a65e65dd7be/node_1757904204343_2lfotndgn/训练数据.xlsx",
+                    "data_start_col": 2,
                     "data_start_row": 3,
                     "column_name_row": 2
                 },
@@ -97,7 +97,7 @@
                     {
                         "name": "data_start_col",
                         "type": "number",
-                        "value": "0"
+                        "value": "2"
                     },
                     {
                         "name": "data_start_row",
@@ -158,14 +158,43 @@
             "targetNodes": []
         },
         {
-            "x": 3,
-            "y": -28,
-            "id": "node_1757749891566_edb9737hr",
+            "x": -47,
+            "y": -52.470588235294116,
+            "Fx": 0,
+            "Fy": 0,
+            "el": {
+                "offsetWidth": 366,
+                "offsetHeight": 160
+            },
+            "id": "node_1757904313281_8272kssy1",
+            "lot": {
+                "childs": [],
+                "eached": false,
+                "placed": true,
+                "strength": 0
+            },
             "data": {
-                "type": "xy_split",
+                "type": "data_completion",
                 "error": null,
+                "input": [
+                    {
+                        "name": "columns",
+                        "type": 0,
+                        "typeName": "dataframe"
+                    },
+                    {
+                        "name": "data",
+                        "type": 0,
+                        "typeName": "dataframe"
+                    }
+                ],
                 "config": {
-                    "drop_na": false
+                    "method": "mean",
+                    "handle_columns": [
+                        "SXDS_DS1_DSL1_IE21001AJS",
+                        "SXDS_DS1_DSL1_IE21001BJS",
+                        "SXDS_DS1_DSL1_IE21001CJS"
+                    ]
                 },
                 "inputs": [
                     {
@@ -179,25 +208,63 @@
                         "label": "处理列"
                     }
                 ],
-                "result": null,
-                "status": "pending",
-                "outputs": [
+                "output": [
                     {
-                        "name": "x_data",
-                        "type": "dataframe",
-                        "label": "特征数据(X)"
-                    },
-                    {
-                        "name": "y_data",
-                        "type": "dataframe",
-                        "label": "目标数据(Y)"
+                        "name": "data",
+                        "type": 0,
+                        "typeName": "dataframe"
                     }
                 ],
-                "category": "data_process"
+                "result": null,
+                "status": "pending",
+                "options": [
+                    {
+                        "name": "method",
+                        "type": "string",
+                        "value": "mean"
+                    },
+                    {
+                        "name": "handle_columns",
+                        "type": "string",
+                        "value": "SXDS_DS1_DSL1_IE21001AJS,SXDS_DS1_DSL1_IE21001BJS"
+                    }
+                ],
+                "outputs": [
+                    {
+                        "name": "data",
+                        "type": "dataframe",
+                        "label": "处理后数据"
+                    }
+                ],
+                "category": "data_process",
+                "description": ""
             },
-            "text": "X-Y分离",
+            "text": "数据补全",
+            "type": "node",
             "color": "#1890ff",
-            "styleClass": "node-data_process"
+            "fixed": false,
+            "width": 350,
+            "height": "auto",
+            "isHide": false,
+            "isShow": true,
+            "zIndex": 0,
+            "opacity": 1,
+            "dragging": false,
+            "expanded": true,
+            "offset_x": 0,
+            "offset_y": 0,
+            "seeks_id": 3,
+            "selected": false,
+            "targetTo": [],
+            "className": "",
+            "fontColor": "#ffffff",
+            "nodeShape": 1,
+            "invisiable": false,
+            "singleNode": true,
+            "styleClass": "",
+            "targetFrom": [],
+            "disableDrag": false,
+            "targetNodes": []
         }
     ]
 }

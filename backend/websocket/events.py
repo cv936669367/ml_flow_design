@@ -11,7 +11,6 @@ from flask_socketio import SocketIO, emit, join_room, leave_room, disconnect
 from flask import request
 
 from utils.redis_manager import get_redis_manager
-from services.flow_execution_service import FlowExecutionService
 from services.flow_instance_service import FlowInstanceService
 
 logger = logging.getLogger(__name__)
@@ -33,7 +32,6 @@ class WebSocketManager:
         """
         self.socketio = socketio
         self.redis_manager = get_redis_manager()
-        self.execution_service = FlowExecutionService()
         self.instance_service = FlowInstanceService()
         
         # 连接管理
@@ -100,6 +98,13 @@ class WebSocketManager:
                 data: {'instance_id': 'xxx', 'execution_id': 'xxx'}
             """
             session_id = request.sid
+            
+            # 检查data参数是否为空
+            if data is None:
+                logger.error(f"subscribe_flow事件收到空数据: session_id={session_id}")
+                emit('error', {'message': '请求数据为空'})
+                return
+            
             instance_id = data.get('instance_id')
             execution_id = data.get('execution_id')
             
@@ -124,7 +129,7 @@ class WebSocketManager:
             
             # 发送当前状态
             if execution_id:
-                current_status = self.execution_service.get_execution_status(execution_id)
+                current_status = self.redis_manager.get_execution_status(execution_id)
                 if current_status:
                     emit('flow_status_update', current_status)
             
@@ -143,6 +148,13 @@ class WebSocketManager:
                 data: {'instance_id': 'xxx', 'execution_id': 'xxx'}
             """
             session_id = request.sid
+            
+            # 检查data参数是否为空
+            if data is None:
+                logger.error(f"unsubscribe_flow事件收到空数据: session_id={session_id}")
+                emit('error', {'message': '请求数据为空'})
+                return
+            
             instance_id = data.get('instance_id')
             execution_id = data.get('execution_id')
             
@@ -170,6 +182,13 @@ class WebSocketManager:
                 data: {'node_id': 'xxx', 'execution_id': 'xxx'}
             """
             session_id = request.sid
+            
+            # 检查data参数是否为空
+            if data is None:
+                logger.error(f"subscribe_node事件收到空数据: session_id={session_id}")
+                emit('error', {'message': '请求数据为空'})
+                return
+            
             node_id = data.get('node_id')
             execution_id = data.get('execution_id')
             
@@ -207,6 +226,13 @@ class WebSocketManager:
                 data: {'node_id': 'xxx', 'execution_id': 'xxx'}
             """
             session_id = request.sid
+            
+            # 检查data参数是否为空
+            if data is None:
+                logger.error(f"unsubscribe_node事件收到空数据: session_id={session_id}")
+                emit('error', {'message': '请求数据为空'})
+                return
+            
             node_id = data.get('node_id')
             execution_id = data.get('execution_id')
             
@@ -230,13 +256,21 @@ class WebSocketManager:
             Args:
                 data: {'execution_id': 'xxx'}
             """
+            session_id = request.sid
+            
+            # 检查data参数是否为空
+            if data is None:
+                logger.error(f"get_execution_status事件收到空数据: session_id={session_id}")
+                emit('error', {'message': '请求数据为空'})
+                return
+            
             execution_id = data.get('execution_id')
             
             if not execution_id:
                 emit('error', {'message': '缺少execution_id参数'})
                 return
             
-            status = self.execution_service.get_execution_status(execution_id)
+            status = self.redis_manager.get_execution_status(execution_id)
             if status:
                 emit('execution_status_response', status)
             else:
@@ -250,6 +284,14 @@ class WebSocketManager:
             Args:
                 data: {'node_id': 'xxx', 'execution_id': 'xxx'}
             """
+            session_id = request.sid
+            
+            # 检查data参数是否为空
+            if data is None:
+                logger.error(f"get_node_status事件收到空数据: session_id={session_id}")
+                emit('error', {'message': '请求数据为空'})
+                return
+            
             node_id = data.get('node_id')
             execution_id = data.get('execution_id')
             

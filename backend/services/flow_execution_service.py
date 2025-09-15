@@ -11,11 +11,13 @@ from typing import Dict, List, Optional, Any, Tuple
 from datetime import datetime
 from concurrent.futures import ThreadPoolExecutor, Future
 from sqlalchemy.exc import SQLAlchemyError
+from flask import current_app
 
+import pandas as pd
 from models import db, FlowInstance, FlowExecution, NodeExecution
-from models.flow_instances import FlowInstance
 from utils.redis_manager import get_redis_manager
 from .flow_instance_service import FlowInstanceService
+from websocket.events import get_websocket_manager
 
 logger = logging.getLogger(__name__)
 
@@ -36,6 +38,21 @@ class FlowExecutionService:
         self.executor = ThreadPoolExecutor(max_workers=5)  # 线程池
         self.execution_futures = {}  # 执行Future对象
         self._lock = threading.Lock()
+
+        # 保存Flask应用实例的引用，用于在线程中访问应用上下文
+        try:
+            self.app = current_app._get_current_object()
+        except RuntimeError:
+            # 如果当前没有应用上下文，设置为None
+            self.app = None
+            logger.warning("无法获取Flask应用实例，异步执行可能会失败")
+
+        try:
+            self.websocket_manager = get_websocket_manager()
+        except RuntimeError:
+            # WebSocket管理器未初始化时的处理
+            self.websocket_manager = None
+            logger.warning("WebSocket管理器未初始化，将跳过WebSocket广播")
 
     def start_execution(
         self, instance_id: str, clear_previous: bool = True
@@ -98,10 +115,49 @@ class FlowExecutionService:
                         "start_time": datetime.utcnow().isoformat(),
                     },
                 )
+                # 确保Flask应用实例可用
+                if self.app is None:
+                    try:
+                        self.app = current_app._get_current_object()
+                        print(f"重新获取Flask应用实例成功: {self.app}")
+                    except RuntimeError as e:
+                        print(f"重新获取Flask应用实例失败: {e}")
+                        logger.error(f"无法获取Flask应用实例: {e}")
+                        return False, "Flask应用实例不可用，无法执行异步任务", None
+                else:
+                    print(f"Flask应用实例已可用: {self.app}")
+
                 # 提交异步执行任务
                 future = self.executor.submit(self._execute_flow_async, execution_id)
+                print(f"异步任务已提交: {execution_id}, Future: {future}")
+
+                # 调试：检查Future对象状态
+                print(
+                    f"Future状态 - running: {future.running()}, done: {future.done()}, cancelled: {future.cancelled()}"
+                )
+                print(
+                    f"线程池状态 - 活跃线程: {self.executor._threads}, 队列大小: {self.executor._work_queue.qsize()}"
+                )
+
                 with self._lock:
                     self.execution_futures[execution_id] = future
+
+                # 调试：尝试立即检查Future结果（非阻塞）
+                try:
+                    import time
+
+                    time.sleep(0.1)  # 等待一小段时间
+                    print(
+                        f"0.1秒后Future状态 - running: {future.running()}, done: {future.done()}"
+                    )
+                    if future.done():
+                        try:
+                            result = future.result(timeout=0)
+                            print(f"Future执行结果: {result}")
+                        except Exception as e:
+                            print(f"Future执行异常: {e}")
+                except Exception as debug_e:
+                    print(f"调试代码异常: {debug_e}")
 
                 logger.info(f"开始执行流程: {instance_id} -> {execution_id}")
                 return True, "执行已开始", execution_id
@@ -195,156 +251,240 @@ class FlowExecutionService:
         Args:
             execution_id: 执行ID
         """
+        print(f"=== _execute_flow_async 开始执行 - execution_id: {execution_id} ===")
+        print(f"当前线程ID: {threading.current_thread().ident}")
+        print(f"当前线程名称: {threading.current_thread().name}")
+
         try:
-            execution = FlowExecution.query.get(execution_id)
-            if not execution:
-                logger.error(f"执行记录不存在: {execution_id}")
+            print("准备进入Flask应用上下文...")
+            # 检查应用实例是否可用
+            if self.app is None:
+                print("Flask应用实例不可用，无法执行异步任务")
+                logger.error(f"Flask应用实例不可用，无法执行异步任务: {execution_id}")
                 return
 
-            # 开始执行
-            execution.start_execution()
-            db.session.commit()
-
-            # 更新Redis状态
-            self.redis_manager.set_execution_status(
-                execution_id,
-                {
-                    "status": "running",
-                    "progress": 0,
-                    "instance_id": execution.instance_id,
-                    "start_time": execution.start_time.isoformat(),
-                },
-            )
-
-            # 获取执行顺序
-            execution_order = self.instance_service.get_execution_order(
-                execution.instance_id
-            )
-
-            total_nodes = len(execution_order)
-
-            execution.add_log(f"开始执行流程，共 {total_nodes} 个节点")
-
-            # 按顺序执行节点
-            completed_nodes = 0
-            for i, node_id in enumerate(execution_order):
+            # 使用保存的Flask应用实例创建应用上下文
+            with self.app.app_context():
                 try:
-                    # 检查是否被取消
-                    current_status = self.redis_manager.get_execution_status(
-                        execution_id
-                    )
-                    if current_status and current_status.get("status") == "cancelled":
-                        execution.cancel_execution()
-                        db.session.commit()
+                    execution = FlowExecution.query.get(execution_id)
+                    if not execution:
+                        logger.error(f"执行记录不存在: {execution_id}")
                         return
 
-                    # 执行节点
-                    success = self._execute_single_node(execution_id, node_id)
+                    # 开始执行
+                    execution.start_execution()
+                    db.session.commit()
 
-                    if success:
-                        completed_nodes += 1
-                        progress = int((completed_nodes / total_nodes) * 100)
+                    # 更新Redis状态
+                    status_data = {
+                        "status": "running",
+                        "progress": 0,
+                        "instance_id": execution.instance_id,
+                        "start_time": execution.start_time.isoformat(),
+                    }
+                    self.redis_manager.set_execution_status(execution_id, status_data)
 
-                        # 更新进度
-                        execution.update_progress(progress, node_id)
-                        self.redis_manager.set_execution_status(
-                            execution_id,
-                            {
-                                "status": "running",
-                                "progress": progress,
-                                "current_node": node_id,
-                                "instance_id": execution.instance_id,
-                            },
+                    # WebSocket广播：流程开始执行
+                    if self.websocket_manager:
+                        self.websocket_manager.broadcast_flow_status_update(
+                            execution_id, status_data
                         )
 
-                        execution.add_log(
-                            f"节点执行成功: {node_id} ({completed_nodes}/{total_nodes})"
-                        )
-                    else:
-                        # 节点执行失败，终止流程
-                        execution.fail_execution(f"节点 {node_id} 执行失败")
-                        db.session.commit()
+                    # 获取执行顺序
+                    execution_order = self.instance_service.get_execution_order(
+                        execution.instance_id
+                    )
 
-                        self.redis_manager.set_execution_status(
-                            execution_id,
-                            {
+                    total_nodes = len(execution_order)
+
+                    execution.add_log(f"开始执行流程，共 {total_nodes} 个节点")
+
+                    # 按顺序执行节点
+                    completed_nodes = 0
+                    for i, node_id in enumerate(execution_order):
+                        try:
+                            # 检查是否被取消
+                            current_status = self.redis_manager.get_execution_status(
+                                execution_id
+                            )
+                            if (
+                                current_status
+                                and current_status.get("status") == "cancelled"
+                            ):
+                                execution.cancel_execution()
+                                db.session.commit()
+                                return
+
+                            # 执行节点
+                            success, message = self._execute_single_node(
+                                execution_id, node_id
+                            )
+
+                            if success:
+                                completed_nodes += 1
+                                progress = int((completed_nodes / total_nodes) * 100)
+
+                                # 更新进度
+                                execution.update_progress(progress, node_id)
+                                progress_data = {
+                                    "status": "running",
+                                    "progress": progress,
+                                    "current_node": node_id,
+                                    "instance_id": execution.instance_id,
+                                }
+                                self.redis_manager.set_execution_status(
+                                    execution_id, progress_data
+                                )
+
+                                # WebSocket广播：进度更新
+                                if self.websocket_manager:
+                                    self.websocket_manager.broadcast_flow_status_update(
+                                        execution_id, progress_data
+                                    )
+
+                                execution.add_log(
+                                    f"节点执行成功: {node_id} ({completed_nodes}/{total_nodes})"
+                                )
+                            else:
+                                # 节点执行失败，终止流程
+                                execution.fail_execution(
+                                    f"节点 {node_id} 执行失败: {message}"
+                                )
+                                db.session.commit()
+
+                                error_data = {
+                                    "status": "error",
+                                    "progress": int(
+                                        (completed_nodes / total_nodes) * 100
+                                    ),
+                                    "current_node": node_id,
+                                    "instance_id": execution.instance_id,
+                                    "error": f"节点 {node_id} 执行失败: {message}",
+                                }
+                                self.redis_manager.set_execution_status(
+                                    execution_id, error_data
+                                )
+
+                                # WebSocket广播：执行失败
+                                if self.websocket_manager:
+                                    self.websocket_manager.broadcast_flow_status_update(
+                                        execution_id, error_data
+                                    )
+                                return
+
+                        except Exception as e:
+                            logger.error(f"执行节点失败 {node_id}: {str(e)}")
+                            execution.fail_execution(
+                                f"节点 {node_id} 执行异常: {str(e)}"
+                            )
+                            db.session.commit()
+
+                            exception_data = {
                                 "status": "error",
                                 "progress": int((completed_nodes / total_nodes) * 100),
                                 "current_node": node_id,
                                 "instance_id": execution.instance_id,
-                                "error": f"节点 {node_id} 执行失败",
-                            },
+                                "error": str(e),
+                            }
+                            self.redis_manager.set_execution_status(
+                                execution_id, exception_data
+                            )
+
+                            # WebSocket广播：执行异常
+                            if self.websocket_manager:
+                                self.websocket_manager.broadcast_flow_status_update(
+                                    execution_id, exception_data
+                                )
+                            return
+
+                    # 执行完成
+                    execution.complete_execution()
+                    db.session.commit()
+
+                    completed_data = {
+                        "status": "completed",
+                        "progress": 100,
+                        "instance_id": execution.instance_id,
+                        "end_time": execution.end_time.isoformat(),
+                    }
+                    self.redis_manager.set_execution_status(
+                        execution_id, completed_data
+                    )
+
+                    # WebSocket广播：执行完成
+                    if self.websocket_manager:
+                        self.websocket_manager.broadcast_flow_status_update(
+                            execution_id, completed_data
                         )
-                        return
+
+                    execution.add_log("流程执行完成")
+                    logger.info(f"流程执行完成: {execution_id}")
 
                 except Exception as e:
-                    logger.error(f"执行节点失败 {node_id}: {str(e)}")
-                    execution.fail_execution(f"节点 {node_id} 执行异常: {str(e)}")
-                    db.session.commit()
+                    logger.error(f"流程执行异常: {str(e)}")
+                    try:
+                        execution = FlowExecution.query.get(execution_id)
+                        if execution:
+                            execution.fail_execution(f"流程执行异常: {str(e)}")
+                            db.session.commit()
 
-                    self.redis_manager.set_execution_status(
-                        execution_id,
-                        {
-                            "status": "error",
-                            "progress": int((completed_nodes / total_nodes) * 100),
-                            "current_node": node_id,
-                            "instance_id": execution.instance_id,
-                            "error": str(e),
-                        },
-                    )
-                    return
+                            flow_error_data = {
+                                "status": "error",
+                                "instance_id": execution.instance_id,
+                                "error": str(e),
+                            }
+                            self.redis_manager.set_execution_status(
+                                execution_id, flow_error_data
+                            )
 
-            # 执行完成
-            execution.complete_execution()
-            db.session.commit()
+                            # WebSocket广播：流程执行异常
+                            if self.websocket_manager:
+                                self.websocket_manager.broadcast_flow_status_update(
+                                    execution_id, flow_error_data
+                                )
+                    except Exception:
+                        pass
+                finally:
+                    # 解锁流程实例
+                    try:
+                        execution = FlowExecution.query.get(execution_id)
+                        if execution:
+                            self.instance_service.unlock_instance(
+                                execution.instance_id, execution_id
+                            )
 
-            self.redis_manager.set_execution_status(
-                execution_id,
-                {
-                    "status": "completed",
-                    "progress": 100,
-                    "instance_id": execution.instance_id,
-                    "end_time": execution.end_time.isoformat(),
-                },
+                            # WebSocket广播：实例解锁
+                            if self.websocket_manager:
+                                unlock_data = {
+                                    "status": "unlocked",
+                                    "instance_id": execution.instance_id,
+                                    "execution_id": execution_id,
+                                    "message": "流程实例已解锁",
+                                }
+                                self.websocket_manager.broadcast_flow_status_update(
+                                    execution_id, unlock_data
+                                )
+                    except Exception:
+                        pass
+        except Exception as outer_e:
+            print(
+                f"=== _execute_flow_async 外层异常捕获 - execution_id: {execution_id} ==="
             )
+            print(f"异常类型: {type(outer_e).__name__}")
+            print(f"异常信息: {str(outer_e)}")
+            import traceback
 
-            execution.add_log("流程执行完成")
-            logger.info(f"流程执行完成: {execution_id}")
-
-        except Exception as e:
-            logger.error(f"流程执行异常: {str(e)}")
-            try:
-                execution = FlowExecution.query.get(execution_id)
-                if execution:
-                    execution.fail_execution(f"流程执行异常: {str(e)}")
-                    db.session.commit()
-
-                    self.redis_manager.set_execution_status(
-                        execution_id,
-                        {
-                            "status": "error",
-                            "instance_id": execution.instance_id,
-                            "error": str(e),
-                        },
-                    )
-            except Exception:
-                pass
+            print(f"异常堆栈: {traceback.format_exc()}")
+            logger.error(f"_execute_flow_async 执行失败: {str(outer_e)}")
         finally:
-            # 解锁流程实例
-            try:
-                execution = FlowExecution.query.get(execution_id)
-                if execution:
-                    self.instance_service.unlock_instance(
-                        execution.instance_id, execution_id
-                    )
-            except Exception:
-                pass
-
+            print(
+                f"=== _execute_flow_async 执行结束 - execution_id: {execution_id} ==="
+            )
             # 清理Future对象
             with self._lock:
                 self.execution_futures.pop(execution_id, None)
 
-    def _execute_single_node(self, execution_id: str, node_id: str) -> bool:
+    def _execute_single_node(self, execution_id: str, node_id: str) -> Tuple[bool, str]:
         """
         执行单个节点
 
@@ -361,10 +501,14 @@ class FlowExecutionService:
         lock_key = f"node_execution:{execution_id}:{node_id}"
 
         try:
+            print("xxxxxxxxxxx12312312312")
             # 尝试获取节点执行锁（防止重复执行）
             if not self.redis_manager.acquire_lock(lock_key, execution_id, timeout=300):
                 logger.warning(f"节点 {node_id} 正在执行中或已执行完成，跳过重复执行")
-                return True  # 返回True表示不需要重复执行
+                return (
+                    True,
+                    "节点已在执行中或已完成，跳过重复执行",
+                )  # 返回True表示不需要重复执行
 
             try:
                 # 获取节点执行记录
@@ -374,62 +518,94 @@ class FlowExecutionService:
 
                 if not node_execution:
                     logger.error(f"节点执行记录不存在: {node_id}")
-                    return False
+                    return False, f"节点执行记录不存在: {node_id}"
 
                 # 检查节点是否已经执行过
                 if node_execution.node_status == "success":
                     logger.debug(f"节点 {node_id} 已执行成功，跳过重复执行")
-                    return True
+                    return True, "节点已执行成功，跳过重复执行"
 
                 # 获取节点信息
                 execution = FlowExecution.query.get(execution_id)
                 if not execution:
                     logger.error(f"执行记录不存在: {execution_id}")
-                    return False
+                    return False, f"执行记录不存在: {execution_id}"
 
                 instance = FlowInstance.query.get(execution.instance_id)
                 if not instance or not instance.flow_data:
                     logger.error(f"流程实例不存在或无数据: {execution.instance_id}")
-                    return False
+                    return False, f"流程实例不存在或无数据: {execution.instance_id}"
 
                 # 从flow_data中查找节点
                 nodes = instance.flow_data.get("nodes", [])
                 node = next((n for n in nodes if n["id"] == node_id), None)
+                node_data = node["data"]
                 if not node:
                     logger.error(f"节点不存在: {node_id}")
-                    return False
+                    return False, f"节点不存在: {node_id}"
 
                 # 检查节点依赖
                 if not self._check_node_dependencies(execution_id, node_id):
                     logger.debug(f"节点依赖未满足: {node_id}")
-                    return False
+                    return False, f"节点依赖未满足: {node_id}"
 
                 # 开始执行节点
                 input_data = self._resolve_node_inputs(execution_id, node_id)
                 node_execution.start_execution(input_data)
-
                 # 更新Redis状态
+                node_running_data = {
+                    "status": "running",
+                    "start_time": node_execution.start_time.isoformat(),
+                    "node_type": node["data"]["type"],
+                    "label": node.get("text", node["data"]["type"]),
+                }
                 self.redis_manager.set_node_status(
-                    node_id,
-                    execution_id,
-                    {
-                        "status": "running",
-                        "start_time": node_execution.start_time.isoformat(),
-                        "node_type": node.node_type,
-                        "label": node.label,
-                    },
+                    node_id, execution_id, node_running_data
                 )
 
-                node_execution.add_log(f"开始执行节点: {node.label} ({node.node_type})")
-                logger.info(f"开始执行节点: {node_id} ({node.label})")
+                # WebSocket广播：节点开始执行
+                if self.websocket_manager:
+                    self.websocket_manager.broadcast_node_status_update(
+                        node_id, execution_id, node_running_data
+                    )
+                node_execution.add_log(
+                    f"开始执行节点: {node.get('text', node['data']['type'])} ({node_data['type']})"
+                )
+                logger.info(
+                    f"开始执行节点: {node_id} ({node.get('text', node['data']['type'])})"
+                )
 
                 # 调用节点执行引擎执行具体逻辑
                 from services.node_execution_engine import get_node_execution_engine
 
                 engine = get_node_execution_engine()
-
+                
+                # 从node对象中提取参数
+                node_type = node["data"]["type"]
+                node_label = node.get("text", node_type)
+                
+                # 获取配置数据并进行类型检查
+                node_config = node["data"].get("config", {})
+                node_options = node["data"].get("options", {})
+                
+                # 类型检查和日志记录
+                logger.debug(f"节点 {node_id} 配置数据类型: config={type(node_config)}, options={type(node_options)}")
+                
+                # 确保都是字典类型才进行合并
+                if not isinstance(node_config, dict):
+                    logger.warning(f"节点 {node_id} 的config不是字典类型: {type(node_config)}, 使用空字典")
+                    node_config = {}
+                    
+                if not isinstance(node_options, dict):
+                    logger.warning(f"节点 {node_id} 的options不是字典类型: {type(node_options)}, 使用空字典")
+                    node_options = {}
+                
+                # 安全合并配置，config优先级更高
+                merged_options = {**node_options, **node_config}
+                logger.debug(f"节点 {node_id} 合并后的配置: {merged_options}")
+                
                 success, message, output_data = engine.execute_node(
-                    node, execution_id, input_data
+                    node_id, node_type, node_label, input_data, merged_options
                 )
 
                 if success:
@@ -438,27 +614,47 @@ class FlowExecutionService:
                     db.session.commit()
 
                     # 保存输出到Redis变量池
+                    logger.debug(f"节点 {node_id} 输出数据类型和键: {type(output_data)}, 键: {list(output_data.keys()) if isinstance(output_data, dict) else 'N/A'}")
+                    # 记录每个输出端口的数据类型
+                    if isinstance(output_data, dict):
+                        for key, value in output_data.items():
+                            logger.debug(f"节点 {node_id} 输出端口 {key}: 类型={type(value)}, 是否DataFrame={isinstance(value, pd.DataFrame)}")
+                            if isinstance(value, dict) and 'bucket' in value and 'object_name' in value:
+                                logger.debug(f"节点 {node_id} 输出端口 {key}: MinIO引用 -> {value['object_name']}")
+                    
                     self.redis_manager.set_node_variables(
                         execution_id, node_id, output_data
                     )
 
                     # 更新Redis状态
-                    self.redis_manager.set_node_status(
-                        node_id,
-                        execution_id,
-                        {
+                    node_success_data = {
                             "status": "success",
                             "start_time": node_execution.start_time.isoformat(),
                             "end_time": node_execution.end_time.isoformat(),
-                            "node_type": node.node_type,
-                            "label": node.label,
+                            "node_type": node["data"]["type"],
+                            "label": node.get("text", node["data"]["type"]),
                             "output": output_data,
-                        },
+                        }
+                    self.redis_manager.set_node_status(
+                        node_id, execution_id, node_success_data
                     )
 
-                    node_execution.add_log(f"节点执行成功: {node.label}")
-                    logger.info(f"节点执行成功: {node_id} ({node.label})")
-                    return True
+                    # WebSocket广播：节点执行成功
+                    if self.websocket_manager:
+                        self.websocket_manager.broadcast_node_status_update(
+                            node_id, execution_id, node_success_data
+                        )
+
+                    node_execution.add_log(
+                        f"节点执行成功: {node.get('text', node['data']['type'])}"
+                    )
+                    logger.info(
+                        f"节点执行成功: {node_id} ({node.get('text', node['data']['type'])})"
+                    )
+                    return (
+                        True,
+                        f"节点执行成功: {node.get('text', node['data']['type'])}",
+                    )
 
                 else:
                     # 执行失败
@@ -466,13 +662,20 @@ class FlowExecutionService:
                     db.session.commit()
 
                     # 更新Redis状态
+                    node_error_data = {"status": "error", "error": message}
                     self.redis_manager.set_node_status(
-                        node_id, execution_id, {"status": "error", "error": message}
+                        node_id, execution_id, node_error_data
                     )
 
-                    node_execution.add_log(f"节点执行失败: {message}")
-                    logger.error(f"节点执行失败: {node_id} - {message}")
-                    return False
+                    # WebSocket广播：节点执行失败
+                    if self.websocket_manager:
+                        self.websocket_manager.broadcast_node_status_update(
+                            node_id, execution_id, node_error_data
+                        )
+
+                    node_execution.add_log(f"{message}")
+                    logger.error(f"{node_id} - {message}")
+                    return False, f"{message}"
 
             finally:
                 # 释放节点执行锁
@@ -495,13 +698,20 @@ class FlowExecutionService:
                     db.session.commit()
 
                     # 更新Redis状态
+                    node_exception_data = {"status": "error", "error": str(e)}
                     self.redis_manager.set_node_status(
-                        node_id, execution_id, {"status": "error", "error": str(e)}
+                        node_id, execution_id, node_exception_data
                     )
+
+                    # WebSocket广播：节点执行异常
+                    if self.websocket_manager:
+                        self.websocket_manager.broadcast_node_status_update(
+                            node_id, execution_id, node_exception_data
+                        )
             except Exception:
                 pass
 
-            return False
+            return False, f"节点执行异常: {str(e)}"
 
     def _check_node_dependencies(self, execution_id: str, node_id: str) -> bool:
         """
@@ -618,10 +828,16 @@ class FlowExecutionService:
                     source_output = self.redis_manager.get_node_variables(
                         execution_id, edge.get("from")
                     )
+                    
+                    logger.debug(f"节点 {node_id} 从源节点 {edge.get('from')} 获取的输出数据: {type(source_output)}, 键: {list(source_output.keys()) if isinstance(source_output, dict) else 'N/A'}")
 
                     source_port = edge.get("fromPort")
                     if source_output and source_port in source_output:
-                        input_data[target_port] = source_output[source_port]
+                        source_data = source_output[source_port]
+                        logger.debug(f"节点 {node_id} 获取输入 {target_port} 来自 {edge.get('from')}.{source_port}, 数据类型: {type(source_data)}")
+                        if isinstance(source_data, dict) and 'bucket' in source_data and 'object_name' in source_data:
+                            logger.debug(f"节点 {node_id} 输入端口 {target_port}: 接收到MinIO引用 -> {source_data['object_name']}")
+                        input_data[target_port] = source_data
                         logger.debug(
                             f"节点 {node_id} 获取输入 {target_port} 来自 {edge.get('from')}.{source_port}"
                         )
@@ -796,7 +1012,8 @@ class FlowExecutionService:
             output_data = {
                 "result": f"单节点执行结果: {node.label}",
                 "timestamp": datetime.utcnow().isoformat(),
-                "node_type": node.node_type,
+                "node_type": node["data"]["type"],
+                "label": node.get("text", node["data"]["type"]),
                 "execution_type": "single",
             }
 

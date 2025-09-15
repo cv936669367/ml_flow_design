@@ -1,0 +1,700 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""
+数据处理节点执行器
+
+处理各种数据处理节点，包括数据清洗、数据补全、特征工程等。
+"""
+
+import pandas as pd
+import numpy as np
+from sklearn.preprocessing import StandardScaler, MinMaxScaler, RobustScaler
+from sklearn.model_selection import train_test_split
+from sklearn.impute import SimpleImputer, KNNImputer
+import logging
+from typing import Dict, Any, Tuple, List
+from datetime import datetime
+
+from .base_executor import BaseNodeExecutor
+
+logger = logging.getLogger(__name__)
+
+
+class DataProcessingExecutor(BaseNodeExecutor):
+    """
+    数据处理节点执行器
+    
+    支持的节点类型：
+    - data_completion: 数据补全
+    - data_cleaning: 数据清洗
+    - feature_engineering: 特征工程
+    - data_normalization: 数据标准化
+    - train_test_split: 训练测试集分割
+    - xy_split: X-Y分离
+    - data_sampling: 数据采样
+    """
+    
+    def execute(self, input_data: Dict[str, Any]) -> Tuple[bool, str, Dict[str, Any]]:
+        """
+        执行数据处理节点
+        
+        Args:
+            input_data: 输入数据
+            
+        Returns:
+            (是否成功, 消息, 输出数据)
+        """
+        try:
+            self.log(f"开始执行数据处理节点: {self.node_label} ({self.node_type})")
+            
+            # 准备输入数据（从MinIO加载大型对象）
+            prepared_input = self.prepare_inputs(input_data)
+            
+            # 验证输入
+            is_valid, errors = self.validate_inputs(prepared_input)
+            if not is_valid:
+                return False, f"输入验证失败: {'; '.join(errors)}", {}
+            
+            # 根据节点类型执行相应的处理逻辑
+            if self.node_type == 'data_completion':
+                return self._execute_data_completion(prepared_input)
+            elif self.node_type == 'data_cleaning':
+                return self._execute_data_cleaning(prepared_input)
+            elif self.node_type == 'feature_engineering':
+                return self._execute_feature_engineering(prepared_input)
+            elif self.node_type == 'data_normalization':
+                return self._execute_data_normalization(prepared_input)
+            elif self.node_type == 'train_test_split':
+                return self._execute_train_test_split(prepared_input)
+            elif self.node_type == 'xy_split':
+                return self._execute_xy_split(prepared_input)
+            elif self.node_type == 'data_sampling':
+                return self._execute_data_sampling(prepared_input)
+            else:
+                return False, f"不支持的数据处理类型: {self.node_type}", {}
+                
+        except Exception as e:
+            error_msg = f"数据处理执行失败: {str(e)}"
+            self.log(error_msg, "error")
+            return False, error_msg, {}
+    
+    def _execute_data_completion(self, input_data: Dict[str, Any]) -> Tuple[bool, str, Dict[str, Any]]:
+        """
+        执行数据补全
+        """
+        try:
+            # 添加详细的调试日志
+            self.log(f"=== 数据补全节点开始执行 ===")
+            self.log(f"节点ID: {self.node_id}, 节点类型: {self.node_type}, 节点标签: {self.node_label}")
+            self.log(f"原始输入数据类型: {type(input_data)}")
+            self.log(f"原始输入数据键: {list(input_data.keys()) if isinstance(input_data, dict) else 'N/A'}")
+            
+            # 详细检查每个输入键的数据类型
+            if isinstance(input_data, dict):
+                for key, value in input_data.items():
+                    self.log(f"输入键 '{key}': 类型={type(value)}, 是否DataFrame={isinstance(value, pd.DataFrame)}")
+                    if isinstance(value, dict) and 'bucket' in value and 'object_name' in value:
+                        self.log(f"输入键 '{key}': MinIO引用 -> {value['object_name']}")
+            
+            # 获取输入数据
+            df = input_data.get('data')
+            if df is None:
+                self.log(f"缺少'data'键，可用键: {list(input_data.keys())}")
+                return False, "缺少输入数据", {}
+            
+            self.log(f"获取到的数据类型: {type(df)}")
+            
+            if not isinstance(df, pd.DataFrame):
+                # 检查是否是MinIO引用
+                if isinstance(df, dict) and 'bucket' in df and 'object_name' in df:
+                    self.log(f"检测到MinIO引用，但prepare_inputs应该已经加载了DataFrame")
+                    self.log(f"MinIO引用内容: {df}")
+                
+                # 尝试从其他可能的键获取DataFrame
+                for key, value in input_data.items():
+                    if isinstance(value, pd.DataFrame):
+                        self.log(f"在键'{key}'中找到DataFrame，使用该数据")
+                        df = value
+                        break
+                else:
+                    self.log(f"输入数据类型错误: {type(df)}, 期望: DataFrame")
+                    self.log(f"详细错误信息: 所有输入键的数据类型都不是DataFrame")
+                    return False, "输入数据必须是DataFrame", {}
+            
+            # 获取配置参数
+            method = self.get_config_value('method', 'mean')
+            handle_columns_config = self.get_config_value('handle_columns', '')
+            
+            # 解析处理列 - 支持字符串和列表两种格式
+            if handle_columns_config:
+                if isinstance(handle_columns_config, list):
+                    # 如果是列表，直接使用
+                    handle_columns = handle_columns_config
+                elif isinstance(handle_columns_config, str):
+                    # 如果是字符串，按逗号分割
+                    handle_columns = [col.strip() for col in handle_columns_config.split(',')]
+                else:
+                    # 其他类型，转换为字符串再处理
+                    handle_columns = [col.strip() for col in str(handle_columns_config).split(',')]
+                
+                # 过滤存在的列
+                handle_columns = [col for col in handle_columns if col in df.columns]
+                self.log(f"配置的处理列: {handle_columns_config}, 解析后: {handle_columns}")
+            else:
+                # 如果没有指定列，处理所有数值列
+                handle_columns = df.select_dtypes(include=[np.number]).columns.tolist()
+                self.log(f"未指定处理列，自动选择数值列: {handle_columns}")
+            
+            if not handle_columns:
+                return False, "没有找到需要处理的列", {}
+            
+            self.log(f"开始数据补全，方法: {method}，处理列: {handle_columns}")
+            
+            # 创建副本避免修改原数据
+            result_df = df.copy()
+            
+            # 根据方法进行数据补全
+            if method == 'mean':
+                imputer = SimpleImputer(strategy='mean')
+            elif method == 'median':
+                imputer = SimpleImputer(strategy='median')
+            elif method == 'mode':
+                imputer = SimpleImputer(strategy='most_frequent')
+            elif method == 'constant':
+                fill_value = self.get_config_value('fill_value', 0)
+                imputer = SimpleImputer(strategy='constant', fill_value=fill_value)
+            elif method == 'knn':
+                n_neighbors = self.get_config_value('n_neighbors', 5)
+                imputer = KNNImputer(n_neighbors=n_neighbors)
+            else:
+                return False, f"不支持的补全方法: {method}", {}
+            
+            # 执行补全
+            result_df[handle_columns] = imputer.fit_transform(result_df[handle_columns])
+            
+            # 统计补全信息
+            missing_before = df[handle_columns].isnull().sum().sum()
+            missing_after = result_df[handle_columns].isnull().sum().sum()
+            filled_count = missing_before - missing_after
+            
+            self.log(f"数据补全完成，填充了{filled_count}个缺失值")
+            
+            # 准备输出数据
+            output_data = {
+                'data': result_df,
+                'columns': list(result_df.columns),
+                'shape': list(result_df.shape),
+                'dtypes': {col: str(dtype) for col, dtype in result_df.dtypes.items()},
+                'completion_info': {
+                    'method': method,
+                    'handle_columns': handle_columns,
+                    'missing_before': int(missing_before),
+                    'missing_after': int(missing_after),
+                    'filled_count': int(filled_count),
+                    'process_time': datetime.now().isoformat()
+                }
+            }
+            
+            # 保存输出数据
+            saved_output = self.save_outputs(output_data)
+            
+            return True, f"数据补全成功，填充了{filled_count}个缺失值", saved_output
+            
+        except Exception as e:
+            error_msg = f"数据补全失败: {str(e)}"
+            self.log(error_msg, "error")
+            return False, error_msg, {}
+    
+    def _execute_data_cleaning(self, input_data: Dict[str, Any]) -> Tuple[bool, str, Dict[str, Any]]:
+        """
+        执行数据清洗
+        """
+        try:
+            # 获取输入数据
+            df = input_data.get('data')
+            if df is None:
+                return False, "缺少输入数据", {}
+            
+            if not isinstance(df, pd.DataFrame):
+                return False, "输入数据必须是DataFrame", {}
+            
+            # 获取配置参数
+            remove_duplicates = self.get_config_value('remove_duplicates', True)
+            handle_missing = self.get_config_value('handle_missing', 'drop')
+            remove_outliers = self.get_config_value('remove_outliers', False)
+            outlier_method = self.get_config_value('outlier_method', 'iqr')
+            
+            self.log(f"开始数据清洗，原始数据: {df.shape[0]}行 × {df.shape[1]}列")
+            
+            # 创建副本
+            result_df = df.copy()
+            original_rows = len(result_df)
+            
+            # 1. 处理重复值
+            if remove_duplicates:
+                before_dup = len(result_df)
+                result_df = result_df.drop_duplicates()
+                after_dup = len(result_df)
+                self.log(f"删除重复行: {before_dup - after_dup}行")
+            
+            # 2. 处理缺失值
+            if handle_missing == 'drop':
+                before_na = len(result_df)
+                result_df = result_df.dropna()
+                after_na = len(result_df)
+                self.log(f"删除缺失值行: {before_na - after_na}行")
+            elif handle_missing == 'drop_columns':
+                before_cols = len(result_df.columns)
+                result_df = result_df.dropna(axis=1)
+                after_cols = len(result_df.columns)
+                self.log(f"删除缺失值列: {before_cols - after_cols}列")
+            
+            # 3. 处理异常值
+            if remove_outliers:
+                numeric_columns = result_df.select_dtypes(include=[np.number]).columns
+                before_outlier = len(result_df)
+                
+                if outlier_method == 'iqr':
+                    # 使用IQR方法检测异常值
+                    for col in numeric_columns:
+                        Q1 = result_df[col].quantile(0.25)
+                        Q3 = result_df[col].quantile(0.75)
+                        IQR = Q3 - Q1
+                        lower_bound = Q1 - 1.5 * IQR
+                        upper_bound = Q3 + 1.5 * IQR
+                        result_df = result_df[(result_df[col] >= lower_bound) & (result_df[col] <= upper_bound)]
+                
+                elif outlier_method == 'zscore':
+                    # 使用Z-score方法检测异常值
+                    from scipy import stats
+                    for col in numeric_columns:
+                        z_scores = np.abs(stats.zscore(result_df[col]))
+                        result_df = result_df[z_scores < 3]
+                
+                after_outlier = len(result_df)
+                self.log(f"删除异常值行: {before_outlier - after_outlier}行")
+            
+            # 重置索引
+            result_df = result_df.reset_index(drop=True)
+            
+            cleaned_rows = len(result_df)
+            self.log(f"数据清洗完成: {original_rows}行 -> {cleaned_rows}行")
+            
+            # 准备输出数据
+            output_data = {
+                'data': result_df,
+                'columns': list(result_df.columns),
+                'shape': list(result_df.shape),
+                'dtypes': {col: str(dtype) for col, dtype in result_df.dtypes.items()},
+                'cleaning_info': {
+                    'original_rows': original_rows,
+                    'cleaned_rows': cleaned_rows,
+                    'removed_rows': original_rows - cleaned_rows,
+                    'remove_duplicates': remove_duplicates,
+                    'handle_missing': handle_missing,
+                    'remove_outliers': remove_outliers,
+                    'outlier_method': outlier_method if remove_outliers else None,
+                    'process_time': datetime.now().isoformat()
+                }
+            }
+            
+            # 保存输出数据
+            saved_output = self.save_outputs(output_data)
+            
+            return True, f"数据清洗成功，从{original_rows}行清洗为{cleaned_rows}行", saved_output
+            
+        except Exception as e:
+            error_msg = f"数据清洗失败: {str(e)}"
+            self.log(error_msg, "error")
+            return False, error_msg, {}
+    
+    def _execute_data_normalization(self, input_data: Dict[str, Any]) -> Tuple[bool, str, Dict[str, Any]]:
+        """
+        执行数据标准化
+        """
+        try:
+            # 获取输入数据
+            df = input_data.get('data')
+            if df is None:
+                return False, "缺少输入数据", {}
+            
+            if not isinstance(df, pd.DataFrame):
+                return False, "输入数据必须是DataFrame", {}
+            
+            # 获取配置参数
+            method = self.get_config_value('method', 'zscore')
+            columns_str = self.get_config_value('columns', '')
+            
+            # 解析处理列
+            if columns_str:
+                columns = [col.strip() for col in columns_str.split(',')]
+                columns = [col for col in columns if col in df.columns]
+            else:
+                # 默认处理所有数值列
+                columns = df.select_dtypes(include=[np.number]).columns.tolist()
+            
+            if not columns:
+                return False, "没有找到需要标准化的数值列", {}
+            
+            self.log(f"开始数据标准化，方法: {method}，处理列: {columns}")
+            
+            # 创建副本
+            result_df = df.copy()
+            
+            # 根据方法创建标准化器
+            if method == 'zscore':
+                scaler = StandardScaler()
+            elif method == 'minmax':
+                feature_range_str = self.get_config_value('feature_range', '0,1')
+                try:
+                    min_val, max_val = map(float, feature_range_str.split(','))
+                    scaler = MinMaxScaler(feature_range=(min_val, max_val))
+                except:
+                    scaler = MinMaxScaler(feature_range=(0, 1))
+            elif method == 'robust':
+                scaler = RobustScaler()
+            else:
+                return False, f"不支持的标准化方法: {method}", {}
+            
+            # 执行标准化
+            result_df[columns] = scaler.fit_transform(result_df[columns])
+            
+            self.log(f"数据标准化完成，处理了{len(columns)}列")
+            
+            # 准备输出数据
+            output_data = {
+                'data': result_df,
+                'scaler': scaler,  # 保存标准化器供后续使用
+                'columns': list(result_df.columns),
+                'shape': list(result_df.shape),
+                'dtypes': {col: str(dtype) for col, dtype in result_df.dtypes.items()},
+                'normalization_info': {
+                    'method': method,
+                    'normalized_columns': columns,
+                    'scaler_type': type(scaler).__name__,
+                    'process_time': datetime.now().isoformat()
+                }
+            }
+            
+            # 保存输出数据
+            saved_output = self.save_outputs(output_data)
+            
+            return True, f"数据标准化成功，处理了{len(columns)}列", saved_output
+            
+        except Exception as e:
+            error_msg = f"数据标准化失败: {str(e)}"
+            self.log(error_msg, "error")
+            return False, error_msg, {}
+    
+    def _execute_train_test_split(self, input_data: Dict[str, Any]) -> Tuple[bool, str, Dict[str, Any]]:
+        """
+        执行训练测试集分割
+        """
+        try:
+            # 获取输入数据
+            df = input_data.get('data')
+            if df is None:
+                return False, "缺少输入数据", {}
+            
+            if not isinstance(df, pd.DataFrame):
+                return False, "输入数据必须是DataFrame", {}
+            
+            # 获取配置参数
+            test_size = float(self.get_config_value('test_size', 0.2))
+            random_state = self.get_config_value('random_state', 42)
+            stratify_column = self.get_config_value('stratify_column', '')
+            
+            self.log(f"开始训练测试集分割，测试集比例: {test_size}")
+            
+            # 准备分层参数
+            stratify = None
+            if stratify_column and stratify_column in df.columns:
+                stratify = df[stratify_column]
+            
+            # 执行分割
+            train_df, test_df = train_test_split(
+                df,
+                test_size=test_size,
+                random_state=int(random_state) if random_state else None,
+                stratify=stratify
+            )
+            
+            # 重置索引
+            train_df = train_df.reset_index(drop=True)
+            test_df = test_df.reset_index(drop=True)
+            
+            self.log(f"训练测试集分割完成: 训练集{len(train_df)}行，测试集{len(test_df)}行")
+            
+            # 准备输出数据
+            output_data = {
+                'train_data': train_df,
+                'test_data': test_df,
+                'split_info': {
+                    'test_size': test_size,
+                    'random_state': random_state,
+                    'stratify_column': stratify_column,
+                    'train_rows': len(train_df),
+                    'test_rows': len(test_df),
+                    'total_rows': len(df),
+                    'process_time': datetime.now().isoformat()
+                }
+            }
+            
+            # 保存输出数据
+            saved_output = self.save_outputs(output_data)
+            
+            return True, f"训练测试集分割成功: 训练集{len(train_df)}行，测试集{len(test_df)}行", saved_output
+            
+        except Exception as e:
+            error_msg = f"训练测试集分割失败: {str(e)}"
+            self.log(error_msg, "error")
+            return False, error_msg, {}
+    
+    def _execute_xy_split(self, input_data: Dict[str, Any]) -> Tuple[bool, str, Dict[str, Any]]:
+        """
+        执行X-Y分离
+        """
+        try:
+            # 获取输入数据
+            df = input_data.get('data')
+            if df is None:
+                return False, "缺少输入数据", {}
+            
+            if not isinstance(df, pd.DataFrame):
+                return False, "输入数据必须是DataFrame", {}
+            
+            # 获取配置参数
+            target_columns_str = self.get_config_value('target_columns', '')
+            feature_columns_str = self.get_config_value('feature_columns', '')
+            drop_na = self.get_config_value('drop_na', False)
+            
+            # 解析目标列
+            if not target_columns_str:
+                return False, "必须指定目标列(target_columns)", {}
+            
+            target_columns = [col.strip() for col in target_columns_str.split(',')]
+            target_columns = [col for col in target_columns if col in df.columns]
+            
+            if not target_columns:
+                return False, "指定的目标列不存在", {}
+            
+            # 解析特征列
+            if feature_columns_str:
+                feature_columns = [col.strip() for col in feature_columns_str.split(',')]
+                feature_columns = [col for col in feature_columns if col in df.columns]
+            else:
+                # 使用除目标列外的所有列作为特征列
+                feature_columns = [col for col in df.columns if col not in target_columns]
+            
+            if not feature_columns:
+                return False, "没有找到有效的特征列", {}
+            
+            self.log(f"开始X-Y分离，特征列: {len(feature_columns)}个，目标列: {len(target_columns)}个")
+            
+            # 创建副本
+            work_df = df.copy()
+            
+            # 处理缺失值
+            if drop_na:
+                before_rows = len(work_df)
+                work_df = work_df.dropna(subset=feature_columns + target_columns)
+                after_rows = len(work_df)
+                self.log(f"删除缺失值: {before_rows - after_rows}行")
+            
+            # 分离X和Y
+            X = work_df[feature_columns].copy()
+            y = work_df[target_columns].copy()
+            
+            self.log(f"X-Y分离完成: X({X.shape[0]}行×{X.shape[1]}列), Y({y.shape[0]}行×{y.shape[1]}列)")
+            
+            # 准备输出数据
+            output_data = {
+                'x_data': X,
+                'y_data': y,
+                'split_info': {
+                    'feature_columns': feature_columns,
+                    'target_columns': target_columns,
+                    'drop_na': drop_na,
+                    'x_shape': list(X.shape),
+                    'y_shape': list(y.shape),
+                    'process_time': datetime.now().isoformat()
+                }
+            }
+            
+            # 保存输出数据
+            saved_output = self.save_outputs(output_data)
+            
+            return True, f"X-Y分离成功: X({X.shape[0]}×{X.shape[1]}), Y({y.shape[0]}×{y.shape[1]})", saved_output
+            
+        except Exception as e:
+            error_msg = f"X-Y分离失败: {str(e)}"
+            self.log(error_msg, "error")
+            return False, error_msg, {}
+    
+    def _execute_feature_engineering(self, input_data: Dict[str, Any]) -> Tuple[bool, str, Dict[str, Any]]:
+        """
+        执行特征工程
+        """
+        try:
+            # 获取输入数据
+            df = input_data.get('data')
+            if df is None:
+                return False, "缺少输入数据", {}
+            
+            if not isinstance(df, pd.DataFrame):
+                return False, "输入数据必须是DataFrame", {}
+            
+            # 获取配置参数
+            operations = self.get_config_value('operations', [])
+            
+            if not operations:
+                return False, "没有指定特征工程操作", {}
+            
+            self.log(f"开始特征工程，操作数量: {len(operations)}")
+            
+            # 创建副本
+            result_df = df.copy()
+            
+            # 执行特征工程操作
+            for operation in operations:
+                op_type = operation.get('type')
+                
+                if op_type == 'polynomial':
+                    # 多项式特征
+                    from sklearn.preprocessing import PolynomialFeatures
+                    columns = operation.get('columns', [])
+                    degree = operation.get('degree', 2)
+                    
+                    if columns:
+                        poly = PolynomialFeatures(degree=degree, include_bias=False)
+                        poly_features = poly.fit_transform(result_df[columns])
+                        poly_feature_names = poly.get_feature_names_out(columns)
+                        
+                        # 添加多项式特征
+                        for i, name in enumerate(poly_feature_names):
+                            if name not in result_df.columns:
+                                result_df[name] = poly_features[:, i]
+                
+                elif op_type == 'interaction':
+                    # 交互特征
+                    col1 = operation.get('column1')
+                    col2 = operation.get('column2')
+                    
+                    if col1 in result_df.columns and col2 in result_df.columns:
+                        new_col_name = f"{col1}_{col2}_interaction"
+                        result_df[new_col_name] = result_df[col1] * result_df[col2]
+                
+                elif op_type == 'binning':
+                    # 分箱
+                    column = operation.get('column')
+                    bins = operation.get('bins', 5)
+                    
+                    if column in result_df.columns:
+                        new_col_name = f"{column}_binned"
+                        result_df[new_col_name] = pd.cut(result_df[column], bins=bins, labels=False)
+            
+            self.log(f"特征工程完成，新特征数: {len(result_df.columns) - len(df.columns)}")
+            
+            # 准备输出数据
+            output_data = {
+                'data': result_df,
+                'columns': list(result_df.columns),
+                'shape': list(result_df.shape),
+                'dtypes': {col: str(dtype) for col, dtype in result_df.dtypes.items()},
+                'feature_engineering_info': {
+                    'operations': operations,
+                    'original_features': len(df.columns),
+                    'new_features': len(result_df.columns),
+                    'added_features': len(result_df.columns) - len(df.columns),
+                    'process_time': datetime.now().isoformat()
+                }
+            }
+            
+            # 保存输出数据
+            saved_output = self.save_outputs(output_data)
+            
+            return True, f"特征工程成功，新增{len(result_df.columns) - len(df.columns)}个特征", saved_output
+            
+        except Exception as e:
+            error_msg = f"特征工程失败: {str(e)}"
+            self.log(error_msg, "error")
+            return False, error_msg, {}
+    
+    def _execute_data_sampling(self, input_data: Dict[str, Any]) -> Tuple[bool, str, Dict[str, Any]]:
+        """
+        执行数据采样
+        """
+        try:
+            # 获取输入数据
+            df = input_data.get('data')
+            if df is None:
+                return False, "缺少输入数据", {}
+            
+            if not isinstance(df, pd.DataFrame):
+                return False, "输入数据必须是DataFrame", {}
+            
+            # 获取配置参数
+            method = self.get_config_value('method', 'random')
+            sample_size = self.get_config_value('sample_size', 1000)
+            sample_ratio = self.get_config_value('sample_ratio', 0.1)
+            random_state = self.get_config_value('random_state', 42)
+            
+            self.log(f"开始数据采样，方法: {method}")
+            
+            # 确定采样数量
+            if isinstance(sample_size, str) and sample_size.endswith('%'):
+                ratio = float(sample_size[:-1]) / 100
+                n_samples = int(len(df) * ratio)
+            elif sample_size:
+                n_samples = min(int(sample_size), len(df))
+            else:
+                n_samples = int(len(df) * sample_ratio)
+            
+            # 执行采样
+            if method == 'random':
+                result_df = df.sample(n=n_samples, random_state=int(random_state) if random_state else None)
+            elif method == 'systematic':
+                step = len(df) // n_samples
+                indices = list(range(0, len(df), step))[:n_samples]
+                result_df = df.iloc[indices]
+            elif method == 'stratified':
+                stratify_column = self.get_config_value('stratify_column', '')
+                if stratify_column and stratify_column in df.columns:
+                    result_df = df.groupby(stratify_column, group_keys=False).apply(
+                        lambda x: x.sample(int(len(x) * n_samples / len(df)), random_state=int(random_state) if random_state else None)
+                    )
+                else:
+                    return False, "分层采样需要指定stratify_column", {}
+            else:
+                return False, f"不支持的采样方法: {method}", {}
+            
+            # 重置索引
+            result_df = result_df.reset_index(drop=True)
+            
+            self.log(f"数据采样完成: {len(df)}行 -> {len(result_df)}行")
+            
+            # 准备输出数据
+            output_data = {
+                'data': result_df,
+                'columns': list(result_df.columns),
+                'shape': list(result_df.shape),
+                'dtypes': {col: str(dtype) for col, dtype in result_df.dtypes.items()},
+                'sampling_info': {
+                    'method': method,
+                    'original_rows': len(df),
+                    'sampled_rows': len(result_df),
+                    'sampling_ratio': len(result_df) / len(df),
+                    'random_state': random_state,
+                    'process_time': datetime.now().isoformat()
+                }
+            }
+            
+            # 保存输出数据
+            saved_output = self.save_outputs(output_data)
+            
+            return True, f"数据采样成功: {len(df)}行 -> {len(result_df)}行", saved_output
+            
+        except Exception as e:
+            error_msg = f"数据采样失败: {str(e)}"
+            self.log(error_msg, "error")
+            return False, error_msg, {}
