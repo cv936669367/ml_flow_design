@@ -176,7 +176,6 @@ class DataManager:
         保存pandas DataFrame
         """
         object_name = f"{self.execution_id}/{data_name}_{timestamp}.parquet"
-        print(object_name, "object_nameobject_nameobject_nameobject_nameobject_name")
         logger.info(
             f"准备保存DataFrame到MinIO: bucket={self.bucket_name}, object_name={object_name}"
         )

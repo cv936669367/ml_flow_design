@@ -129,8 +129,8 @@ class DevelopmentConfig(Config):
     """
 
     DEBUG = True
-    SQLALCHEMY_ECHO = True
-    LOG_LEVEL = "DEBUG"
+    SQLALCHEMY_ECHO = False  # 关闭SQL语句输出，减少日志冗余
+    LOG_LEVEL = "INFO"  # 改为INFO级别，减少调试信息
 
 
 class ProductionConfig(Config):

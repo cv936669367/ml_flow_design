@@ -122,7 +122,7 @@ class WebSocketClient {
 
     this.subscriptions.add(flowInstanceId);
     if (this.socket) {
-      this.socket.emit('subscribe_flow', { flow_instance_id: flowInstanceId });
+      this.socket.emit('subscribe_flow', { instance_id: flowInstanceId });
     }
   }
 
@@ -133,7 +133,7 @@ class WebSocketClient {
 
     this.subscriptions.delete(flowInstanceId);
     if (this.socket) {
-      this.socket.emit('unsubscribe_flow', { flow_instance_id: flowInstanceId });
+      this.socket.emit('unsubscribe_flow', { instance_id: flowInstanceId });
     }
   }
 
@@ -146,7 +146,7 @@ class WebSocketClient {
     this.subscriptions.add(subscriptionKey);
     if (this.socket) {
       this.socket.emit('subscribe_node', {
-        flow_instance_id: flowInstanceId,
+        instance_id: flowInstanceId,
         node_id: nodeId
       });
     }
@@ -161,15 +161,15 @@ class WebSocketClient {
     this.subscriptions.delete(subscriptionKey);
     if (this.socket) {
       this.socket.emit('unsubscribe_node', {
-        flow_instance_id: flowInstanceId,
+        instance_id: flowInstanceId,
         node_id: nodeId
       });
     }
   }
 
-  getExecutionStatus(flowInstanceId) {
+  getExecutionStatus(executionId) {
     if (this.socket) {
-      this.socket.emit('get_execution_status', { flow_instance_id: flowInstanceId });
+      this.socket.emit('get_execution_status', { execution_id: executionId });
     }
   }
 

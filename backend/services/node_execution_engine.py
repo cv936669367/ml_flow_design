@@ -78,7 +78,7 @@ class NodeExecutionEngine:
         }
     
     def execute_node(self, node_id: str, node_type: str, node_label: str, 
-                    input_data: Dict[str, Any], config: Dict[str, Any]) -> Tuple[bool, str, Dict[str, Any]]:
+                    input_data: Dict[str, Any], config: Dict[str, Any], execution_id: str = None) -> Tuple[bool, str, Dict[str, Any]]:
         """
         执行节点
         
@@ -88,6 +88,7 @@ class NodeExecutionEngine:
             node_label: 节点标签
             input_data: 输入数据
             config: 节点配置参数
+            execution_id: 执行ID
             
         Returns:
             (是否成功, 消息, 输出数据)
@@ -108,7 +109,7 @@ class NodeExecutionEngine:
                 node_type=node_type,
                 node_label=node_label,
                 config=config,
-                execution_id=None  # 执行器内部会生成默认的execution_id
+                execution_id=execution_id  # 传递真正的execution_id
             )
             
             # 执行节点

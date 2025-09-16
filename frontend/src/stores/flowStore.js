@@ -319,13 +319,7 @@ export const useFlowStore = defineStore("flow", () => {
           // 订阅WebSocket执行状态更新
           if (wsConnected.value) {
             // 使用正确的WebSocket订阅方法
-            wsClient.send({
-              type: "subscribe_flow",
-              payload: {
-                instance_id: currentInstanceId.value,
-                execution_id: result.data.execution_id
-              }
-            });
+            wsClient.subscribeToFlowExecution(currentInstanceId.value);
           }
         }
 
@@ -653,13 +647,7 @@ export const useFlowStore = defineStore("flow", () => {
         ElMessage.success("流程执行完成");
         // 取消订阅
         if (currentExecutionId.value) {
-          wsClient.send({
-            type: "unsubscribe_flow",
-            payload: {
-              instance_id: currentInstanceId.value,
-              execution_id: currentExecutionId.value
-            }
-          });
+          wsClient.unsubscribeFromFlowExecution(currentInstanceId.value);
           currentExecutionId.value = null;
         }
       } else if (data.status === "error") {
@@ -667,26 +655,14 @@ export const useFlowStore = defineStore("flow", () => {
         ElMessage.error(`流程执行失败: ${data.error || "未知错误"}`);
         // 取消订阅
         if (currentExecutionId.value) {
-          wsClient.send({
-            type: "unsubscribe_flow",
-            payload: {
-              instance_id: currentInstanceId.value,
-              execution_id: currentExecutionId.value
-            }
-          });
+          wsClient.unsubscribeFromFlowExecution(currentInstanceId.value);
           currentExecutionId.value = null;
         }
       } else if (data.status === "unlocked") {
         console.log("流程实例已解锁");
         // 取消订阅
         if (currentExecutionId.value) {
-          wsClient.send({
-            type: "unsubscribe_flow",
-            payload: {
-              instance_id: currentInstanceId.value,
-              execution_id: currentExecutionId.value
-            }
-          });
+          wsClient.unsubscribeFromFlowExecution(currentInstanceId.value);
           currentExecutionId.value = null;
         }
       }
@@ -714,13 +690,7 @@ export const useFlowStore = defineStore("flow", () => {
   // 断开WebSocket连接
   const disconnectWebSocket = () => {
     if (currentExecutionId.value) {
-      wsClient.send({
-        type: "unsubscribe_flow",
-        payload: {
-          instance_id: currentInstanceId.value,
-          execution_id: currentExecutionId.value
-        }
-      });
+      wsClient.unsubscribeFromFlowExecution(currentInstanceId.value);
     }
     wsClient.close();
     wsConnected.value = false;

@@ -97,10 +97,20 @@ class RedisManager:
             # 添加更新时间
             status_data['updated_at'] = datetime.utcnow().isoformat()
             
+            # 序列化复杂数据类型
+            serialized_data = {}
+            for k, v in status_data.items():
+                if isinstance(v, (dict, list)):
+                    # 复杂数据类型序列化为JSON字符串
+                    serialized_data[k] = json.dumps(v)
+                else:
+                    # 基本数据类型直接存储
+                    serialized_data[k] = str(v) if v is not None else ''
+            
             # 使用hash存储
             pipe = self.task_status.pipeline()
             pipe.delete(key)
-            pipe.hmset(key, status_data)
+            pipe.hmset(key, serialized_data)
             pipe.expire(key, expire)
             pipe.execute()
             
@@ -127,14 +137,25 @@ class RedisManager:
             if not status_data:
                 return None
             
-            # 转换数据类型
-            if 'progress' in status_data:
-                try:
-                    status_data['progress'] = int(status_data['progress'])
-                except (ValueError, TypeError):
-                    status_data['progress'] = 0
+            # 反序列化数据
+            deserialized_data = {}
+            for k, v in status_data.items():
+                if k in ['error_details', 'metadata']:  # 已知的复杂数据类型字段
+                    try:
+                        deserialized_data[k] = json.loads(v) if v else None
+                    except (json.JSONDecodeError, TypeError):
+                        deserialized_data[k] = v  # 如果反序列化失败，保持原值
+                elif k == 'progress':
+                    # 特殊处理progress字段
+                    try:
+                        deserialized_data[k] = int(v)
+                    except (ValueError, TypeError):
+                        deserialized_data[k] = 0
+                else:
+                    # 其他字段保持字符串类型
+                    deserialized_data[k] = v
             
-            return status_data
+            return deserialized_data
         except Exception as e:
             logger.error(f"获取执行状态失败 {execution_id}: {str(e)}")
             return None
@@ -157,10 +178,20 @@ class RedisManager:
             # 添加更新时间
             status_data['updated_at'] = datetime.utcnow().isoformat()
             
+            # 序列化复杂数据类型
+            serialized_data = {}
+            for k, v in status_data.items():
+                if isinstance(v, (dict, list)):
+                    # 复杂数据类型序列化为JSON字符串
+                    serialized_data[k] = json.dumps(v)
+                else:
+                    # 基本数据类型直接存储
+                    serialized_data[k] = str(v) if v is not None else ''
+            
             # 使用hash存储
             pipe = self.task_status.pipeline()
             pipe.delete(key)
-            pipe.hmset(key, status_data)
+            pipe.hmset(key, serialized_data)
             pipe.expire(key, expire)
             pipe.execute()
             
@@ -188,14 +219,25 @@ class RedisManager:
             if not status_data:
                 return None
             
-            # 解析日志数据
-            if 'logs' in status_data:
-                try:
-                    status_data['logs'] = json.loads(status_data['logs'])
-                except (json.JSONDecodeError, TypeError):
-                    status_data['logs'] = []
+            # 反序列化数据
+            deserialized_data = {}
+            for k, v in status_data.items():
+                if k in ['output', 'logs', 'error_details']:  # 已知的复杂数据类型字段
+                    try:
+                        deserialized_data[k] = json.loads(v) if v else None
+                    except (json.JSONDecodeError, TypeError):
+                        deserialized_data[k] = v  # 如果反序列化失败，保持原值
+                elif k == 'progress':
+                    # 特殊处理progress字段
+                    try:
+                        deserialized_data[k] = int(v)
+                    except (ValueError, TypeError):
+                        deserialized_data[k] = 0
+                else:
+                    # 其他字段保持字符串类型
+                    deserialized_data[k] = v
             
-            return status_data
+            return deserialized_data
         except Exception as e:
             logger.error(f"获取节点状态失败 {node_id}: {str(e)}")
             return None

@@ -228,7 +228,8 @@ class BaseNodeExecutor(ABC):
                     }
                 else:
                     saved_data[key] = {"error": f"数据保存失败: {str(e)}"}
-        print(saved_data, "saved_datasaved_datasaved_datasaved_data")
+        # 数据保存完成，记录到日志
+        self.log(f"输出数据保存完成，保存后的数据键: {list(saved_data.keys())}")
         return saved_data
 
     def get_config_value(self, key: str, default: Any = None) -> Any:

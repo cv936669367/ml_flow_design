@@ -119,45 +119,44 @@ class FlowExecutionService:
                 if self.app is None:
                     try:
                         self.app = current_app._get_current_object()
-                        print(f"重新获取Flask应用实例成功: {self.app}")
+                        logger.debug(f"重新获取Flask应用实例成功")
                     except RuntimeError as e:
-                        print(f"重新获取Flask应用实例失败: {e}")
                         logger.error(f"无法获取Flask应用实例: {e}")
                         return False, "Flask应用实例不可用，无法执行异步任务", None
                 else:
-                    print(f"Flask应用实例已可用: {self.app}")
+                    logger.debug(f"Flask应用实例已可用")
 
                 # 提交异步执行任务
                 future = self.executor.submit(self._execute_flow_async, execution_id)
-                print(f"异步任务已提交: {execution_id}, Future: {future}")
+                logger.debug(f"异步任务已提交: {execution_id}")
 
-                # 调试：检查Future对象状态
-                print(
+                # 检查Future对象状态
+                logger.debug(
                     f"Future状态 - running: {future.running()}, done: {future.done()}, cancelled: {future.cancelled()}"
                 )
-                print(
+                logger.debug(
                     f"线程池状态 - 活跃线程: {self.executor._threads}, 队列大小: {self.executor._work_queue.qsize()}"
                 )
 
                 with self._lock:
                     self.execution_futures[execution_id] = future
 
-                # 调试：尝试立即检查Future结果（非阻塞）
+                # 尝试立即检查Future结果（非阻塞）
                 try:
                     import time
 
                     time.sleep(0.1)  # 等待一小段时间
-                    print(
+                    logger.debug(
                         f"0.1秒后Future状态 - running: {future.running()}, done: {future.done()}"
                     )
                     if future.done():
                         try:
                             result = future.result(timeout=0)
-                            print(f"Future执行结果: {result}")
+                            logger.debug(f"Future执行结果: {result}")
                         except Exception as e:
-                            print(f"Future执行异常: {e}")
+                            logger.debug(f"Future执行异常: {e}")
                 except Exception as debug_e:
-                    print(f"调试代码异常: {debug_e}")
+                    logger.debug(f"调试代码异常: {debug_e}")
 
                 logger.info(f"开始执行流程: {instance_id} -> {execution_id}")
                 return True, "执行已开始", execution_id
@@ -251,15 +250,14 @@ class FlowExecutionService:
         Args:
             execution_id: 执行ID
         """
-        print(f"=== _execute_flow_async 开始执行 - execution_id: {execution_id} ===")
-        print(f"当前线程ID: {threading.current_thread().ident}")
-        print(f"当前线程名称: {threading.current_thread().name}")
+        logger.debug(f"_execute_flow_async 开始执行 - execution_id: {execution_id}")
+        logger.debug(f"当前线程ID: {threading.current_thread().ident}")
+        logger.debug(f"当前线程名称: {threading.current_thread().name}")
 
         try:
-            print("准备进入Flask应用上下文...")
+            logger.debug("准备进入Flask应用上下文...")
             # 检查应用实例是否可用
             if self.app is None:
-                print("Flask应用实例不可用，无法执行异步任务")
                 logger.error(f"Flask应用实例不可用，无法执行异步任务: {execution_id}")
                 return
 
@@ -467,14 +465,14 @@ class FlowExecutionService:
                     except Exception:
                         pass
         except Exception as outer_e:
-            print(
+            logger.error(
                 f"=== _execute_flow_async 外层异常捕获 - execution_id: {execution_id} ==="
             )
-            print(f"异常类型: {type(outer_e).__name__}")
-            print(f"异常信息: {str(outer_e)}")
+            logger.error(f"异常类型: {type(outer_e).__name__}")
+            logger.error(f"异常信息: {str(outer_e)}")
             import traceback
 
-            print(f"异常堆栈: {traceback.format_exc()}")
+            logger.error(f"异常堆栈: {traceback.format_exc()}")
             logger.error(f"_execute_flow_async 执行失败: {str(outer_e)}")
         finally:
             print(
@@ -501,7 +499,7 @@ class FlowExecutionService:
         lock_key = f"node_execution:{execution_id}:{node_id}"
 
         try:
-            print("xxxxxxxxxxx12312312312")
+            # 获取节点执行锁
             # 尝试获取节点执行锁（防止重复执行）
             if not self.redis_manager.acquire_lock(lock_key, execution_id, timeout=300):
                 logger.warning(f"节点 {node_id} 正在执行中或已执行完成，跳过重复执行")
@@ -605,7 +603,7 @@ class FlowExecutionService:
                 logger.debug(f"节点 {node_id} 合并后的配置: {merged_options}")
                 
                 success, message, output_data = engine.execute_node(
-                    node_id, node_type, node_label, input_data, merged_options
+                    node_id, node_type, node_label, input_data, merged_options, execution_id
                 )
 
                 if success:

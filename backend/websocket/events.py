@@ -380,7 +380,7 @@ class WebSocketManager:
             
             self.socketio.emit('flow_status_update', message, room=room)
             
-            logger.debug(f"广播流程状态更新: {execution_id} -> {status_data.get('status')}")
+            logger.info(f"广播流程状态更新: {execution_id} -> {status_data.get('status')}, room: {room}, message: {message}")
             
         except Exception as e:
             logger.error(f"广播流程状态更新失败: {str(e)}")
