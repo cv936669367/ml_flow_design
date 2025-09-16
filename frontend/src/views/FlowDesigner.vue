@@ -33,6 +33,7 @@
         </div>
         <el-button-group>
           <el-button @click="handleValidateFlow" :icon="Check" :disabled="flowStore.isExecuting">验证流程</el-button>
+          <el-button @click="handleClearExecutionResults" :icon="Delete" :disabled="flowStore.isExecuting" v-if="hasExecutionResults">清空结果</el-button>
           <el-button type="primary" @click="handleExecuteFlow" :loading="flowStore.isExecuting" :icon="VideoPlay">
             {{ flowStore.isExecuting ? "执行中..." : "执行流程" }}
           </el-button>
@@ -117,7 +118,7 @@
 </template>
 
 <script setup>
-import { ref, reactive, onMounted, onBeforeUnmount } from "vue";
+import { ref, reactive, computed, onMounted, onBeforeUnmount } from "vue";
 import { ElMessage, ElMessageBox } from "element-plus";
 import {
   Document,
@@ -167,6 +168,36 @@ const toggleLeftPanel = () => {
 
 const toggleRightPanel = () => {
   showRightPanel.value = !showRightPanel.value;
+};
+
+// 计算属性：检查是否有执行结果
+const hasExecutionResults = computed(() => {
+  return flowStore.nodes.some(node => {
+    return node.data && (
+      (node.data.status && node.data.status !== 'idle') ||
+      node.data.output_data ||
+      node.data.logs?.length > 0 ||
+      node.data.error ||
+      node.data.execution_time
+    );
+  });
+});
+
+// 清空执行结果
+const handleClearExecutionResults = () => {
+  ElMessageBox.confirm(
+    '确定要清空所有节点的执行结果吗？此操作不可撤销。',
+    '确认清空',
+    {
+      confirmButtonText: '确定',
+      cancelButtonText: '取消',
+      type: 'warning',
+    }
+  ).then(() => {
+    flowStore.clearExecutionResults();
+  }).catch(() => {
+    // 用户取消操作
+  });
 };
 
 const handleUpdateNode = (updatedNode) => {

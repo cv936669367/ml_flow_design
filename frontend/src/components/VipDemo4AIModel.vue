@@ -1,6 +1,6 @@
 <template>
     <div class="node-container">
-        <div class="c-model">
+        <div class="c-model" :style="{ backgroundColor: node.color || '#1f2937' }">
             <div class="c-model-title">
                 {{ node.text }}
             </div>
@@ -149,6 +149,8 @@ const shouldShowTooltip = (text: string, maxLength: number = 15) => {
     if (!text || typeof text !== 'string') return false;
     return text.length > maxLength;
 };
+
+
 </script>
 <style lang="scss" scoped>
 .node-container {

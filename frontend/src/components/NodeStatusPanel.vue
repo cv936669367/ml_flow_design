@@ -1,5 +1,5 @@
 <template>
-  <div class="node-status-panel" v-if="node && flowStore.currentExecutionId">
+  <div class="node-status-panel" v-if="node && (flowStore.currentExecutionId || hasExecutionData)">
     <!-- 状态头部 -->
     <div class="status-header" @click="toggleExpanded">
       <div class="status-info">
@@ -132,6 +132,20 @@ const flowStore = useFlowStore();
 
 // 状态
 const isExpanded = ref(false);
+
+// 计算属性：检查节点是否有执行数据
+const hasExecutionData = computed(() => {
+  if (!props.node?.data) return false;
+  
+  // 检查是否有状态、输出数据、日志或错误信息
+  return (
+    props.node.data.status && props.node.data.status !== 'idle' ||
+    props.node.data.output_data ||
+    props.node.data.logs?.length > 0 ||
+    props.node.data.error ||
+    props.node.data.execution_time
+  );
+});
 
 // 方法
 const toggleExpanded = () => {

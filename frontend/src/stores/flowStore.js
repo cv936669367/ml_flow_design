@@ -202,12 +202,39 @@ export const useFlowStore = defineStore("flow", () => {
   };
 
   // 更新节点状态
-  const updateNodeStatus = (nodeId, status, result = null, error = null) => {
+  const updateNodeStatus = (nodeId, status, additionalData = {}) => {
     const node = nodes.value.find((n) => n.id === nodeId);
     if (node) {
       node.data.status = status;
-      node.data.result = result;
-      node.data.error = error;
+      
+      // 处理额外数据
+      if (additionalData.output_data) {
+        node.data.output_data = additionalData.output_data;
+        node.data.result = additionalData.output_data; // 保持向后兼容
+      }
+      
+      if (additionalData.execution_time) {
+        node.data.execution_time = additionalData.execution_time;
+        node.data.duration = additionalData.execution_time;
+      }
+      
+      if (additionalData.logs) {
+        node.data.logs = additionalData.logs;
+      }
+      
+      if (additionalData.error) {
+        node.data.error = additionalData.error;
+      }
+      
+      // 更新时间戳
+      if (status === 'running') {
+        node.data.startTime = new Date().toISOString();
+      } else if (status === 'success' || status === 'error') {
+        node.data.endTime = new Date().toISOString();
+        node.data.last_executed = new Date().toISOString();
+      }
+      
+      console.log(`节点 ${nodeId} 状态更新为 ${status}:`, node.data);
     }
   };
 
@@ -301,9 +328,15 @@ export const useFlowStore = defineStore("flow", () => {
     isExecuting.value = true;
 
     try {
-      // 重置所有节点状态
+      // 只在开始新执行时重置节点状态，保留之前的执行结果
       nodes.value.forEach((node) => {
-        updateNodeStatus(node.id, "pending");
+        // 只重置正在运行的节点，保留已完成节点的结果
+        if (node.data.status === 'running') {
+          updateNodeStatus(node.id, "pending");
+        } else if (!node.data.status || node.data.status === 'idle') {
+          updateNodeStatus(node.id, "pending");
+        }
+        // 保留success、error状态的节点，让用户能看到之前的执行结果
       });
 
       // 使用流程实例执行
@@ -318,8 +351,15 @@ export const useFlowStore = defineStore("flow", () => {
 
           // 订阅WebSocket执行状态更新
           if (wsConnected.value) {
-            // 使用正确的WebSocket订阅方法
-            wsClient.subscribeToFlowExecution(currentInstanceId.value);
+            // 使用execution_id订阅流程执行状态
+            console.log('订阅WebSocket执行状态:', result.data.execution_id);
+            wsClient.send({
+              type: 'subscribe_flow',
+              payload: {
+                instance_id: currentInstanceId.value,
+                execution_id: result.data.execution_id
+              }
+            });
           }
         }
 
@@ -330,8 +370,10 @@ export const useFlowStore = defineStore("flow", () => {
               updateNodeStatus(
                 nodeId,
                 nodeResult.success ? "success" : "error",
-                nodeResult.result,
-                nodeResult.error,
+                {
+                  output_data: nodeResult.result,
+                  error: nodeResult.error
+                }
               );
             },
           );
@@ -390,8 +432,10 @@ export const useFlowStore = defineStore("flow", () => {
             updateNodeStatus(
               nodeId,
               nodeResult.success ? "success" : "error",
-              nodeResult.result,
-              nodeResult.error,
+              {
+                output_data: nodeResult.result,
+                error: nodeResult.error
+              }
             );
           },
         );
@@ -564,9 +608,26 @@ export const useFlowStore = defineStore("flow", () => {
     edges.value = [];
     currentInstanceId.value = null;
     clearSelection();
+    executionResults.value = null;
+  };
+
+  // 清空执行结果
+  const clearExecutionResults = () => {
+    nodes.value.forEach((node) => {
+      if (node.data) {
+        node.data.status = 'idle';
+        node.data.output_data = null;
+        node.data.logs = [];
+        node.data.error = null;
+        node.data.execution_time = null;
+        node.data.last_executed = null;
+      }
+    });
     Object.keys(executionResults).forEach((key) => {
       delete executionResults[key];
     });
+    currentExecutionId.value = null;
+    ElMessage.success('执行结果已清空');
   };
 
   // 获取节点默认配置
@@ -641,28 +702,59 @@ export const useFlowStore = defineStore("flow", () => {
         }
         if (data.current_node) {
           console.log(`当前执行节点: ${data.current_node}`);
+          // 更新当前执行节点的状态为运行中
+          updateNodeStatus(data.current_node, "running");
         }
       } else if (data.status === "completed") {
         isExecuting.value = false;
         ElMessage.success("流程执行完成");
-        // 取消订阅
+        // 取消订阅但保留execution_id，让用户能继续查看结果
         if (currentExecutionId.value) {
-          wsClient.unsubscribeFromFlowExecution(currentInstanceId.value);
-          currentExecutionId.value = null;
+          wsClient.send({
+            type: 'unsubscribe_flow',
+            payload: {
+              instance_id: currentInstanceId.value,
+              execution_id: currentExecutionId.value
+            }
+          });
+          // 延迟清空execution_id，给用户时间查看结果
+          setTimeout(() => {
+            // 只有在没有新的执行时才清空
+            if (!isExecuting.value) {
+              currentExecutionId.value = null;
+            }
+          }, 30000); // 30秒后清空
         }
       } else if (data.status === "error") {
         isExecuting.value = false;
         ElMessage.error(`流程执行失败: ${data.error || "未知错误"}`);
-        // 取消订阅
+        // 取消订阅但保留execution_id，让用户能查看错误信息
         if (currentExecutionId.value) {
-          wsClient.unsubscribeFromFlowExecution(currentInstanceId.value);
-          currentExecutionId.value = null;
+          wsClient.send({
+            type: 'unsubscribe_flow',
+            payload: {
+              instance_id: currentInstanceId.value,
+              execution_id: currentExecutionId.value
+            }
+          });
+          // 延迟清空execution_id，给用户时间查看错误信息
+          setTimeout(() => {
+            if (!isExecuting.value) {
+              currentExecutionId.value = null;
+            }
+          }, 30000); // 30秒后清空
         }
       } else if (data.status === "unlocked") {
         console.log("流程实例已解锁");
         // 取消订阅
         if (currentExecutionId.value) {
-          wsClient.unsubscribeFromFlowExecution(currentInstanceId.value);
+          wsClient.send({
+            type: 'unsubscribe_flow',
+            payload: {
+              instance_id: currentInstanceId.value,
+              execution_id: currentExecutionId.value
+            }
+          });
           currentExecutionId.value = null;
         }
       }
@@ -690,7 +782,13 @@ export const useFlowStore = defineStore("flow", () => {
   // 断开WebSocket连接
   const disconnectWebSocket = () => {
     if (currentExecutionId.value) {
-      wsClient.unsubscribeFromFlowExecution(currentInstanceId.value);
+      wsClient.send({
+        type: 'unsubscribe_flow',
+        payload: {
+          instance_id: currentInstanceId.value,
+          execution_id: currentExecutionId.value
+        }
+      });
     }
     wsClient.close();
     wsConnected.value = false;
@@ -734,6 +832,7 @@ export const useFlowStore = defineStore("flow", () => {
     validateFlow,
     executeFlow,
     clearFlow,
+    clearExecutionResults,
     getNodeInputData,
 
     // 流程实例管理

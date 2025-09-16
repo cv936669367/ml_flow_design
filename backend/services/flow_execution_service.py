@@ -233,6 +233,7 @@ class FlowExecutionService:
                         "status": "pending",
                         "node_type": node["data"]["type"],
                         "label": node.get("text", node["data"]["type"]),
+                        "category": node["data"]["category"],
                     },
                 )
 
@@ -264,6 +265,18 @@ class FlowExecutionService:
             # 使用保存的Flask应用实例创建应用上下文
             with self.app.app_context():
                 try:
+                    # 在应用上下文中重新获取WebSocket管理器
+                    try:
+                        from websocket.events import get_websocket_manager
+
+                        self.websocket_manager = get_websocket_manager()
+                        logger.debug(
+                            f"WebSocket管理器获取成功: {self.websocket_manager}"
+                        )
+                    except Exception as ws_e:
+                        logger.warning(f"WebSocket管理器获取失败: {ws_e}")
+                        self.websocket_manager = None
+
                     execution = FlowExecution.query.get(execution_id)
                     if not execution:
                         logger.error(f"执行记录不存在: {execution_id}")
@@ -556,6 +569,7 @@ class FlowExecutionService:
                     "start_time": node_execution.start_time.isoformat(),
                     "node_type": node["data"]["type"],
                     "label": node.get("text", node["data"]["type"]),
+                    "category": node["data"]["category"],
                 }
                 self.redis_manager.set_node_status(
                     node_id, execution_id, node_running_data
@@ -577,33 +591,44 @@ class FlowExecutionService:
                 from services.node_execution_engine import get_node_execution_engine
 
                 engine = get_node_execution_engine()
-                
+
                 # 从node对象中提取参数
                 node_type = node["data"]["type"]
                 node_label = node.get("text", node_type)
-                
+
                 # 获取配置数据并进行类型检查
                 node_config = node["data"].get("config", {})
                 node_options = node["data"].get("options", {})
-                
+
                 # 类型检查和日志记录
-                logger.debug(f"节点 {node_id} 配置数据类型: config={type(node_config)}, options={type(node_options)}")
-                
+                logger.debug(
+                    f"节点 {node_id} 配置数据类型: config={type(node_config)}, options={type(node_options)}"
+                )
+
                 # 确保都是字典类型才进行合并
                 if not isinstance(node_config, dict):
-                    logger.warning(f"节点 {node_id} 的config不是字典类型: {type(node_config)}, 使用空字典")
+                    logger.warning(
+                        f"节点 {node_id} 的config不是字典类型: {type(node_config)}, 使用空字典"
+                    )
                     node_config = {}
-                    
+
                 if not isinstance(node_options, dict):
-                    logger.warning(f"节点 {node_id} 的options不是字典类型: {type(node_options)}, 使用空字典")
+                    logger.warning(
+                        f"节点 {node_id} 的options不是字典类型: {type(node_options)}, 使用空字典"
+                    )
                     node_options = {}
-                
+
                 # 安全合并配置，config优先级更高
                 merged_options = {**node_options, **node_config}
                 logger.debug(f"节点 {node_id} 合并后的配置: {merged_options}")
-                
+
                 success, message, output_data = engine.execute_node(
-                    node_id, node_type, node_label, input_data, merged_options, execution_id
+                    node_id,
+                    node_type,
+                    node_label,
+                    input_data,
+                    merged_options,
+                    execution_id,
                 )
 
                 if success:
@@ -612,27 +637,38 @@ class FlowExecutionService:
                     db.session.commit()
 
                     # 保存输出到Redis变量池
-                    logger.debug(f"节点 {node_id} 输出数据类型和键: {type(output_data)}, 键: {list(output_data.keys()) if isinstance(output_data, dict) else 'N/A'}")
+                    logger.debug(
+                        f"节点 {node_id} 输出数据类型和键: {type(output_data)}, 键: {list(output_data.keys()) if isinstance(output_data, dict) else 'N/A'}"
+                    )
                     # 记录每个输出端口的数据类型
                     if isinstance(output_data, dict):
                         for key, value in output_data.items():
-                            logger.debug(f"节点 {node_id} 输出端口 {key}: 类型={type(value)}, 是否DataFrame={isinstance(value, pd.DataFrame)}")
-                            if isinstance(value, dict) and 'bucket' in value and 'object_name' in value:
-                                logger.debug(f"节点 {node_id} 输出端口 {key}: MinIO引用 -> {value['object_name']}")
-                    
+                            logger.debug(
+                                f"节点 {node_id} 输出端口 {key}: 类型={type(value)}, 是否DataFrame={isinstance(value, pd.DataFrame)}"
+                            )
+                            if (
+                                isinstance(value, dict)
+                                and "bucket" in value
+                                and "object_name" in value
+                            ):
+                                logger.debug(
+                                    f"节点 {node_id} 输出端口 {key}: MinIO引用 -> {value['object_name']}"
+                                )
+
                     self.redis_manager.set_node_variables(
                         execution_id, node_id, output_data
                     )
 
                     # 更新Redis状态
                     node_success_data = {
-                            "status": "success",
-                            "start_time": node_execution.start_time.isoformat(),
-                            "end_time": node_execution.end_time.isoformat(),
-                            "node_type": node["data"]["type"],
-                            "label": node.get("text", node["data"]["type"]),
-                            "output": output_data,
-                        }
+                        "status": "success",
+                        "start_time": node_execution.start_time.isoformat(),
+                        "end_time": node_execution.end_time.isoformat(),
+                        "node_type": node["data"]["type"],
+                        "label": node.get("text", node["data"]["type"]),
+                        "category": node["data"]["category"],
+                        "output": output_data,
+                    }
                     self.redis_manager.set_node_status(
                         node_id, execution_id, node_success_data
                     )
@@ -826,15 +862,25 @@ class FlowExecutionService:
                     source_output = self.redis_manager.get_node_variables(
                         execution_id, edge.get("from")
                     )
-                    
-                    logger.debug(f"节点 {node_id} 从源节点 {edge.get('from')} 获取的输出数据: {type(source_output)}, 键: {list(source_output.keys()) if isinstance(source_output, dict) else 'N/A'}")
+
+                    logger.debug(
+                        f"节点 {node_id} 从源节点 {edge.get('from')} 获取的输出数据: {type(source_output)}, 键: {list(source_output.keys()) if isinstance(source_output, dict) else 'N/A'}"
+                    )
 
                     source_port = edge.get("fromPort")
                     if source_output and source_port in source_output:
                         source_data = source_output[source_port]
-                        logger.debug(f"节点 {node_id} 获取输入 {target_port} 来自 {edge.get('from')}.{source_port}, 数据类型: {type(source_data)}")
-                        if isinstance(source_data, dict) and 'bucket' in source_data and 'object_name' in source_data:
-                            logger.debug(f"节点 {node_id} 输入端口 {target_port}: 接收到MinIO引用 -> {source_data['object_name']}")
+                        logger.debug(
+                            f"节点 {node_id} 获取输入 {target_port} 来自 {edge.get('from')}.{source_port}, 数据类型: {type(source_data)}"
+                        )
+                        if (
+                            isinstance(source_data, dict)
+                            and "bucket" in source_data
+                            and "object_name" in source_data
+                        ):
+                            logger.debug(
+                                f"节点 {node_id} 输入端口 {target_port}: 接收到MinIO引用 -> {source_data['object_name']}"
+                            )
                         input_data[target_port] = source_data
                         logger.debug(
                             f"节点 {node_id} 获取输入 {target_port} 来自 {edge.get('from')}.{source_port}"

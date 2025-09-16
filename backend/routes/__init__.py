@@ -21,6 +21,7 @@ from .flow_executions import flow_executions_bp
 from .node_types import node_types_bp
 from .file_storage import file_storage_bp
 from .node_utils import node_types_bp as node_utils_bp
+from test_websocket_api import test_bp
 
 
 def register_blueprints(app: Flask):
@@ -44,6 +45,9 @@ def register_blueprints(app: Flask):
     
     # 注册节点工具蓝图
     app.register_blueprint(node_utils_bp)
+    
+    # 注册WebSocket测试蓝图
+    app.register_blueprint(test_bp)
 
 
 __all__ = ["flow_instances_bp", "flow_executions_bp", "node_types_bp", "file_storage_bp", "node_utils_bp"]
