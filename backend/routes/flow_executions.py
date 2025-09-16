@@ -16,12 +16,11 @@ from utils.auth import require_auth  # 假设有认证装饰器
 
 logger = logging.getLogger(__name__)
 
-# 创建蓝图
 flow_executions_bp = Blueprint(
     "flow_executions", __name__, url_prefix="/api/flow-executions"
 )
 
-# 初始化服务
+# 直接导入服务类，使用单例模式
 flow_execution_service = FlowExecutionService()
 flow_instance_service = FlowInstanceService()
 

@@ -3,307 +3,160 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>WebSocket测试</title>
+    <title>WebSocket 系统状态测试</title>
     <style>
         body {
             font-family: Arial, sans-serif;
             max-width: 800px;
             margin: 0 auto;
             padding: 20px;
-            background-color: #1a1a1a;
-            color: #ffffff;
-        }
-        .container {
-            background-color: #2a2a2a;
-            padding: 20px;
-            border-radius: 8px;
-            margin-bottom: 20px;
         }
         .status {
             padding: 10px;
-            border-radius: 4px;
-            margin-bottom: 10px;
+            margin: 10px 0;
+            border-radius: 5px;
         }
         .connected {
-            background-color: #4caf50;
-            color: white;
+            background-color: #d4edda;
+            color: #155724;
         }
         .disconnected {
-            background-color: #f44336;
-            color: white;
+            background-color: #f8d7da;
+            color: #721c24;
         }
         .log {
-            background-color: #333;
+            background-color: #f8f9fa;
+            border: 1px solid #dee2e6;
             padding: 10px;
-            border-radius: 4px;
-            margin-bottom: 10px;
-            font-family: monospace;
-            font-size: 12px;
-            max-height: 300px;
+            height: 300px;
             overflow-y: auto;
+            font-family: monospace;
+            white-space: pre-wrap;
         }
         button {
-            background-color: #2196F3;
-            color: white;
-            border: none;
             padding: 10px 20px;
-            border-radius: 4px;
+            margin: 5px;
+            border: none;
+            border-radius: 5px;
             cursor: pointer;
-            margin-right: 10px;
-            margin-bottom: 10px;
         }
-        button:hover {
-            background-color: #1976D2;
-        }
-        button:disabled {
-            background-color: #666;
-            cursor: not-allowed;
-        }
-        input {
-            background-color: #333;
+        .btn-primary {
+            background-color: #007bff;
             color: white;
-            border: 1px solid #555;
-            padding: 8px;
-            border-radius: 4px;
-            margin-right: 10px;
+        }
+        .btn-success {
+            background-color: #28a745;
+            color: white;
+        }
+        .btn-danger {
+            background-color: #dc3545;
+            color: white;
         }
     </style>
 </head>
 <body>
-    <h1>WebSocket通信测试</h1>
+    <h1>WebSocket 系统状态测试</h1>
     
-    <div class="container">
-        <h2>连接状态</h2>
-        <div id="status" class="status disconnected">未连接</div>
-        <button id="connectBtn" onclick="connect()">连接</button>
-        <button id="disconnectBtn" onclick="disconnect()" disabled>断开连接</button>
+    <div id="status" class="status disconnected">未连接</div>
+    
+    <div>
+        <button id="connectBtn" class="btn-primary">连接</button>
+        <button id="disconnectBtn" class="btn-danger">断开连接</button>
+        <button id="subscribeBtn" class="btn-success">订阅系统状态</button>
+        <button id="unsubscribeBtn" class="btn-danger">取消订阅</button>
+        <button id="clearBtn" class="btn-primary">清空日志</button>
     </div>
     
-    <div class="container">
-        <h2>订阅测试</h2>
-        <input type="text" id="instanceId" placeholder="流程实例ID" value="test-instance">
-        <input type="text" id="executionId" placeholder="执行ID" value="test-execution">
-        <br><br>
-        <button id="subscribeBtn" onclick="subscribeFlow()" disabled>订阅流程</button>
-        <button id="unsubscribeBtn" onclick="unsubscribeFlow()" disabled>取消订阅</button>
-    </div>
-    
-    <div class="container">
-        <h2>流程执行测试</h2>
-        <button id="simulateBtn" onclick="simulateExecution()" disabled>模拟流程执行</button>
-        <button id="statsBtn" onclick="getStats()" disabled>获取连接统计</button>
-    </div>
-    
-    <div class="container">
-        <h2>消息日志</h2>
-        <button onclick="clearLog()">清空日志</button>
-        <div id="log" class="log"></div>
-    </div>
+    <h3>日志:</h3>
+    <div id="log" class="log"></div>
 
-    <script src="https://cdn.socket.io/4.7.2/socket.io.min.js"></script>
+    <script src="https://cdn.socket.io/4.0.0/socket.io.min.js"></script>
     <script>
         let socket = null;
-        let isConnected = false;
+        const statusDiv = document.getElementById('status');
+        const logDiv = document.getElementById('log');
         
         function log(message) {
-            const logDiv = document.getElementById('log');
             const timestamp = new Date().toLocaleTimeString();
-            logDiv.innerHTML += `[${timestamp}] ${message}<br>`;
+            logDiv.textContent += `[${timestamp}] ${message}\n`;
             logDiv.scrollTop = logDiv.scrollHeight;
         }
         
         function updateStatus(connected) {
-            isConnected = connected;
-            const statusDiv = document.getElementById('status');
-            const connectBtn = document.getElementById('connectBtn');
-            const disconnectBtn = document.getElementById('disconnectBtn');
-            const subscribeBtn = document.getElementById('subscribeBtn');
-            const unsubscribeBtn = document.getElementById('unsubscribeBtn');
-            const simulateBtn = document.getElementById('simulateBtn');
-            const statsBtn = document.getElementById('statsBtn');
-            
             if (connected) {
                 statusDiv.textContent = '已连接';
                 statusDiv.className = 'status connected';
-                connectBtn.disabled = true;
-                disconnectBtn.disabled = false;
-                subscribeBtn.disabled = false;
-                unsubscribeBtn.disabled = false;
-                simulateBtn.disabled = false;
-                statsBtn.disabled = false;
             } else {
                 statusDiv.textContent = '未连接';
                 statusDiv.className = 'status disconnected';
-                connectBtn.disabled = false;
-                disconnectBtn.disabled = true;
-                subscribeBtn.disabled = true;
-                unsubscribeBtn.disabled = true;
-                simulateBtn.disabled = true;
-                statsBtn.disabled = true;
             }
         }
         
-        function connect() {
-            try {
-                socket = io('http://localhost:5002');
-                
-                socket.on('connect', () => {
-                    log('✅ WebSocket连接成功');
-                    updateStatus(true);
-                });
-                
-                socket.on('disconnect', () => {
-                    log('❌ WebSocket连接断开');
-                    updateStatus(false);
-                });
-                
-                socket.on('connected', (data) => {
-                    log(`🔗 收到连接确认: ${JSON.stringify(data)}`);
-                });
-                
-                socket.on('subscribed', (data) => {
-                    log(`📡 订阅成功: ${JSON.stringify(data)}`);
-                });
-                
-                socket.on('unsubscribed', (data) => {
-                    log(`📡 取消订阅成功: ${JSON.stringify(data)}`);
-                });
-                
-                socket.on('flow_status_update', (data) => {
-                    log(`🔄 流程状态更新: ${JSON.stringify(data)}`);
-                });
-                
-                socket.on('node_status_update', (data) => {
-                    log(`🔧 节点状态更新: ${JSON.stringify(data)}`);
-                });
-                
-                socket.on('error', (data) => {
-                    log(`❌ 错误: ${JSON.stringify(data)}`);
-                });
-                
-                socket.on('connect_error', (error) => {
-                    log(`❌ 连接错误: ${error.message}`);
-                    updateStatus(false);
-                });
-                
-            } catch (error) {
-                log(`❌ 连接失败: ${error.message}`);
+        document.getElementById('connectBtn').addEventListener('click', () => {
+            if (socket) {
+                log('已经连接，请先断开连接');
+                return;
             }
-        }
+            
+            socket = io('http://localhost:5001');
+            
+            socket.on('connect', () => {
+                log('WebSocket 连接成功');
+                updateStatus(true);
+            });
+            
+            socket.on('disconnect', () => {
+                log('WebSocket 连接断开');
+                updateStatus(false);
+            });
+            
+            socket.on('system_status_update', (data) => {
+                log(`收到系统状态更新: ${JSON.stringify(data)}`);
+            });
+            
+            socket.on('subscribed', (data) => {
+                log(`订阅确认: ${JSON.stringify(data)}`);
+            });
+            
+            socket.on('unsubscribed', (data) => {
+                log(`取消订阅确认: ${JSON.stringify(data)}`);
+            });
+            
+            socket.on('error', (error) => {
+                log(`WebSocket 错误: ${error}`);
+            });
+        });
         
-        function disconnect() {
+        document.getElementById('disconnectBtn').addEventListener('click', () => {
             if (socket) {
                 socket.disconnect();
                 socket = null;
                 updateStatus(false);
-                log('🔌 主动断开连接');
+                log('主动断开连接');
             }
-        }
+        });
         
-        function subscribeFlow() {
-            if (!socket || !isConnected) {
-                log('❌ 请先连接WebSocket');
+        document.getElementById('subscribeBtn').addEventListener('click', () => {
+            if (!socket) {
+                log('请先连接 WebSocket');
                 return;
             }
-            
-            const instanceId = document.getElementById('instanceId').value;
-            const executionId = document.getElementById('executionId').value;
-            
-            if (!instanceId) {
-                log('❌ 请输入流程实例ID');
+            log('发送订阅系统状态请求...');
+            socket.emit('subscribe_system_status');
+        });
+        
+        document.getElementById('unsubscribeBtn').addEventListener('click', () => {
+            if (!socket) {
+                log('请先连接 WebSocket');
                 return;
             }
-            
-            const payload = {
-                instance_id: instanceId,
-                execution_id: executionId || undefined
-            };
-            
-            socket.emit('subscribe_flow', payload);
-            log(`📡 发送订阅请求: ${JSON.stringify(payload)}`);
-        }
+            log('发送取消订阅系统状态请求...');
+            socket.emit('unsubscribe_system_status');
+        });
         
-        function unsubscribeFlow() {
-            if (!socket || !isConnected) {
-                log('❌ 请先连接WebSocket');
-                return;
-            }
-            
-            const instanceId = document.getElementById('instanceId').value;
-            const executionId = document.getElementById('executionId').value;
-            
-            const payload = {
-                instance_id: instanceId,
-                execution_id: executionId || undefined
-            };
-            
-            socket.emit('unsubscribe_flow', payload);
-            log(`📡 发送取消订阅请求: ${JSON.stringify(payload)}`);
-        }
-        
-        function clearLog() {
-            document.getElementById('log').innerHTML = '';
-        }
-        
-        async function simulateExecution() {
-            const instanceId = document.getElementById('instanceId').value;
-            const executionId = document.getElementById('executionId').value;
-            
-            if (!instanceId || !executionId) {
-                log('❌ 请输入流程实例ID和执行ID');
-                return;
-            }
-            
-            try {
-                log('🚀 开始模拟流程执行...');
-                
-                const response = await fetch('http://localhost:5002/api/test/simulate_flow_execution', {
-                    method: 'POST',
-                    headers: {
-                        'Content-Type': 'application/json'
-                    },
-                    body: JSON.stringify({
-                        instance_id: instanceId,
-                        execution_id: executionId
-                    })
-                });
-                
-                const result = await response.json();
-                
-                if (result.success) {
-                    log(`✅ 模拟执行启动成功: ${result.message}`);
-                    log(`📊 执行信息: ${JSON.stringify(result.data)}`);
-                } else {
-                    log(`❌ 模拟执行失败: ${result.error}`);
-                }
-                
-            } catch (error) {
-                log(`❌ 请求失败: ${error.message}`);
-            }
-        }
-        
-        async function getStats() {
-            try {
-                log('📊 获取WebSocket连接统计...');
-                
-                const response = await fetch('http://localhost:5002/api/test/websocket_stats');
-                const result = await response.json();
-                
-                if (result.success) {
-                    log(`📈 连接统计: ${JSON.stringify(result.data, null, 2)}`);
-                } else {
-                    log(`❌ 获取统计失败: ${result.error}`);
-                }
-                
-            } catch (error) {
-                log(`❌ 请求失败: ${error.message}`);
-            }
-        }
-        
-        // 页面加载时自动连接
-        window.onload = function() {
-            log('🚀 页面加载完成，准备测试WebSocket通信');
-        };
+        document.getElementById('clearBtn').addEventListener('click', () => {
+            logDiv.textContent = '';
+        });
     </script>
 </body>
 </html>

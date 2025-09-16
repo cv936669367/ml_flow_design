@@ -27,17 +27,29 @@ class FlowExecutionService:
     流程执行服务类
 
     提供流程执行、状态管理、进度跟踪等功能
+    使用单例模式确保全局只有一个实例
     """
+    
+    _instance = None
+    _lock = threading.Lock()
+    
+    def __new__(cls):
+        if cls._instance is None:
+            with cls._lock:
+                if cls._instance is None:
+                    cls._instance = super(FlowExecutionService, cls).__new__(cls)
+        return cls._instance
 
     def __init__(self):
-        """
-        初始化服务
-        """
+        # 防止重复初始化
+        if hasattr(self, '_initialized'):
+            return
+        
         self.redis_manager = get_redis_manager()
         self.instance_service = FlowInstanceService()
         self.executor = ThreadPoolExecutor(max_workers=5)  # 线程池
         self.execution_futures = {}  # 执行Future对象
-        self._lock = threading.Lock()
+        self._execution_lock = threading.Lock()  # 重命名为_execution_lock避免与类级别的_lock冲突
 
         # 保存Flask应用实例的引用，用于在线程中访问应用上下文
         try:
@@ -53,6 +65,8 @@ class FlowExecutionService:
             # WebSocket管理器未初始化时的处理
             self.websocket_manager = None
             logger.warning("WebSocket管理器未初始化，将跳过WebSocket广播")
+        
+        self._initialized = True
 
     def start_execution(
         self, instance_id: str, clear_previous: bool = True
@@ -138,7 +152,7 @@ class FlowExecutionService:
                     f"线程池状态 - 活跃线程: {self.executor._threads}, 队列大小: {self.executor._work_queue.qsize()}"
                 )
 
-                with self._lock:
+                with self._execution_lock:
                     self.execution_futures[execution_id] = future
 
                 # 尝试立即检查Future结果（非阻塞）
@@ -185,6 +199,77 @@ class FlowExecutionService:
         import uuid
 
         return str(uuid.uuid4()).replace("-", "").lower()
+
+    def get_thread_pool_status(self) -> Dict[str, Any]:
+        """
+        获取线程池状态信息
+
+        Returns:
+            线程池状态字典
+        """
+        max_workers = self.executor._max_workers
+        try:
+            # 获取线程池基本信息
+            total_threads = len(self.executor._threads)  # 线程池中的总线程数
+            queue_size = self.executor._work_queue.qsize()
+
+            # 获取当前运行的执行实例（简化版）
+            running_executions = []
+            with self._execution_lock:
+                for execution_id, future in self.execution_futures.items():
+                    if future.running():
+                        # 获取执行状态
+                        status = self.redis_manager.get_execution_status(execution_id)
+                        if status:
+                            # 获取实例名称
+                            instance_id = status.get("instance_id")
+                            instance_name = "未命名实例"
+                            if instance_id:
+                                try:
+                                    from models.flow_instances import FlowInstance
+
+                                    instance = FlowInstance.query.get(instance_id)
+                                    if instance and instance.name:
+                                        instance_name = instance.name
+                                except Exception:
+                                    pass
+
+                            running_executions.append(
+                                {
+                                    "instance_id": instance_id,
+                                    "execution_id": execution_id,
+                                    "name": instance_name,
+                                    "progress": int(status.get("progress", 0)),
+                                }
+                            )
+
+            # current_threads 表示正在运行任务的线程数（即正在运行的任务数量）
+            current_threads = len(running_executions)
+            # 计算使用率（基于正在运行的任务数量）
+            usage_rate = (current_threads / max_workers) * 100 if max_workers > 0 else 0
+
+            return {
+                "max_workers": max_workers,
+                "current_threads": current_threads,  # 正在运行的任务数
+                "total_threads": total_threads,      # 线程池中的总线程数
+                "queue_size": queue_size,
+                "usage_rate": round(usage_rate, 2),
+                "running_executions": running_executions,
+                "total_executions": len(self.execution_futures),
+                "timestamp": datetime.utcnow().isoformat(),
+            }
+        except Exception as e:
+            logger.error(f"获取线程池状态失败: {str(e)}")
+            return {
+                "max_workers": max_workers,
+                "current_threads": 0,
+                "queue_size": 0,
+                "usage_rate": 0,
+                "running_executions": [],
+                "total_executions": 0,
+                "error": str(e),
+                "timestamp": datetime.utcnow().isoformat(),
+            }
 
     def _clear_previous_execution_data(self, execution_id: str):
         """
@@ -492,7 +577,7 @@ class FlowExecutionService:
                 f"=== _execute_flow_async 执行结束 - execution_id: {execution_id} ==="
             )
             # 清理Future对象
-            with self._lock:
+            with self._execution_lock:
                 self.execution_futures.pop(execution_id, None)
 
     def _execute_single_node(self, execution_id: str, node_id: str) -> Tuple[bool, str]:
@@ -943,7 +1028,7 @@ class FlowExecutionService:
             )
 
             # 取消Future任务
-            with self._lock:
+            with self._execution_lock:
                 future = self.execution_futures.get(execution_id)
                 if future and not future.done():
                     future.cancel()

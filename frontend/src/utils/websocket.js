@@ -64,6 +64,18 @@ class WebSocketClient {
     this.socket.on('execution_status', (data) => {
       this.emit('execution_status', data);
     });
+
+    this.socket.on('system_status_update', (data) => {
+      this.emit('system_status_update', data);
+    });
+
+    this.socket.on('subscribed', (data) => {
+      this.emit('subscribed', data);
+    });
+
+    this.socket.on('unsubscribed', (data) => {
+      this.emit('unsubscribed', data);
+    });
   }
 
   send(data) {

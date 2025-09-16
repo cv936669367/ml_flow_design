@@ -6,12 +6,13 @@ WebSocket事件处理器，实现实时状态推送。
 
 import json
 import logging
+import threading
+import time
 from typing import Dict, List, Set, Any
 from flask_socketio import SocketIO, emit, join_room, leave_room, disconnect
 from flask import request
 
 from utils.redis_manager import get_redis_manager
-from services.flow_instance_service import FlowInstanceService
 
 logger = logging.getLogger(__name__)
 
@@ -32,14 +33,35 @@ class WebSocketManager:
         """
         self.socketio = socketio
         self.redis_manager = get_redis_manager()
+        
+        # 直接导入服务类，使用单例模式
+        from services.flow_instance_service import FlowInstanceService
+        from services.flow_execution_service import FlowExecutionService
         self.instance_service = FlowInstanceService()
+        self.execution_service = FlowExecutionService()
+        
+        # 保存Flask应用引用，用于在线程中访问应用上下文
+        from flask import current_app
+        try:
+            self.app = current_app._get_current_object()
+        except RuntimeError:
+            self.app = None
+            logger.warning("无法获取Flask应用实例，系统监控可能会失败")
         
         # 连接管理
         self.connections: Dict[str, Dict[str, Any]] = {}  # session_id -> connection_info
         self.subscriptions: Dict[str, Set[str]] = {}  # room -> set of session_ids
         
+        # 系统资源监控
+        self.system_monitor_thread = None
+        self.system_monitor_running = False
+        self.system_subscribers: Set[str] = set()  # 订阅系统状态的session_ids
+        
         # 注册事件处理器
         self._register_events()
+        
+        # 启动系统资源监控
+        self._start_system_monitor()
         
         logger.info("WebSocket管理器初始化完成")
     
@@ -83,6 +105,9 @@ class WebSocketManager:
                 client_info = self.connections[session_id]
                 for room in client_info.get('subscriptions', set()):
                     self._leave_room(session_id, room)
+                
+                # 清理系统状态订阅
+                self.system_subscribers.discard(session_id)
                 
                 # 移除连接记录
                 del self.connections[session_id]
@@ -315,6 +340,48 @@ class WebSocketManager:
                 })
             else:
                 emit('error', {'message': '节点状态不存在'})
+        
+        @self.socketio.on('subscribe_system_status')
+        def handle_subscribe_system_status():
+            """
+            订阅系统资源状态
+            """
+            session_id = request.sid
+            
+            # 添加到系统状态订阅者列表
+            self.system_subscribers.add(session_id)
+            
+            logger.info(f"客户端订阅系统状态: {session_id}, 当前订阅者总数: {len(self.system_subscribers)}")
+            
+            # 立即发送当前系统状态
+            logger.debug(f"立即向新订阅者 {session_id} 发送当前系统状态")
+            self._send_system_status_to_client(session_id)
+            
+            emit('subscribed', {
+                'type': 'system_status',
+                'message': '系统状态订阅成功',
+                'timestamp': self._get_current_time()
+            })
+            
+            logger.debug(f"系统状态订阅响应已发送给 {session_id}")
+        
+        @self.socketio.on('unsubscribe_system_status')
+        def handle_unsubscribe_system_status():
+            """
+            取消订阅系统资源状态
+            """
+            session_id = request.sid
+            
+            # 从系统状态订阅者列表中移除
+            self.system_subscribers.discard(session_id)
+            
+            logger.info(f"客户端取消订阅系统状态: {session_id}")
+            
+            emit('unsubscribed', {
+                'type': 'system_status',
+                'message': '取消系统状态订阅成功',
+                'timestamp': self._get_current_time()
+            })
     
     def _join_room(self, session_id: str, room: str):
         """
@@ -539,6 +606,145 @@ class WebSocketManager:
                 
         except Exception as e:
             logger.error(f"清理非活跃连接失败: {str(e)}")
+    
+    def _start_system_monitor(self):
+        """
+        启动系统资源监控线程
+        """
+        if self.system_monitor_thread is None or not self.system_monitor_thread.is_alive():
+            self.system_monitor_running = True
+            self.system_monitor_thread = threading.Thread(
+                target=self._system_monitor_loop,
+                daemon=True,
+                name="SystemMonitor"
+            )
+            self.system_monitor_thread.start()
+            logger.info("系统资源监控线程已启动")
+    
+    def _stop_system_monitor(self):
+        """
+        停止系统资源监控线程
+        """
+        self.system_monitor_running = False
+        if self.system_monitor_thread and self.system_monitor_thread.is_alive():
+            self.system_monitor_thread.join(timeout=5)
+            logger.info("系统资源监控线程已停止")
+    
+    def _system_monitor_loop(self):
+        """
+        系统监控循环
+        """
+        logger.info("系统监控循环开始")
+        
+        while self.system_monitor_running:
+            try:
+                # 记录订阅者数量
+                logger.debug(f"当前系统状态订阅者数量: {len(self.system_subscribers)}")
+                
+                # 如果有订阅者，则获取并推送系统状态
+                if self.system_subscribers:
+                    logger.debug("开始广播系统状态...")
+                    self._broadcast_system_status()
+                else:
+                    logger.debug("无系统状态订阅者，跳过广播")
+                
+                # 每5秒检查一次
+                time.sleep(5)
+                
+            except Exception as e:
+                logger.error(f"系统监控循环异常: {str(e)}")
+                time.sleep(5)  # 出错后等待5秒再继续
+        
+        logger.info("系统监控循环结束")
+    
+    def _get_system_status(self) -> Dict[str, Any]:
+        """
+        获取系统状态信息
+        
+        Returns:
+            系统状态字典
+        """
+        try:
+            # 直接使用已初始化的execution_service实例（单例模式）
+            thread_pool_status = self.execution_service.get_thread_pool_status()
+            
+            # 返回与前端期望格式匹配的系统状态
+            return {
+                'thread_pool': {
+                    'usage_rate': thread_pool_status.get('usage_rate', 0),
+                    'current_threads': thread_pool_status.get('current_threads', 0),
+                    'max_workers': thread_pool_status.get('max_workers', 5),
+                    'queue_size': thread_pool_status.get('queue_size', 0),
+                    'total_executions': thread_pool_status.get('total_executions', 0),
+                    'running_executions': thread_pool_status.get('running_executions', [])
+                },
+                'timestamp': self._get_current_time()
+            }
+            
+        except Exception as e:
+            logger.error(f"获取系统状态失败: {str(e)}")
+            return {
+                'thread_pool': {
+                    'usage_rate': 0,
+                    'current_threads': 0,
+                    'max_workers': 5,
+                    'queue_size': 0,
+                    'total_executions': 0,
+                    'running_executions': []
+                },
+                'timestamp': self._get_current_time(),
+                'error': str(e)
+            }
+    
+    def _broadcast_system_status(self):
+        """
+        广播系统状态给所有订阅者
+        """
+        try:
+            system_status = self._get_system_status()
+            logger.debug(f"获取到系统状态: {system_status}")
+            
+            # 发送给所有系统状态订阅者
+            successful_sends = 0
+            for session_id in list(self.system_subscribers):  # 使用list()避免迭代时修改
+                try:
+                    logger.debug(f"向客户端 {session_id} 发送系统状态更新")
+                    self.socketio.emit('system_status_update', system_status, room=session_id)
+                    successful_sends += 1
+                except Exception as e:
+                    logger.warning(f"发送系统状态给客户端 {session_id} 失败: {str(e)}")
+                    # 移除失效的订阅者
+                    self.system_subscribers.discard(session_id)
+            
+            if self.system_subscribers:
+                logger.info(f"系统状态已广播给 {successful_sends}/{len(self.system_subscribers)} 个订阅者")
+            else:
+                logger.debug("没有系统状态订阅者")
+                
+        except Exception as e:
+            logger.error(f"广播系统状态失败: {str(e)}")
+    
+    def _send_system_status_to_client(self, session_id: str):
+        """
+        发送系统状态给特定客户端
+        
+        Args:
+            session_id: 客户端会话ID
+        """
+        try:
+            system_status = self._get_system_status()
+            logger.debug(f"准备发送系统状态给客户端 {session_id}: {system_status}")
+            self.socketio.emit('system_status_update', system_status, room=session_id)
+            logger.info(f"系统状态已发送给客户端: {session_id}")
+            
+        except Exception as e:
+            logger.error(f"发送系统状态给客户端 {session_id} 失败: {str(e)}")
+    
+    def __del__(self):
+        """
+        析构函数，确保监控线程正确停止
+        """
+        self._stop_system_monitor()
 
 
 # 全局WebSocket管理器实例

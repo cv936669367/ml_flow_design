@@ -206,26 +206,26 @@ export const useFlowStore = defineStore("flow", () => {
     const node = nodes.value.find((n) => n.id === nodeId);
     if (node) {
       node.data.status = status;
-      
+
       // 处理额外数据
       if (additionalData.output_data) {
         node.data.output_data = additionalData.output_data;
         node.data.result = additionalData.output_data; // 保持向后兼容
       }
-      
+
       if (additionalData.execution_time) {
         node.data.execution_time = additionalData.execution_time;
         node.data.duration = additionalData.execution_time;
       }
-      
+
       if (additionalData.logs) {
         node.data.logs = additionalData.logs;
       }
-      
+
       if (additionalData.error) {
         node.data.error = additionalData.error;
       }
-      
+
       // 更新时间戳
       if (status === 'running') {
         node.data.startTime = new Date().toISOString();
@@ -233,7 +233,7 @@ export const useFlowStore = defineStore("flow", () => {
         node.data.endTime = new Date().toISOString();
         node.data.last_executed = new Date().toISOString();
       }
-      
+
       console.log(`节点 ${nodeId} 状态更新为 ${status}:`, node.data);
     }
   };
@@ -464,6 +464,17 @@ export const useFlowStore = defineStore("flow", () => {
   const wsConnected = ref(false);
   const currentExecutionId = ref(null);
 
+  // 系统状态
+  const systemStatus = ref({
+    threadUsage: 0,
+    currentThreads: 0,
+    maxWorkers: 5,
+    queueSize: 0,
+    totalExecutions: 0,
+    runningExecutions: [],
+    timestamp: null
+  });
+
   // 保存流程实例
   const saveFlowInstance = async (name, description = "") => {
     try {
@@ -669,6 +680,11 @@ export const useFlowStore = defineStore("flow", () => {
     wsClient.on("connect", () => {
       wsConnected.value = true;
       console.log("Socket.IO连接成功");
+
+      // 订阅系统状态
+      if (wsClient.socket) {
+        wsClient.socket.emit('subscribe_system_status');
+      }
     });
 
     wsClient.on("disconnect", () => {
@@ -777,6 +793,22 @@ export const useFlowStore = defineStore("flow", () => {
         }
       }
     });
+
+    // 监听系统状态更新
+    wsClient.on("system_status_update", (data) => {
+      console.log("收到系统状态更新:", data);
+      if (data.thread_pool) {
+        systemStatus.value = {
+          threadUsage: data.thread_pool.usage_rate || 0,
+          currentThreads: data.thread_pool.current_threads || 0,
+          maxWorkers: data.thread_pool.max_workers || 5,
+          queueSize: data.thread_pool.queue_size || 0,
+          totalExecutions: data.thread_pool.total_executions || 0,
+          runningExecutions: data.thread_pool.running_executions || [],
+          timestamp: data.timestamp
+        };
+      }
+    });
   };
 
   // 断开WebSocket连接
@@ -790,6 +822,12 @@ export const useFlowStore = defineStore("flow", () => {
         }
       });
     }
+
+    // 取消系统状态订阅
+    if (wsClient.socket) {
+      wsClient.socket.emit('unsubscribe_system_status');
+    }
+
     wsClient.close();
     wsConnected.value = false;
   };
@@ -811,6 +849,7 @@ export const useFlowStore = defineStore("flow", () => {
     currentInstanceId,
     wsConnected,
     currentExecutionId,
+    systemStatus,
 
     // 计算属性
     nodeCount,

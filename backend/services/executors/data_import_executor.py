@@ -12,7 +12,7 @@ import requests
 import logging
 from typing import Dict, Any, Tuple
 from datetime import datetime
-
+import time
 from .base_executor import BaseNodeExecutor
 from services.minio_storage_service import MinIOStorageService
 
@@ -53,7 +53,7 @@ class DataImportExecutor(BaseNodeExecutor):
         """
         try:
             self.log(f"开始执行数据导入节点: {self.node_label} ({self.node_type})")
-
+            time.sleep(30)
             # 验证输入
             is_valid, errors = self.validate_inputs(input_data)
             if not is_valid:

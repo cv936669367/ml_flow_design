@@ -1,10 +1,10 @@
 /*
  * @Author: H_x
  * @Date: 2025-05-05 13:16:50
- * @LastEditTime: 2025-05-12 01:04:22
+ * @LastEditTime: 2025-09-16 21:46:06
  * @LastEditors: H_x
  * @Description: 
- * @FilePath: /auto_assist_platform/frontend/vite.config.js
+ * @FilePath: /ai_flow_design/frontend/vite.config.js
  */
 /*
  * @Author: H_x

@@ -31,6 +31,65 @@
             </el-icon>
           </el-tooltip>
         </div>
+
+        <!-- 系统资源状态 -->
+        <div class="system-status" v-if="flowStore.wsConnected">
+          <el-popover
+            placement="bottom"
+            :width="320"
+            trigger="hover"
+            popper-class="system-status-popover"
+          >
+            <template #reference>
+              <div class="thread-usage">
+                <el-icon class="cpu-icon">
+                  <Monitor />
+                </el-icon>
+                <el-progress
+                  :percentage="systemStatus.threadUsage"
+                  :stroke-width="6"
+                  :show-text="false"
+                  :color="getProgressColor(systemStatus.threadUsage)"
+                  class="usage-progress"
+                />
+                <span class="usage-text">{{ systemStatus.threadUsage }}%</span>
+              </div>
+            </template>
+            
+            <!-- 简化的Popover内容 -->
+            <div class="system-details">
+              <div class="detail-header">
+                <el-icon><Monitor /></el-icon>
+                <span>运行中的实例</span>
+              </div>
+              
+              <!-- 运行中的实例 -->
+              <div class="execution-list" v-if="systemStatus.runningExecutions && systemStatus.runningExecutions.length > 0">
+                <div 
+                  v-for="execution in systemStatus.runningExecutions" 
+                  :key="execution.name || execution.execution_id"
+                  class="execution-item"
+                >
+                  <div class="execution-name">{{ execution.name || '未命名实例' }}</div>
+                  <div class="execution-progress">
+                    <el-progress
+                      :percentage="execution.progress || 0"
+                      :stroke-width="4"
+                      :show-text="false"
+                      color="#409eff"
+                    />
+                    <span class="progress-text">{{ execution.progress || 0 }}%</span>
+                  </div>
+                </div>
+              </div>
+              
+              <div class="no-executions" v-else>
+                <el-icon><Check /></el-icon>
+                <span>当前无运行中的实例</span>
+              </div>
+            </div>
+          </el-popover>
+        </div>
         <el-button-group>
           <el-button @click="handleValidateFlow" :icon="Check" :disabled="flowStore.isExecuting">验证流程</el-button>
           <el-button @click="handleClearExecutionResults" :icon="Delete" :disabled="flowStore.isExecuting" v-if="hasExecutionResults">清空结果</el-button>
@@ -130,6 +189,7 @@ import {
   Setting,
   Connection,
   Close,
+  Monitor,
 } from "@element-plus/icons-vue";
 import { useFlowStore } from "@/stores/flowStore";
 import { flowApi } from "@/api";
@@ -160,6 +220,9 @@ const saveForm = reactive({
 const flowList = ref([]);
 const selectedFlowId = ref(null);
 const loadingFlow = ref(false);
+
+// 使用flowStore中的系统状态
+const systemStatus = computed(() => flowStore.systemStatus);
 
 // 面板切换函数
 const toggleLeftPanel = () => {
@@ -198,6 +261,23 @@ const handleClearExecutionResults = () => {
   }).catch(() => {
     // 用户取消操作
   });
+};
+
+// 获取进度条颜色
+const getProgressColor = (percentage) => {
+  if (percentage < 50) {
+    return '#67c23a'; // 绿色
+  } else if (percentage < 80) {
+    return '#e6a23c'; // 橙色
+  } else {
+    return '#f56c6c'; // 红色
+  }
+};
+
+// 格式化时间
+const formatTime = (timestamp) => {
+  if (!timestamp) return '--';
+  return new Date(timestamp).toLocaleTimeString('zh-CN');
 };
 
 const handleUpdateNode = (updatedNode) => {
@@ -674,6 +754,170 @@ onBeforeUnmount(() => {
 .ws-indicator:not(.connected) {
   color: #f56c6c;
 }
+
+/* 系统状态组件 */
+.system-status {
+  display: flex;
+  align-items: center;
+  margin-right: 12px;
+}
+
+.thread-usage {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 8px;
+  background: rgba(255, 255, 255, 0.05);
+  border-radius: 6px;
+  cursor: pointer;
+  transition: all 0.3s;
+}
+
+.thread-usage:hover {
+  background: rgba(255, 255, 255, 0.1);
+  transform: translateY(-1px);
+}
+
+.cpu-icon {
+  font-size: 14px;
+  color: #409eff;
+}
+
+.usage-progress {
+  width: 40px;
+}
+
+.usage-text {
+  font-size: 12px;
+  color: #ffffff;
+  font-weight: 500;
+  min-width: 30px;
+}
+
+/* Popover样式 - 现代黑色主题 */
+:deep(.system-status-popover) {
+  background: linear-gradient(135deg, #1a1a1a 0%, #0f0f0f 100%) !important;
+  border: 1px solid rgba(0, 212, 255, 0.3) !important;
+  border-radius: 12px !important;
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.6), 0 0 20px rgba(0, 212, 255, 0.1) !important;
+  backdrop-filter: blur(10px) !important;
+  color: #ffffff !important;
+  padding: 0 !important;
+}
+
+:deep(.system-status-popover .el-popover__content) {
+  padding: 0 !important;
+}
+
+.system-details {
+  color: #ffffff;
+  padding: 16px;
+  background: linear-gradient(135deg, #1a1a1a 0%, #0f0f0f 100%);
+  border-radius: 12px;
+  min-width: 200px;
+}
+
+.detail-header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+  font-weight: 600;
+  margin-bottom: 12px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid rgba(0, 212, 255, 0.3);
+  color: #00d4ff;
+}
+
+.detail-header .el-icon {
+  color: #00d4ff;
+  font-size: 18px;
+  filter: drop-shadow(0 0 8px rgba(0, 212, 255, 0.5));
+}
+
+
+
+.execution-list {
+  max-height: 180px;
+  overflow-y: auto;
+}
+
+.execution-list::-webkit-scrollbar {
+  width: 6px;
+}
+
+.execution-list::-webkit-scrollbar-track {
+  background: rgba(255, 255, 255, 0.1);
+  border-radius: 3px;
+}
+
+.execution-list::-webkit-scrollbar-thumb {
+  background: linear-gradient(135deg, #00d4ff, #0099cc);
+  border-radius: 3px;
+}
+
+.execution-item {
+  padding: 8px 12px;
+  background: rgba(42, 42, 42, 0.6);
+  border-radius: 6px;
+  margin-bottom: 8px;
+  border: 1px solid rgba(64, 64, 64, 0.3);
+  transition: all 0.2s ease;
+}
+
+
+
+.execution-item:hover {
+  border-color: rgba(0, 212, 255, 0.4);
+  background: rgba(42, 42, 42, 0.8);
+}
+
+.execution-name {
+  font-size: 13px;
+  color: #ffffff;
+  font-weight: 500;
+  margin-bottom: 6px;
+  text-overflow: ellipsis;
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+.execution-progress {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.execution-progress .el-progress {
+  flex: 1;
+}
+
+.progress-text {
+  font-size: 11px;
+  color: #ffffff;
+  min-width: 30px;
+  font-weight: 500;
+}
+
+
+
+.no-executions {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 20px;
+  color: #888888;
+  font-size: 13px;
+  text-align: center;
+}
+
+.no-executions .el-icon {
+  color: #00d4ff;
+  font-size: 16px;
+}
+
+
 
 /* 表格选中行样式 */
 :deep(.el-table .selected-row) {
