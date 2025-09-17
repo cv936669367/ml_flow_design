@@ -56,14 +56,23 @@ class FlowExecutionService:
         # 保存Flask应用实例的引用，用于在线程中访问应用上下文
         self.app = None  # 初始化时设为None，在需要时动态获取
 
-        try:
-            self.websocket_manager = get_websocket_manager()
-        except RuntimeError:
-            # WebSocket管理器未初始化时的处理
-            self.websocket_manager = None
-            logger.warning("WebSocket管理器未初始化，将跳过WebSocket广播")
+        # 延迟获取WebSocket管理器，避免循环依赖
+        self.websocket_manager = None
 
         self._initialized = True
+
+    def _get_websocket_manager(self):
+        """
+        获取WebSocket管理器实例，延迟初始化以避免循环依赖
+        """
+        if self.websocket_manager is None:
+            try:
+                self.websocket_manager = get_websocket_manager()
+            except RuntimeError:
+                # WebSocket管理器未初始化时的处理
+                logger.warning("WebSocket管理器未初始化，将跳过WebSocket广播")
+                return None
+        return self.websocket_manager
 
     def _get_app_instance(self):
         """
@@ -322,9 +331,14 @@ class FlowExecutionService:
             # 清空Redis中的变量和状态
             self.redis_manager.clear_execution_variables(execution_id)
 
+            # 清空数据库中的节点执行记录
+            NodeExecution.query.filter_by(execution_id=execution_id).delete()
+            db.session.commit()
+
             logger.debug(f"清空执行数据: {execution_id}")
         except Exception as e:
             logger.error(f"清空执行数据失败: {str(e)}")
+            db.session.rollback()
 
     def _initialize_node_executions(self, instance_id: str, execution_id: str):
         """
@@ -349,18 +363,30 @@ class FlowExecutionService:
                     node_status="pending",
                 )
                 db.session.add(node_execution)
-
+                # 更新Redis状态
+                node_pending_data = {
+                    "status": "pending",
+                    "node_type": node["data"]["type"],
+                    "label": node.get("text", node["data"]["type"]),
+                    "category": node["data"]["category"],
+                }
                 # 设置Redis状态
                 self.redis_manager.set_node_status(
-                    node["id"],
-                    execution_id,
-                    {
-                        "status": "pending",
-                        "node_type": node["data"]["type"],
-                        "label": node.get("text", node["data"]["type"]),
-                        "category": node["data"]["category"],
-                    },
+                    node["id"], execution_id, node_pending_data
                 )
+
+                # WebSocket广播：节点初始化状态
+                websocket_manager = self._get_websocket_manager()
+                logger.info(f"WebSocket管理器状态: {websocket_manager is not None}")
+                if websocket_manager:
+                    logger.info(
+                        f"广播节点初始化状态: node_id={node['id']}, execution_id={execution_id}, instance_id={instance_id}, status=pending"
+                    )
+                    websocket_manager.broadcast_node_status_update(
+                        node["id"], execution_id, node_pending_data, instance_id
+                    )
+                else:
+                    logger.error("WebSocket管理器未初始化，无法广播节点状态")
 
             db.session.commit()
             logger.debug(f"初始化节点执行记录: {len(nodes)} 个节点")
@@ -391,17 +417,8 @@ class FlowExecutionService:
             # 使用保存的Flask应用实例创建应用上下文
             with app.app_context():
                 try:
-                    # 在应用上下文中重新获取WebSocket管理器
-                    try:
-                        from websocket.events import get_websocket_manager
-
-                        self.websocket_manager = get_websocket_manager()
-                        logger.debug(
-                            f"WebSocket管理器获取成功: {self.websocket_manager}"
-                        )
-                    except Exception as ws_e:
-                        logger.warning(f"WebSocket管理器获取失败: {ws_e}")
-                        self.websocket_manager = None
+                    # WebSocket管理器通过延迟初始化获取
+                    logger.debug("WebSocket管理器将在需要时获取")
 
                     execution = FlowExecution.query.get(execution_id)
                     instance = self.instance_service.get_instance(execution.instance_id)
@@ -423,11 +440,18 @@ class FlowExecutionService:
                     }
                     self.redis_manager.set_execution_status(execution_id, status_data)
 
-                    # WebSocket广播：流程开始执行
-                    if self.websocket_manager:
-                        self.websocket_manager.broadcast_flow_status_update(
-                            execution_id, status_data
-                        )
+                    # 广播流程开始状态
+                    if execution:
+                        websocket_manager = self._get_websocket_manager()
+                        if websocket_manager:
+                            websocket_manager.broadcast_flow_status_update(
+                                execution_id,
+                                {
+                                    "status": "running",
+                                    "message": "流程开始执行",
+                                    "timestamp": datetime.now().isoformat(),
+                                },
+                            )
 
                     # 获取执行顺序
                     execution_order = self.instance_service.get_execution_order(
@@ -476,8 +500,9 @@ class FlowExecutionService:
                                 )
 
                                 # WebSocket广播：进度更新
-                                if self.websocket_manager:
-                                    self.websocket_manager.broadcast_flow_status_update(
+                                websocket_manager = self._get_websocket_manager()
+                                if websocket_manager:
+                                    websocket_manager.broadcast_flow_status_update(
                                         execution_id, progress_data
                                     )
 
@@ -505,8 +530,9 @@ class FlowExecutionService:
                                 )
 
                                 # WebSocket广播：执行失败
-                                if self.websocket_manager:
-                                    self.websocket_manager.broadcast_flow_status_update(
+                                websocket_manager = self._get_websocket_manager()
+                                if websocket_manager:
+                                    websocket_manager.broadcast_flow_status_update(
                                         execution_id, error_data
                                     )
                                 return
@@ -530,8 +556,9 @@ class FlowExecutionService:
                             )
 
                             # WebSocket广播：执行异常
-                            if self.websocket_manager:
-                                self.websocket_manager.broadcast_flow_status_update(
+                            websocket_manager = self._get_websocket_manager()
+                            if websocket_manager:
+                                websocket_manager.broadcast_flow_status_update(
                                     execution_id, exception_data
                                 )
                             return
@@ -551,8 +578,9 @@ class FlowExecutionService:
                     )
 
                     # WebSocket广播：执行完成
-                    if self.websocket_manager:
-                        self.websocket_manager.broadcast_flow_status_update(
+                    websocket_manager = self._get_websocket_manager()
+                    if websocket_manager:
+                        websocket_manager.broadcast_flow_status_update(
                             execution_id, completed_data
                         )
 
@@ -577,8 +605,9 @@ class FlowExecutionService:
                             )
 
                             # WebSocket广播：流程执行异常
-                            if self.websocket_manager:
-                                self.websocket_manager.broadcast_flow_status_update(
+                            websocket_manager = self._get_websocket_manager()
+                            if websocket_manager:
+                                websocket_manager.broadcast_flow_status_update(
                                     execution_id, flow_error_data
                                 )
                     except Exception:
@@ -591,18 +620,6 @@ class FlowExecutionService:
                             self.instance_service.unlock_instance(
                                 execution.instance_id, execution_id
                             )
-
-                            # WebSocket广播：实例解锁
-                            if self.websocket_manager:
-                                unlock_data = {
-                                    "status": "unlocked",
-                                    "instance_id": execution.instance_id,
-                                    "execution_id": execution_id,
-                                    "message": "流程实例已解锁",
-                                }
-                                self.websocket_manager.broadcast_flow_status_update(
-                                    execution_id, unlock_data
-                                )
                     except Exception:
                         pass
         except Exception as outer_e:
@@ -704,11 +721,11 @@ class FlowExecutionService:
                 self.redis_manager.set_node_status(
                     node_id, execution_id, node_running_data
                 )
-
                 # WebSocket广播：节点开始执行
-                if self.websocket_manager:
-                    self.websocket_manager.broadcast_node_status_update(
-                        node_id, execution_id, node_running_data
+                websocket_manager = self._get_websocket_manager()
+                if websocket_manager:
+                    websocket_manager.broadcast_node_status_update(
+                        node_id, execution_id, node_running_data, execution.instance_id
                     )
                 node_execution.add_log(
                     f"开始执行节点: {node.get('text', node['data']['type'])} ({node_data['type']})"
@@ -790,10 +807,21 @@ class FlowExecutionService:
                     )
 
                     # 更新Redis状态
+                    # 计算执行时长
+                    duration_seconds = (
+                        node_execution.end_time - node_execution.start_time
+                    ).total_seconds()
+                    duration_minutes = int(duration_seconds // 60)
+                    duration_remaining_seconds = int(duration_seconds % 60)
+                    duration_formatted = (
+                        f"{duration_minutes}:{duration_remaining_seconds:02d}"
+                    )
+
                     node_success_data = {
                         "status": "success",
                         "start_time": node_execution.start_time.isoformat(),
                         "end_time": node_execution.end_time.isoformat(),
+                        "duration": duration_formatted,
                         "node_type": node["data"]["type"],
                         "label": node.get("text", node["data"]["type"]),
                         "category": node["data"]["category"],
@@ -804,9 +832,13 @@ class FlowExecutionService:
                     )
 
                     # WebSocket广播：节点执行成功
-                    if self.websocket_manager:
-                        self.websocket_manager.broadcast_node_status_update(
-                            node_id, execution_id, node_success_data
+                    websocket_manager = self._get_websocket_manager()
+                    if websocket_manager:
+                        websocket_manager.broadcast_node_status_update(
+                            node_id,
+                            execution_id,
+                            node_success_data,
+                            execution.instance_id,
                         )
 
                     node_execution.add_log(
@@ -832,9 +864,13 @@ class FlowExecutionService:
                     )
 
                     # WebSocket广播：节点执行失败
-                    if self.websocket_manager:
-                        self.websocket_manager.broadcast_node_status_update(
-                            node_id, execution_id, node_error_data
+                    websocket_manager = self._get_websocket_manager()
+                    if websocket_manager:
+                        websocket_manager.broadcast_node_status_update(
+                            node_id,
+                            execution_id,
+                            node_error_data,
+                            execution.instance_id,
                         )
 
                     node_execution.add_log(f"{message}")
@@ -868,9 +904,13 @@ class FlowExecutionService:
                     )
 
                     # WebSocket广播：节点执行异常
-                    if self.websocket_manager:
-                        self.websocket_manager.broadcast_node_status_update(
-                            node_id, execution_id, node_exception_data
+                    websocket_manager = self._get_websocket_manager()
+                    if websocket_manager:
+                        websocket_manager.broadcast_node_status_update(
+                            node_id,
+                            execution_id,
+                            node_exception_data,
+                            execution.instance_id,
                         )
             except Exception:
                 pass

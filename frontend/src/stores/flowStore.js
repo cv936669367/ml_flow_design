@@ -14,6 +14,28 @@ export const useFlowStore = defineStore("flow", () => {
   const flowData = reactive({});
   const isExecuting = ref(false);
   const executionResults = reactive({});
+  const statusDict = {
+    pending: {
+      label: "待执行",
+      color: "#000000",
+    },
+    running: {
+      label: "执行中",
+      color: "#000000",
+    },
+    cancelled: {
+      label: "已取消",
+      color: "#000000",
+    },
+    success: {
+      label: "执行成功",
+      color: "#000000",
+    },
+    error: {
+      label: "执行失败",
+      color: "#000000",
+    },
+  };
   // 计算属性
   const nodeCount = computed(() => nodes.value.length);
   const edgeCount = computed(() => edges.value.length);
@@ -202,39 +224,33 @@ export const useFlowStore = defineStore("flow", () => {
   };
 
   // 更新节点状态
-  const updateNodeStatus = (nodeId, status, additionalData = {}) => {
+  const updateNodeStatus = (nodeId, status, executionData = {}) => {
     const node = nodes.value.find((n) => n.id === nodeId);
+    console.log(node, 'nodenodenodenodenode')
     if (node) {
+      // 确保node.data存在
+      if (!node.data) {
+        node.data = {};
+      }
+
+      // 更新状态
       node.data.status = status;
 
-      // 处理额外数据
-      if (additionalData.output_data) {
-        node.data.output_data = additionalData.output_data;
-        node.data.result = additionalData.output_data; // 保持向后兼容
+      // 使用Vue的响应式更新
+      if (executionData && Object.keys(executionData).length > 0) {
+        // 如果executionData不存在，先初始化
+        if (!node.executionData) {
+          node.executionData = {};
+        }
+        // 使用Object.assign合并数据，确保响应式
+        Object.assign(node.executionData, executionData);
       }
 
-      if (additionalData.execution_time) {
-        node.data.execution_time = additionalData.execution_time;
-        node.data.duration = additionalData.execution_time;
-      }
-
-      if (additionalData.logs) {
-        node.data.logs = additionalData.logs;
-      }
-
-      if (additionalData.error) {
-        node.data.error = additionalData.error;
-      }
-
-      // 更新时间戳
-      if (status === 'running') {
-        node.data.startTime = new Date().toISOString();
-      } else if (status === 'success' || status === 'error') {
-        node.data.endTime = new Date().toISOString();
-        node.data.last_executed = new Date().toISOString();
-      }
-
+      console.log(node, 'node.executionData，executionDataexecutionData')
       console.log(`节点 ${nodeId} 状态更新为 ${status}:`, node.data);
+      console.log('Duration调试 - 原始数据:', executionData.duration);
+      console.log('Duration调试 - 节点中的值:', node.executionData?.duration);
+      console.log('完整节点数据:', JSON.stringify(node, null, 2));
     }
   };
 
@@ -339,6 +355,18 @@ export const useFlowStore = defineStore("flow", () => {
         // 保留success、error状态的节点，让用户能看到之前的执行结果
       });
 
+      // 订阅WebSocket房间（仅使用instance_id）
+      if (wsConnected.value && currentInstanceId.value) {
+        console.log('订阅WebSocket房间，实例ID:', currentInstanceId.value);
+        wsClient.send({
+          type: 'subscribe_flow',
+          payload: {
+            instance_id: currentInstanceId.value
+          }
+        });
+        console.log('订阅消息已发送，房间: instance:' + currentInstanceId.value);
+      }
+
       // 使用流程实例执行
       const result = await flowApi.executeFlowInstance(currentInstanceId.value);
       console.log(result, 'result')
@@ -348,19 +376,7 @@ export const useFlowStore = defineStore("flow", () => {
         if (result.data?.execution_id) {
           executionResults.value = result.data;
           currentExecutionId.value = result.data.execution_id;
-
-          // 订阅WebSocket执行状态更新
-          if (wsConnected.value) {
-            // 使用execution_id订阅流程执行状态
-            console.log('订阅WebSocket执行状态:', result.data.execution_id);
-            wsClient.send({
-              type: 'subscribe_flow',
-              payload: {
-                instance_id: currentInstanceId.value,
-                execution_id: result.data.execution_id
-              }
-            });
-          }
+          console.log('流程执行开始，执行ID:', result.data.execution_id);
         }
 
         // 更新节点状态（如果有节点结果）
@@ -604,20 +620,19 @@ export const useFlowStore = defineStore("flow", () => {
   // 清空流程
   const clearFlow = () => {
     // 断开WebSocket订阅
-    if (currentExecutionId.value) {
+    if (currentInstanceId.value) {
       wsClient.send({
         type: "unsubscribe_flow",
         payload: {
-          instance_id: currentInstanceId.value,
-          execution_id: currentExecutionId.value
+          instance_id: currentInstanceId.value
         }
       });
-      currentExecutionId.value = null;
     }
 
     nodes.value = [];
     edges.value = [];
     currentInstanceId.value = null;
+    currentExecutionId.value = null;
     clearSelection();
     executionResults.value = null;
   };
@@ -677,14 +692,21 @@ export const useFlowStore = defineStore("flow", () => {
     // 监听节点状态更新
     wsClient.on("node_status_update", (data) => {
       console.log("收到节点状态更新:", data);
-      if (data.node_id && data.status) {
-        updateNodeStatus(data.node_id, data.status, {
-          output_data: data.output_data,
-          execution_time: data.execution_time,
-          logs: data.logs,
-          error: data.error,
-        });
-      }
+      console.log("当前执行ID:", currentExecutionId.value);
+      console.log("数据中的执行ID:", data.execution_id);
+      updateNodeStatus(data.node_id, data.status, {
+        "node_id": data.node_id,
+        "execution_id": data.execution_id,
+        "timestamp": data.timestamp,
+        "status": data.status,
+        "start_time": data.start_time,
+        "end_time": data.end_time,
+        "duration": data.duration,
+        "node_type": data.node_type,
+        "label": data.label,
+        "category": data.category,
+        "output": data.output,
+      });
     });
 
     // 监听流程执行状态更新
@@ -706,55 +728,25 @@ export const useFlowStore = defineStore("flow", () => {
       } else if (data.status === "completed") {
         isExecuting.value = false;
         ElMessage.success("流程执行完成");
-        // 取消订阅但保留execution_id，让用户能继续查看结果
-        if (currentExecutionId.value) {
-          wsClient.send({
-            type: 'unsubscribe_flow',
-            payload: {
-              instance_id: currentInstanceId.value,
-              execution_id: currentExecutionId.value
-            }
-          });
-          // 延迟清空execution_id，给用户时间查看结果
-          setTimeout(() => {
-            // 只有在没有新的执行时才清空
-            if (!isExecuting.value) {
-              currentExecutionId.value = null;
-            }
-          }, 30000); // 30秒后清空
-        }
+        // 延迟清空execution_id，给用户时间查看结果
+        setTimeout(() => {
+          // 只有在没有新的执行时才清空
+          if (!isExecuting.value) {
+            currentExecutionId.value = null;
+          }
+        }, 30000); // 30秒后清空
       } else if (data.status === "error") {
         isExecuting.value = false;
         ElMessage.error(`流程执行失败: ${data.error || "未知错误"}`);
-        // 取消订阅但保留execution_id，让用户能查看错误信息
-        if (currentExecutionId.value) {
-          wsClient.send({
-            type: 'unsubscribe_flow',
-            payload: {
-              instance_id: currentInstanceId.value,
-              execution_id: currentExecutionId.value
-            }
-          });
-          // 延迟清空execution_id，给用户时间查看错误信息
-          setTimeout(() => {
-            if (!isExecuting.value) {
-              currentExecutionId.value = null;
-            }
-          }, 30000); // 30秒后清空
-        }
+        // 延迟清空execution_id，给用户时间查看错误信息
+        setTimeout(() => {
+          if (!isExecuting.value) {
+            currentExecutionId.value = null;
+          }
+        }, 30000); // 30秒后清空
       } else if (data.status === "unlocked") {
         console.log("流程实例已解锁");
-        // 取消订阅
-        if (currentExecutionId.value) {
-          wsClient.send({
-            type: 'unsubscribe_flow',
-            payload: {
-              instance_id: currentInstanceId.value,
-              execution_id: currentExecutionId.value
-            }
-          });
-          currentExecutionId.value = null;
-        }
+        currentExecutionId.value = null;
       }
     });
 
@@ -795,12 +787,11 @@ export const useFlowStore = defineStore("flow", () => {
 
   // 断开WebSocket连接
   const disconnectWebSocket = () => {
-    if (currentExecutionId.value) {
+    if (currentInstanceId.value) {
       wsClient.send({
         type: 'unsubscribe_flow',
         payload: {
-          instance_id: currentInstanceId.value,
-          execution_id: currentExecutionId.value
+          instance_id: currentInstanceId.value
         }
       });
     }
@@ -818,6 +809,7 @@ export const useFlowStore = defineStore("flow", () => {
   onUnmounted(() => {
     disconnectWebSocket();
   });
+
 
   return {
     // 状态
@@ -863,7 +855,6 @@ export const useFlowStore = defineStore("flow", () => {
     // WebSocket管理
     initWebSocket,
     disconnectWebSocket,
-
 
     // 参数连接相关方法
     validateParameterConnection,

@@ -160,6 +160,66 @@ class RedisManager:
             logger.error(f"获取执行状态失败 {execution_id}: {str(e)}")
             return None
     
+    def get_instance_current_execution(self, instance_id: str) -> Optional[Dict[str, Any]]:
+        """
+        获取实例当前正在运行的执行状态
+        
+        Args:
+            instance_id: 实例ID
+            
+        Returns:
+            当前执行状态数据，如果没有正在运行的执行则返回None
+        """
+        try:
+            # 查找该实例的所有执行状态
+            pattern = f"flow:execution:*:status"
+            keys = self.task_status.keys(pattern)
+            
+            current_execution = None
+            latest_time = None
+            
+            for key in keys:
+                execution_data = self.task_status.hgetall(key)
+                if not execution_data:
+                    continue
+                
+                # 检查是否属于当前实例
+                if execution_data.get('instance_id') == instance_id:
+                    status = execution_data.get('status')
+                    # 只返回正在运行的执行
+                    if status in ['running', 'pending']:
+                        updated_at = execution_data.get('updated_at')
+                        if updated_at and (latest_time is None or updated_at > latest_time):
+                            latest_time = updated_at
+                            current_execution = execution_data
+            
+            if current_execution:
+                # 反序列化复杂数据类型
+                deserialized_data = {}
+                for k, v in current_execution.items():
+                    if k in ['error_details', 'metadata']:  # 已知的复杂数据类型字段
+                        try:
+                            deserialized_data[k] = json.loads(v) if v else None
+                        except (json.JSONDecodeError, TypeError):
+                            deserialized_data[k] = v  # 如果反序列化失败，保持原值
+                    elif k == 'progress':
+                        # 特殊处理progress字段
+                        try:
+                            deserialized_data[k] = int(v)
+                        except (ValueError, TypeError):
+                            deserialized_data[k] = 0
+                    else:
+                        # 其他字段保持字符串类型
+                        deserialized_data[k] = v
+                
+                return deserialized_data
+            
+            return None
+            
+        except Exception as e:
+            logger.error(f"获取实例当前执行状态失败 {instance_id}: {str(e)}")
+            return None
+    
     def set_node_status(self, node_id: str, execution_id: str, status_data: Dict[str, Any], expire: int = 3600) -> bool:
         """
         设置节点执行状态
@@ -388,7 +448,7 @@ class RedisManager:
     
     def clear_execution_variables(self, execution_id: str) -> bool:
         """
-        清空执行相关的所有变量
+        清空执行相关的所有变量和状态
         
         Args:
             execution_id: 执行ID
@@ -397,7 +457,7 @@ class RedisManager:
             是否清空成功
         """
         try:
-            # 获取所有相关键
+            # 清空变量池 (DB 2)
             pattern = f"flow:variables:{execution_id}:*"
             keys = self.variables.keys(pattern)
             
@@ -405,9 +465,25 @@ class RedisManager:
                 self.variables.delete(*keys)
                 logger.info(f"清空执行变量: {execution_id} -> {len(keys)} 个键")
             
+            # 清空节点状态 (DB 1)
+            status_pattern = f"node:execution:{execution_id}:*:status"
+            status_keys = self.task_status.keys(status_pattern)
+            
+            if status_keys:
+                self.task_status.delete(*status_keys)
+                logger.info(f"清空节点状态: {execution_id} -> {len(status_keys)} 个键")
+            
+            # 清空执行状态 (DB 1)
+            execution_pattern = f"flow:execution:{execution_id}:*"
+            execution_keys = self.task_status.keys(execution_pattern)
+            
+            if execution_keys:
+                self.task_status.delete(*execution_keys)
+                logger.info(f"清空执行状态: {execution_id} -> {len(execution_keys)} 个键")
+            
             return True
         except Exception as e:
-            logger.error(f"清空执行变量失败 {execution_id}: {str(e)}")
+            logger.error(f"清空执行数据失败 {execution_id}: {str(e)}")
             return False
     
     # ==================== 分布式锁管理 (DB 3) ====================

@@ -34,11 +34,10 @@ class WebSocketManager:
         self.socketio = socketio
         self.redis_manager = get_redis_manager()
         
-        # 直接导入服务类，使用单例模式
+        # 延迟导入服务类，避免循环依赖
         from services.flow_instance_service import FlowInstanceService
-        from services.flow_execution_service import FlowExecutionService
         self.instance_service = FlowInstanceService()
-        self.execution_service = FlowExecutionService()
+        self.execution_service = None  # 延迟初始化
         
         # 保存Flask应用引用，用于在线程中访问应用上下文
         from flask import current_app
@@ -120,7 +119,7 @@ class WebSocketManager:
             订阅流程执行状态
             
             Args:
-                data: {'instance_id': 'xxx', 'execution_id': 'xxx'}
+                data: {'instance_id': 'xxx'}
             """
             session_id = request.sid
             logger.info(f"收到subscribe_flow请求: session_id={session_id}, data={data}")
@@ -132,9 +131,8 @@ class WebSocketManager:
                 return
             
             instance_id = data.get('instance_id')
-            execution_id = data.get('execution_id')
             
-            logger.info(f"解析参数: instance_id={instance_id}, execution_id={execution_id}")
+            logger.info(f"解析参数: instance_id={instance_id}")
             
             if not instance_id:
                 logger.error(f"缺少instance_id参数: {data}")
@@ -147,22 +145,23 @@ class WebSocketManager:
             #     emit('error', {'message': '流程实例不存在'})
             #     return
             
-            # 加入房间
-            room = f"flow:{instance_id}"
-            if execution_id:
-                room = f"execution:{execution_id}"
+            # 加入实例房间
+            room = f"instance:{instance_id}"
             
             logger.info(f"准备加入房间: {room}")
             self._join_room(session_id, room)
             
             logger.info(f"客户端订阅流程成功: {session_id} -> {room}")
             
-            # 发送当前状态
-            if execution_id:
-                current_status = self.redis_manager.get_execution_status(execution_id)
-                if current_status:
-                    logger.info(f"发送当前执行状态: {current_status}")
-                    emit('flow_status_update', current_status)
+            # 发送当前实例的运行状态（如果有正在运行的执行）
+            try:
+                # 获取当前实例的最新执行状态
+                current_execution = self.redis_manager.get_instance_current_execution(instance_id)
+                if current_execution:
+                    logger.info(f"发送当前实例执行状态: {current_execution}")
+                    emit('flow_status_update', current_execution)
+            except Exception as e:
+                logger.warning(f"获取实例当前执行状态失败: {str(e)}")
             
             emit('subscribed', {
                 'room': room,
@@ -177,7 +176,7 @@ class WebSocketManager:
             取消订阅流程执行状态
             
             Args:
-                data: {'instance_id': 'xxx', 'execution_id': 'xxx'}
+                data: {'instance_id': 'xxx'}
             """
             session_id = request.sid
             
@@ -188,13 +187,9 @@ class WebSocketManager:
                 return
             
             instance_id = data.get('instance_id')
-            execution_id = data.get('execution_id')
             
-            room = f"flow:{instance_id}" if instance_id else None
-            if execution_id:
-                room = f"execution:{execution_id}"
-            
-            if room:
+            if instance_id:
+                room = f"instance:{instance_id}"
                 self._leave_room(session_id, room)
                 
                 logger.info(f"客户端取消订阅流程: {session_id} -> {room}")
@@ -422,6 +417,15 @@ class WebSocketManager:
             if not self.subscriptions[room]:
                 del self.subscriptions[room]
     
+    def _get_execution_service(self):
+        """
+        获取FlowExecutionService实例，延迟初始化以避免循环依赖
+        """
+        if self.execution_service is None:
+            from services.flow_execution_service import FlowExecutionService
+            self.execution_service = FlowExecutionService()
+        return self.execution_service
+    
     def _get_current_time(self) -> str:
         """
         获取当前时间字符串
@@ -459,7 +463,7 @@ class WebSocketManager:
         except Exception as e:
             logger.error(f"广播流程状态更新失败: {str(e)}")
     
-    def broadcast_node_status_update(self, node_id: str, execution_id: str, status_data: Dict[str, Any]):
+    def broadcast_node_status_update(self, node_id: str, execution_id: str, status_data: Dict[str, Any], instance_id: str = None):
         """
         广播节点状态更新
         
@@ -467,6 +471,7 @@ class WebSocketManager:
             node_id: 节点ID
             execution_id: 执行ID
             status_data: 状态数据
+            instance_id: 实例ID（必需，用于广播到实例房间）
         """
         try:
             # 添加时间戳
@@ -477,15 +482,13 @@ class WebSocketManager:
                 **status_data
             }
             
-            # 发送到节点特定房间
-            node_room = f"node:{execution_id}:{node_id}"
-            self.socketio.emit('node_status_update', message, room=node_room)
-            
-            # 同时发送到执行房间，让订阅流程的客户端也能收到节点状态更新
-            execution_room = f"execution:{execution_id}"
-            self.socketio.emit('node_status_update', message, room=execution_room)
-            
-            logger.info(f"广播节点状态更新: {node_id} -> {status_data.get('status')}, rooms: {node_room}, {execution_room}")
+            # 只向实例房间广播，确保打开同一实例的所有客户端都能同步状态
+            if instance_id:
+                instance_room = f"instance:{instance_id}"
+                self.socketio.emit('node_status_update', message, room=instance_room)
+                logger.info(f"广播节点状态更新: {node_id} -> {status_data.get('status')}, room: {instance_room}")
+            else:
+                logger.warning(f"缺少instance_id，无法广播节点状态更新: {node_id}")
             
         except Exception as e:
             logger.error(f"广播节点状态更新失败: {str(e)}")
@@ -668,10 +671,10 @@ class WebSocketManager:
             # 在应用上下文中获取系统状态
             if self.app:
                 with self.app.app_context():
-                    thread_pool_status = self.execution_service.get_thread_pool_status()
+                    thread_pool_status = self._get_execution_service().get_thread_pool_status()
             else:
                 # 如果没有应用实例，直接调用（可能会失败）
-                thread_pool_status = self.execution_service.get_thread_pool_status()
+                thread_pool_status = self._get_execution_service().get_thread_pool_status()
             
             # 返回与前端期望格式匹配的系统状态
             return {
