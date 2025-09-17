@@ -68,7 +68,7 @@ class FlowExecutionService:
     def _get_app_instance(self):
         """
         动态获取Flask应用实例
-        
+
         Returns:
             Flask应用实例或None
         """
@@ -79,16 +79,21 @@ class FlowExecutionService:
                 # 如果当前没有应用上下文，尝试从Flask全局获取
                 try:
                     from flask import Flask
+
                     # 获取当前运行的Flask应用实例
                     import flask
-                    if hasattr(flask, 'g') and hasattr(flask.g, 'app'):
+
+                    if hasattr(flask, "g") and hasattr(flask.g, "app"):
                         self.app = flask.g.app
                     else:
                         # 最后的尝试：从全局变量获取
                         import sys
+
                         for name, obj in sys.modules.items():
-                            if hasattr(obj, 'app') and isinstance(getattr(obj, 'app'), Flask):
-                                self.app = getattr(obj, 'app')
+                            if hasattr(obj, "app") and isinstance(
+                                getattr(obj, "app"), Flask
+                            ):
+                                self.app = getattr(obj, "app")
                                 break
                 except Exception:
                     pass
@@ -251,17 +256,20 @@ class FlowExecutionService:
                             if instance_id:
                                 try:
                                     from models.flow_instances import FlowInstance
-                                    
+
                                     # 在应用上下文中查询数据库
                                     app = self._get_app_instance()
                                     if app:
                                         with app.app_context():
-                                            instance = FlowInstance.query.get(instance_id)
-                                            print(f"实例名称123: {instance}")
+                                            instance = FlowInstance.query.get(
+                                                instance_id
+                                            )
                                             if instance and instance.name:
                                                 instance_name = instance.name
                                     else:
-                                        logger.warning("Flask应用实例未初始化，无法查询实例名称")
+                                        logger.warning(
+                                            "Flask应用实例未初始化，无法查询实例名称"
+                                        )
                                 except Exception as e:
                                     logger.error(f"获取实例名称失败: {str(e)}")
                                     pass
@@ -448,7 +456,7 @@ class FlowExecutionService:
 
                             # 执行节点
                             success, message = self._execute_single_node(
-                                execution_id, node_id
+                                execution_id=execution_id, node_id=node_id, exec_num=i
                             )
 
                             if success:
@@ -615,7 +623,9 @@ class FlowExecutionService:
             with self._execution_lock:
                 self.execution_futures.pop(execution_id, None)
 
-    def _execute_single_node(self, execution_id: str, node_id: str) -> Tuple[bool, str]:
+    def _execute_single_node(
+        self, execution_id: str, node_id: str, exec_num: int
+    ) -> Tuple[bool, str]:
         """
         执行单个节点
 
@@ -682,7 +692,7 @@ class FlowExecutionService:
 
                 # 开始执行节点
                 input_data = self._resolve_node_inputs(execution_id, node_id)
-                node_execution.start_execution(input_data)
+                node_execution.start_execution(input_data, exec_num)
                 # 更新Redis状态
                 node_running_data = {
                     "status": "running",

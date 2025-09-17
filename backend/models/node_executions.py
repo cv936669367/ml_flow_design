@@ -28,16 +28,14 @@ class NodeExecution(BaseModel):
         nullable=False,
         comment="流程执行ID",
     )
-    
+
     # 节点在画布中的唯一标识
     node_canvas_id = Column(
         String(50), nullable=False, comment="节点在画布中的唯一标识"
     )
-    
+
     # 节点类型
-    node_type = Column(
-        String(50), nullable=True, comment="节点类型"
-    )
+    node_type = Column(String(50), nullable=True, comment="节点类型")
 
     # 执行状态：pending-等待，running-运行中，success-成功，error-错误，cancelled-已取消
     node_status = Column(
@@ -107,12 +105,13 @@ class NodeExecution(BaseModel):
 
         return result
 
-    def start_execution(self, input_data=None):
+    def start_execution(self, input_data=None, exec_num=0):
         """
         开始执行
         """
         self.node_status = "running"
-        self.start_time = datetime.utcnow()
+        self.start_time = datetime.now()
+        self.order = exec_num
         if input_data:
             self.input_data = input_data
         self.execution_count = str(int(self.execution_count or "0") + 1)
@@ -122,7 +121,7 @@ class NodeExecution(BaseModel):
         完成执行
         """
         self.node_status = "success"
-        self.end_time = datetime.utcnow()
+        self.end_time = datetime.now()
         if output_data:
             self.output_data = output_data
 
@@ -131,7 +130,7 @@ class NodeExecution(BaseModel):
         执行失败
         """
         self.node_status = "error"
-        self.end_time = datetime.utcnow()
+        self.end_time = datetime.now()
         self.error_message = error_message
 
     def cancel_execution(self):
@@ -139,13 +138,13 @@ class NodeExecution(BaseModel):
         取消执行
         """
         self.node_status = "cancelled"
-        self.end_time = datetime.utcnow()
+        self.end_time = datetime.now()
 
     def add_log(self, message, level="info"):
         """
         添加执行日志
         """
-        timestamp = datetime.utcnow().isoformat()
+        timestamp = datetime.now().isoformat()
         log_entry = f"[{timestamp}] [{level.upper()}] {message}\n"
 
         if not self.logs:
@@ -159,7 +158,7 @@ class NodeExecution(BaseModel):
         if not self.start_time:
             return 0
 
-        end_time = self.end_time or datetime.utcnow()
+        end_time = self.end_time or datetime.now()
         return (end_time - self.start_time).total_seconds()
 
     def set_input(self, port_name, value):
