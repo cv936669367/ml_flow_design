@@ -622,24 +622,6 @@ export const useFlowStore = defineStore("flow", () => {
     executionResults.value = null;
   };
 
-  // 清空执行结果
-  const clearExecutionResults = () => {
-    nodes.value.forEach((node) => {
-      if (node.data) {
-        node.data.status = 'idle';
-        node.data.output_data = null;
-        node.data.logs = [];
-        node.data.error = null;
-        node.data.execution_time = null;
-        node.data.last_executed = null;
-      }
-    });
-    Object.keys(executionResults).forEach((key) => {
-      delete executionResults[key];
-    });
-    currentExecutionId.value = null;
-    ElMessage.success('执行结果已清空');
-  };
 
   // 获取节点默认配置
   const getDefaultConfig = (nodeDefinition) => {
@@ -871,7 +853,6 @@ export const useFlowStore = defineStore("flow", () => {
     validateFlow,
     executeFlow,
     clearFlow,
-    clearExecutionResults,
     getNodeInputData,
 
     // 流程实例管理

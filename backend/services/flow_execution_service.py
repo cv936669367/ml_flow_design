@@ -29,10 +29,10 @@ class FlowExecutionService:
     提供流程执行、状态管理、进度跟踪等功能
     使用单例模式确保全局只有一个实例
     """
-    
+
     _instance = None
     _lock = threading.Lock()
-    
+
     def __new__(cls):
         if cls._instance is None:
             with cls._lock:
@@ -42,22 +42,19 @@ class FlowExecutionService:
 
     def __init__(self):
         # 防止重复初始化
-        if hasattr(self, '_initialized'):
+        if hasattr(self, "_initialized"):
             return
-        
+
         self.redis_manager = get_redis_manager()
         self.instance_service = FlowInstanceService()
         self.executor = ThreadPoolExecutor(max_workers=5)  # 线程池
         self.execution_futures = {}  # 执行Future对象
-        self._execution_lock = threading.Lock()  # 重命名为_execution_lock避免与类级别的_lock冲突
+        self._execution_lock = (
+            threading.Lock()
+        )  # 重命名为_execution_lock避免与类级别的_lock冲突
 
         # 保存Flask应用实例的引用，用于在线程中访问应用上下文
-        try:
-            self.app = current_app._get_current_object()
-        except RuntimeError:
-            # 如果当前没有应用上下文，设置为None
-            self.app = None
-            logger.warning("无法获取Flask应用实例，异步执行可能会失败")
+        self.app = None  # 初始化时设为None，在需要时动态获取
 
         try:
             self.websocket_manager = get_websocket_manager()
@@ -65,8 +62,37 @@ class FlowExecutionService:
             # WebSocket管理器未初始化时的处理
             self.websocket_manager = None
             logger.warning("WebSocket管理器未初始化，将跳过WebSocket广播")
-        
+
         self._initialized = True
+
+    def _get_app_instance(self):
+        """
+        动态获取Flask应用实例
+        
+        Returns:
+            Flask应用实例或None
+        """
+        if self.app is None:
+            try:
+                self.app = current_app._get_current_object()
+            except RuntimeError:
+                # 如果当前没有应用上下文，尝试从Flask全局获取
+                try:
+                    from flask import Flask
+                    # 获取当前运行的Flask应用实例
+                    import flask
+                    if hasattr(flask, 'g') and hasattr(flask.g, 'app'):
+                        self.app = flask.g.app
+                    else:
+                        # 最后的尝试：从全局变量获取
+                        import sys
+                        for name, obj in sys.modules.items():
+                            if hasattr(obj, 'app') and isinstance(getattr(obj, 'app'), Flask):
+                                self.app = getattr(obj, 'app')
+                                break
+                except Exception:
+                    pass
+        return self.app
 
     def start_execution(
         self, instance_id: str, clear_previous: bool = True
@@ -126,17 +152,15 @@ class FlowExecutionService:
                         "status": "pending",
                         "progress": 0,
                         "instance_id": instance_id,
+                        "instance_name": instance.name,
                         "start_time": datetime.utcnow().isoformat(),
                     },
                 )
                 # 确保Flask应用实例可用
-                if self.app is None:
-                    try:
-                        self.app = current_app._get_current_object()
-                        logger.debug(f"重新获取Flask应用实例成功")
-                    except RuntimeError as e:
-                        logger.error(f"无法获取Flask应用实例: {e}")
-                        return False, "Flask应用实例不可用，无法执行异步任务", None
+                app = self._get_app_instance()
+                if app is None:
+                    logger.error("无法获取Flask应用实例")
+                    return False, "Flask应用实例不可用，无法执行异步任务", None
                 else:
                     logger.debug(f"Flask应用实例已可用")
 
@@ -223,22 +247,30 @@ class FlowExecutionService:
                         if status:
                             # 获取实例名称
                             instance_id = status.get("instance_id")
-                            instance_name = "未命名实例"
+                            instance_name = status.get("instance_name", "未命名实例")
                             if instance_id:
                                 try:
                                     from models.flow_instances import FlowInstance
-
-                                    instance = FlowInstance.query.get(instance_id)
-                                    if instance and instance.name:
-                                        instance_name = instance.name
-                                except Exception:
+                                    
+                                    # 在应用上下文中查询数据库
+                                    app = self._get_app_instance()
+                                    if app:
+                                        with app.app_context():
+                                            instance = FlowInstance.query.get(instance_id)
+                                            print(f"实例名称123: {instance}")
+                                            if instance and instance.name:
+                                                instance_name = instance.name
+                                    else:
+                                        logger.warning("Flask应用实例未初始化，无法查询实例名称")
+                                except Exception as e:
+                                    logger.error(f"获取实例名称失败: {str(e)}")
                                     pass
 
                             running_executions.append(
                                 {
                                     "instance_id": instance_id,
                                     "execution_id": execution_id,
-                                    "name": instance_name,
+                                    "instance_name": instance_name,
                                     "progress": int(status.get("progress", 0)),
                                 }
                             )
@@ -251,7 +283,7 @@ class FlowExecutionService:
             return {
                 "max_workers": max_workers,
                 "current_threads": current_threads,  # 正在运行的任务数
-                "total_threads": total_threads,      # 线程池中的总线程数
+                "total_threads": total_threads,  # 线程池中的总线程数
                 "queue_size": queue_size,
                 "usage_rate": round(usage_rate, 2),
                 "running_executions": running_executions,
@@ -343,12 +375,13 @@ class FlowExecutionService:
         try:
             logger.debug("准备进入Flask应用上下文...")
             # 检查应用实例是否可用
-            if self.app is None:
+            app = self._get_app_instance()
+            if app is None:
                 logger.error(f"Flask应用实例不可用，无法执行异步任务: {execution_id}")
                 return
 
             # 使用保存的Flask应用实例创建应用上下文
-            with self.app.app_context():
+            with app.app_context():
                 try:
                     # 在应用上下文中重新获取WebSocket管理器
                     try:
@@ -363,6 +396,7 @@ class FlowExecutionService:
                         self.websocket_manager = None
 
                     execution = FlowExecution.query.get(execution_id)
+                    instance = self.instance_service.get_instance(execution.instance_id)
                     if not execution:
                         logger.error(f"执行记录不存在: {execution_id}")
                         return
@@ -376,6 +410,7 @@ class FlowExecutionService:
                         "status": "running",
                         "progress": 0,
                         "instance_id": execution.instance_id,
+                        "instance_name": instance.name,
                         "start_time": execution.start_time.isoformat(),
                     }
                     self.redis_manager.set_execution_status(execution_id, status_data)

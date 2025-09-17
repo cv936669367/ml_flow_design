@@ -665,8 +665,13 @@ class WebSocketManager:
             系统状态字典
         """
         try:
-            # 直接使用已初始化的execution_service实例（单例模式）
-            thread_pool_status = self.execution_service.get_thread_pool_status()
+            # 在应用上下文中获取系统状态
+            if self.app:
+                with self.app.app_context():
+                    thread_pool_status = self.execution_service.get_thread_pool_status()
+            else:
+                # 如果没有应用实例，直接调用（可能会失败）
+                thread_pool_status = self.execution_service.get_thread_pool_status()
             
             # 返回与前端期望格式匹配的系统状态
             return {
