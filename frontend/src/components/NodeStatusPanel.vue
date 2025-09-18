@@ -7,12 +7,12 @@
           <ArrowRight />
         </el-icon>
         <span class="node-name">{{ node.text }}</span>
-        <el-tag :type="getStatusType(node.data?.status)" size="small" class="status-tag">
-          {{ getStatusText(node.data?.status) }}
+        <el-tag :type="getStatusType(getCurrentStatus())" size="small" class="status-tag">
+          {{ getStatusText(getCurrentStatus()) }}
         </el-tag>
       </div>
       <div class="status-actions">
-        <el-button v-if="node.data?.status !== 'running'" size="small" type="primary"
+        <el-button v-if="getCurrentStatus() !== 'running'" size="small" type="primary"
           @click.stop="$emit('execute-node', node)" :disabled="disabled">
           执行
         </el-button>
@@ -22,16 +22,43 @@
     <!-- 展开内容 -->
     <div class="status-content" v-show="isExpanded">
       <!-- 执行信息 -->
-      <div class="info-section" v-if="node.data?.execution_time || node.data?.last_executed">
+      <div class="info-section" v-if="hasExecutionInfo">
         <h4>执行信息</h4>
-        <div class="info-item" v-if="node.data?.execution_time">
-          <span class="label">执行时间:</span>
-          <span class="value">{{ node.data.execution_time }}ms</span>
+        <div class="info-item">
+          <span class="label">状态:</span>
+          <span class="value">{{ getStatusText(getCurrentStatus()) }}</span>
         </div>
-        <div class="info-item" v-if="node.data?.last_executed">
-          <span class="label">最后执行:</span>
-          <span class="value">{{ formatTime(node.data.last_executed) }}</span>
+        <div class="info-item" v-if="node.executionData?.execution_id">
+          <span class="label">执行ID:</span>
+          <span class="value">{{ node.executionData.execution_id }}</span>
         </div>
+        <div class="info-item" v-if="node.executionData?.node_type">
+          <span class="label">节点类型:</span>
+          <span class="value">{{ node.executionData.node_type }}</span>
+        </div>
+        <div class="info-item" v-if="node.executionData?.category">
+          <span class="label">分类:</span>
+          <span class="value">{{ node.executionData.category }}</span>
+        </div>
+        <div class="info-item" v-if="node.executionData?.start_time">
+          <span class="label">开始时间:</span>
+          <span class="value">{{ formatTime(node.executionData.start_time) }}</span>
+        </div>
+        <div class="info-item" v-if="node.executionData?.end_time">
+          <span class="label">结束时间:</span>
+          <span class="value">{{ formatTime(node.executionData.end_time) }}</span>
+        </div>
+        <div class="info-item" v-if="node.executionData?.duration">
+          <span class="label">执行时长:</span>
+          <span class="value">{{ node.executionData.duration }}</span>
+        </div>
+        <!-- 调试信息 -->
+        <!-- <div class="info-item" style="color: #666; font-size: 10px;">
+          <span class="label">调试:</span>
+          <span class="value" style="width: 100%;height: 200px;overflow: auto;">{{ JSON.stringify(node.executionData,
+            null, 2)
+          }}</span>
+        </div> -->
       </div>
 
       <!-- 输入参数 -->
@@ -79,6 +106,14 @@
           <div v-if="!node.data?.outputs?.length" class="no-params">
             该节点无输出结果
           </div>
+        </div>
+      </div>
+
+      <!-- executionData中的输出 -->
+      <div class="info-section" v-if="node.executionData?.output">
+        <h4>执行输出</h4>
+        <div class="output-content">
+          <pre class="value-display">{{ formatValue(node.executionData.output) }}</pre>
         </div>
       </div>
 
@@ -136,15 +171,24 @@ const isExpanded = ref(false);
 // 计算属性：检查节点是否有执行数据
 const hasExecutionData = computed(() => {
   if (!props.node?.data) return false;
-  
-  // 检查是否有状态、输出数据、日志或错误信息
+
+  // 检查是否有状态、输出数据、日志或错误信息，或者executionData
   return (
-    props.node.data.status && props.node.data.status !== 'idle' ||
-    props.node.data.output_data ||
-    props.node.data.logs?.length > 0 ||
-    props.node.data.error ||
-    props.node.data.execution_time
+    !!props.node?.executionData
   );
+});
+
+// 计算属性：检查是否有执行信息
+const hasExecutionInfo = computed(() => {
+  console.log('hasExecutionInfo检查:', {
+    hasExecutionData: !!props.node?.executionData,
+    executionData: props.node?.executionData,
+    status: props.node?.executionData?.status,
+    dataStatus: props.node?.data?.status
+  });
+
+  return props.node?.executionData &&
+    Object.keys(props.node.executionData).length > 0;
 });
 
 // 方法
@@ -203,7 +247,44 @@ const getInputValue = (inputName) => {
 };
 
 const getOutputValue = (outputName) => {
+  // 优先从executionData中获取输出数据
+  if (props.node.executionData?.output) {
+    return props.node.executionData.output[outputName];
+  }
+  // 回退到原有的output_data
   return props.node.data?.output_data?.[outputName];
+};
+
+
+// 获取执行时长
+const getExecutionDuration = () => {
+  if (props.node.executionData?.duration) {
+    return props.node.executionData.duration;
+  }
+  if (props.node.data?.execution_time) {
+    return `${props.node.data.execution_time}ms`;
+  }
+  return null;
+};
+
+// 获取开始时间
+const getStartTime = () => {
+  return props.node.executionData?.start_time;
+};
+
+// 获取结束时间
+const getEndTime = () => {
+  return props.node.executionData?.end_time;
+};
+
+// 获取执行ID
+const getExecutionId = () => {
+  return props.node.executionData?.execution_id;
+};
+
+// 获取当前状态
+const getCurrentStatus = () => {
+  return props.node?.executionData?.status;
 };
 </script>
 

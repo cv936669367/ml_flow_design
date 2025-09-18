@@ -1,7 +1,7 @@
 /*
  * @Author: H_x
  * @Date: 2025-09-03 13:14:44
- * @LastEditTime: 2025-09-15 10:44:59
+ * @LastEditTime: 2025-09-18 17:00:05
  * @LastEditors: H_x
  * @Description: 
  * @FilePath: /ai_flow_design/frontend/src/utils/nodeTypes.js
@@ -390,12 +390,12 @@ export const DATA_PROCESS_NODES = [
     icon: "Operation",
     category: NODE_CATEGORIES.DATA_PROCESS,
     color: "#1890ff",
-    inputs: [{ name: "X", label: "X", type: "array" }, { name: "y", label: "y", type: "array" }],
+    inputs: [{ name: "X", label: "X", type: "dataframe" }, { name: "y", label: "y", type: "dataframe" }],
     outputs: [
-      { name: "X_train", label: "训练X数据", type: "array" },
-      { name: "X_test", label: "测试X数据", type: "array" },
-      { name: "y_train", label: "训练y数据", type: "array" },
-      { name: "y_test", label: "测试y数据", type: "array" },
+      { name: "X_train", label: "训练X数据", type: "dataframe" },
+      { name: "X_test", label: "测试X数据", type: "dataframe" },
+      { name: "y_train", label: "训练y数据", type: "dataframe" },
+      { name: "y_test", label: "测试y数据", type: "dataframe" },
     ],
     config: {
       test_size: {

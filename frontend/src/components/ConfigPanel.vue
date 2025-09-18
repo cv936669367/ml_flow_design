@@ -480,7 +480,7 @@ const refreshOptions = async (param) => {
     if (response.data && response.data.options) {
       // 将获取的选项存储到parameterOptions中
       parameterOptions.value[param.name] = response.data.options;
-      ElMessage.success("选项刷新成功");
+      ElMessage.success(response.message);
     } else {
       ElMessage.warning("未获取到选项数据");
     }

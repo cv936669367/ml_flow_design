@@ -157,7 +157,7 @@
           <template #default="{ row }">
             <el-tag :type="row.status === 'active' ? 'success' : 'info'">{{
               row.status
-            }}</el-tag>
+              }}</el-tag>
           </template>
         </el-table-column>
         <el-table-column prop="created_at" label="创建时间" width="180" />
@@ -230,18 +230,6 @@ const toggleRightPanel = () => {
   showRightPanel.value = !showRightPanel.value;
 };
 
-// 计算属性：检查是否有执行结果
-const hasExecutionResults = computed(() => {
-  return flowStore.nodes.some(node => {
-    return node.data && (
-      (node.data.status && node.data.status !== 'idle') ||
-      node.data.output_data ||
-      node.data.logs?.length > 0 ||
-      node.data.error ||
-      node.data.execution_time
-    );
-  });
-});
 
 
 // 获取进度条颜色

@@ -44,7 +44,7 @@ class DataProcessingExecutor(BaseNodeExecutor):
         Returns:
             (是否成功, 消息, 输出数据)
         """
-        time.sleep(10)
+        time.sleep(2)
         try:
             self.log(f"开始执行数据处理节点: {self.node_label} ({self.node_type})")
 
@@ -356,12 +356,19 @@ class DataProcessingExecutor(BaseNodeExecutor):
 
             # 获取配置参数
             method = self.get_config_value("method", "zscore")
-            columns_str = self.get_config_value("columns", "")
+            columns_config = self.get_config_value("columns", "")
 
-            # 解析处理列
-            if columns_str:
-                columns = [col.strip() for col in columns_str.split(",")]
-                columns = [col for col in columns if col in df.columns]
+            # 解析处理列 - 处理字符串和列表两种情况
+            if columns_config:
+                if isinstance(columns_config, list):
+                    columns = [str(col).strip() for col in columns_config]
+                elif isinstance(columns_config, str):
+                    columns = [col.strip() for col in columns_config.split(",")]
+                else:
+                    columns = [
+                        str(col).strip() for col in str(columns_config).split(",")
+                    ]
+                columns = [col for col in columns if col and col in df.columns]
             else:
                 # 默认处理所有数值列
                 columns = df.select_dtypes(include=[np.number]).columns.tolist()
@@ -378,9 +385,21 @@ class DataProcessingExecutor(BaseNodeExecutor):
             if method == "zscore":
                 scaler = StandardScaler()
             elif method == "minmax":
-                feature_range_str = self.get_config_value("feature_range", "0,1")
+                feature_range_config = self.get_config_value("feature_range", "0,1")
                 try:
-                    min_val, max_val = map(float, feature_range_str.split(","))
+                    if (
+                        isinstance(feature_range_config, list)
+                        and len(feature_range_config) == 2
+                    ):
+                        min_val, max_val = float(feature_range_config[0]), float(
+                            feature_range_config[1]
+                        )
+                    elif isinstance(feature_range_config, str):
+                        min_val, max_val = map(float, feature_range_config.split(","))
+                    else:
+                        min_val, max_val = map(
+                            float, str(feature_range_config).split(",")
+                        )
                     scaler = MinMaxScaler(feature_range=(min_val, max_val))
                 except:
                     scaler = MinMaxScaler(feature_range=(0, 1))
@@ -426,13 +445,15 @@ class DataProcessingExecutor(BaseNodeExecutor):
         执行训练测试集分割
         """
         try:
-            # 获取输入数据
-            df = input_data.get("data")
-            if df is None:
-                return False, "缺少输入数据", {}
+            # 获取输入数据（已分离的X和y）
+            X = input_data.get("X")
+            y = input_data.get("y")
 
-            if not isinstance(df, pd.DataFrame):
-                return False, "输入数据必须是DataFrame", {}
+            if X is None or y is None:
+                return False, "缺少输入数据X或y", {}
+
+            if not isinstance(X, pd.DataFrame) or not isinstance(y, pd.DataFrame):
+                return False, "输入数据X和y必须是DataFrame", {}
 
             # 获取配置参数
             test_size = float(self.get_config_value("test_size", 0.2))
@@ -440,39 +461,63 @@ class DataProcessingExecutor(BaseNodeExecutor):
             stratify_column = self.get_config_value("stratify_column", "")
 
             self.log(f"开始训练测试集分割，测试集比例: {test_size}")
+            self.log(f"X形状: {X.shape}, y形状: {y.shape}")
 
             # 准备分层参数
             stratify = None
-            if stratify_column and stratify_column in df.columns:
-                stratify = df[stratify_column]
+            if stratify_column:
+                if stratify_column in y.columns:
+                    stratify = y[stratify_column]
+                elif stratify_column in X.columns:
+                    stratify = X[stratify_column]
+                else:
+                    self.log(
+                        f"警告: 分层列 '{stratify_column}' 不存在于X或y中，将忽略分层"
+                    )
 
-            # 执行分割
-            train_df, test_df = train_test_split(
-                df,
+            # 执行训练测试集分割
+            X_train, X_test, y_train, y_test = train_test_split(
+                X,
+                y,
                 test_size=test_size,
                 random_state=int(random_state) if random_state else None,
                 stratify=stratify,
             )
-
+            print(
+                type(X_train),
+                type(X_test),
+                type(y_train),
+                type(y_test),
+                "typetypetypetypetypetypetype",
+            )
             # 重置索引
-            train_df = train_df.reset_index(drop=True)
-            test_df = test_df.reset_index(drop=True)
+            X_train = X_train.reset_index(drop=True)
+            X_test = X_test.reset_index(drop=True)
+            y_train = y_train.reset_index(drop=True)
+            y_test = y_test.reset_index(drop=True)
 
             self.log(
-                f"训练测试集分割完成: 训练集{len(train_df)}行，测试集{len(test_df)}行"
+                f"训练测试集分割完成: "
+                f"X_train({X_train.shape[0]}×{X_train.shape[1]}), "
+                f"X_test({X_test.shape[0]}×{X_test.shape[1]}), "
+                f"y_train({y_train.shape[0]}×{y_train.shape[1]}), "
+                f"y_test({y_test.shape[0]}×{y_test.shape[1]})"
             )
 
             # 准备输出数据
             output_data = {
-                "train_data": train_df,
-                "test_data": test_df,
+                "X_train": X_train,
+                "X_test": X_test,
+                "y_train": y_train,
+                "y_test": y_test,
                 "split_info": {
                     "test_size": test_size,
                     "random_state": random_state,
                     "stratify_column": stratify_column,
-                    "train_rows": len(train_df),
-                    "test_rows": len(test_df),
-                    "total_rows": len(df),
+                    "X_train_shape": list(X_train.shape),
+                    "X_test_shape": list(X_test.shape),
+                    "y_train_shape": list(y_train.shape),
+                    "y_test_shape": list(y_test.shape),
                     "process_time": datetime.now().isoformat(),
                 },
             }
@@ -482,7 +527,11 @@ class DataProcessingExecutor(BaseNodeExecutor):
 
             return (
                 True,
-                f"训练测试集分割成功: 训练集{len(train_df)}行，测试集{len(test_df)}行",
+                f"训练测试集分割成功: "
+                f"X_train({X_train.shape[0]}×{X_train.shape[1]}), "
+                f"X_test({X_test.shape[0]}×{X_test.shape[1]}), "
+                f"y_train({y_train.shape[0]}×{y_train.shape[1]}), "
+                f"y_test({y_test.shape[0]}×{y_test.shape[1]})",
                 saved_output,
             )
 
@@ -507,26 +556,54 @@ class DataProcessingExecutor(BaseNodeExecutor):
                 return False, "输入数据必须是DataFrame", {}
 
             # 获取配置参数
-            target_columns_str = self.get_config_value("target_columns", "")
-            feature_columns_str = self.get_config_value("feature_columns", "")
+            target_columns_config = self.get_config_value("target_columns", "")
+            feature_columns_config = self.get_config_value("feature_columns", "")
             drop_na = self.get_config_value("drop_na", False)
 
-            # 解析目标列
-            if not target_columns_str:
+            # 解析目标列 - 处理字符串和列表两种情况
+            if not target_columns_config:
                 return False, "必须指定目标列(target_columns)", {}
 
-            target_columns = [col.strip() for col in target_columns_str.split(",")]
-            target_columns = [col for col in target_columns if col in df.columns]
+            if isinstance(target_columns_config, list):
+                target_columns = [str(col).strip() for col in target_columns_config]
+            elif isinstance(target_columns_config, str):
+                target_columns = [
+                    col.strip() for col in target_columns_config.split(",")
+                ]
+            else:
+                return (
+                    False,
+                    f"target_columns配置格式错误，应为字符串或列表，实际为: {type(target_columns_config)}",
+                    {},
+                )
+
+            target_columns = [
+                col for col in target_columns if col and col in df.columns
+            ]
 
             if not target_columns:
                 return False, "指定的目标列不存在", {}
 
-            # 解析特征列
-            if feature_columns_str:
+            # 解析特征列 - 处理字符串和列表两种情况
+            if feature_columns_config:
+                if isinstance(feature_columns_config, list):
+                    feature_columns = [
+                        str(col).strip() for col in feature_columns_config
+                    ]
+                elif isinstance(feature_columns_config, str):
+                    feature_columns = [
+                        col.strip() for col in feature_columns_config.split(",")
+                    ]
+                else:
+                    return (
+                        False,
+                        f"feature_columns配置格式错误，应为字符串或列表，实际为: {type(feature_columns_config)}",
+                        {},
+                    )
+
                 feature_columns = [
-                    col.strip() for col in feature_columns_str.split(",")
+                    col for col in feature_columns if col and col in df.columns
                 ]
-                feature_columns = [col for col in feature_columns if col in df.columns]
             else:
                 # 使用除目标列外的所有列作为特征列
                 feature_columns = [

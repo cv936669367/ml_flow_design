@@ -216,17 +216,22 @@ class VisualizationExecutor(BaseNodeExecutor):
             
             # 获取配置参数
             x_column = self.get_config_value('x_column', '')
-            y_columns_str = self.get_config_value('y_columns', '')
+            y_columns_config = self.get_config_value('y_columns', '')
             title = self.get_config_value('title', '折线图')
             chart_library = self.get_config_value('chart_library', 'plotly')
             
             if not x_column or x_column not in df.columns:
                 return False, "必须指定有效的X轴列", {}
             
-            # 解析Y轴列
-            if y_columns_str:
-                y_columns = [col.strip() for col in y_columns_str.split(',')]
-                y_columns = [col for col in y_columns if col in df.columns]
+            # 解析Y轴列 - 处理字符串和列表两种情况
+            if y_columns_config:
+                if isinstance(y_columns_config, list):
+                    y_columns = [str(col).strip() for col in y_columns_config]
+                elif isinstance(y_columns_config, str):
+                    y_columns = [col.strip() for col in y_columns_config.split(',')]
+                else:
+                    y_columns = [str(col).strip() for col in str(y_columns_config).split(',')]
+                y_columns = [col for col in y_columns if col and col in df.columns]
             else:
                 # 使用除X轴外的所有数值列
                 y_columns = df.select_dtypes(include=[np.number]).columns.tolist()
@@ -493,15 +498,20 @@ class VisualizationExecutor(BaseNodeExecutor):
                 return False, "输入数据必须是DataFrame", {}
             
             # 获取配置参数
-            columns_str = self.get_config_value('columns', '')
+            columns_config = self.get_config_value('columns', '')
             method = self.get_config_value('method', 'pearson')
             title = self.get_config_value('title', '相关性矩阵')
             chart_library = self.get_config_value('chart_library', 'plotly')
             
-            # 选择数值列
-            if columns_str:
-                columns = [col.strip() for col in columns_str.split(',')]
-                columns = [col for col in columns if col in df.columns and pd.api.types.is_numeric_dtype(df[col])]
+            # 选择数值列 - 处理字符串和列表两种情况
+            if columns_config:
+                if isinstance(columns_config, list):
+                    columns = [str(col).strip() for col in columns_config]
+                elif isinstance(columns_config, str):
+                    columns = [col.strip() for col in columns_config.split(',')]
+                else:
+                    columns = [str(col).strip() for col in str(columns_config).split(',')]
+                columns = [col for col in columns if col and col in df.columns and pd.api.types.is_numeric_dtype(df[col])]
             else:
                 columns = df.select_dtypes(include=[np.number]).columns.tolist()
             
@@ -938,14 +948,19 @@ class VisualizationExecutor(BaseNodeExecutor):
                 return False, "输入数据必须是DataFrame", {}
             
             # 获取配置参数
-            columns_str = self.get_config_value('columns', '')
+            columns_config = self.get_config_value('columns', '')
             hue_column = self.get_config_value('hue_column', '')
             title = self.get_config_value('title', '配对图')
             
-            # 选择数值列
-            if columns_str:
-                columns = [col.strip() for col in columns_str.split(',')]
-                columns = [col for col in columns if col in df.columns and pd.api.types.is_numeric_dtype(df[col])]
+            # 选择数值列 - 处理字符串和列表两种情况
+            if columns_config:
+                if isinstance(columns_config, list):
+                    columns = [str(col).strip() for col in columns_config]
+                elif isinstance(columns_config, str):
+                    columns = [col.strip() for col in columns_config.split(',')]
+                else:
+                    columns = [str(col).strip() for col in str(columns_config).split(',')]
+                columns = [col for col in columns if col and col in df.columns and pd.api.types.is_numeric_dtype(df[col])]
             else:
                 columns = df.select_dtypes(include=[np.number]).columns.tolist()
             

@@ -226,7 +226,6 @@ export const useFlowStore = defineStore("flow", () => {
   // 更新节点状态
   const updateNodeStatus = (nodeId, status, executionData = {}) => {
     const node = nodes.value.find((n) => n.id === nodeId);
-    console.log(node, 'nodenodenodenodenode')
     if (node) {
       // 确保node.data存在
       if (!node.data) {
@@ -245,12 +244,6 @@ export const useFlowStore = defineStore("flow", () => {
         // 使用Object.assign合并数据，确保响应式
         Object.assign(node.executionData, executionData);
       }
-
-      console.log(node, 'node.executionData，executionDataexecutionData')
-      console.log(`节点 ${nodeId} 状态更新为 ${status}:`, node.data);
-      console.log('Duration调试 - 原始数据:', executionData.duration);
-      console.log('Duration调试 - 节点中的值:', node.executionData?.duration);
-      console.log('完整节点数据:', JSON.stringify(node, null, 2));
     }
   };
 
@@ -262,7 +255,7 @@ export const useFlowStore = defineStore("flow", () => {
     }
 
     return {
-      status: node.data.status || "idle",
+      status: node.data.status,
       result: node.data.result,
       error: node.data.error,
       inputs: node.data.inputs,
@@ -344,16 +337,6 @@ export const useFlowStore = defineStore("flow", () => {
     isExecuting.value = true;
 
     try {
-      // 只在开始新执行时重置节点状态，保留之前的执行结果
-      nodes.value.forEach((node) => {
-        // 只重置正在运行的节点，保留已完成节点的结果
-        if (node.data.status === 'running') {
-          updateNodeStatus(node.id, "pending");
-        } else if (!node.data.status || node.data.status === 'idle') {
-          updateNodeStatus(node.id, "pending");
-        }
-        // 保留success、error状态的节点，让用户能看到之前的执行结果
-      });
 
       // 订阅WebSocket房间（仅使用instance_id）
       if (wsConnected.value && currentInstanceId.value) {
@@ -369,7 +352,6 @@ export const useFlowStore = defineStore("flow", () => {
 
       // 使用流程实例执行
       const result = await flowApi.executeFlowInstance(currentInstanceId.value);
-      console.log(result, 'result')
       // 更新执行结果
       if (result.success) {
         // 处理执行结果
@@ -692,8 +674,6 @@ export const useFlowStore = defineStore("flow", () => {
     // 监听节点状态更新
     wsClient.on("node_status_update", (data) => {
       console.log("收到节点状态更新:", data);
-      console.log("当前执行ID:", currentExecutionId.value);
-      console.log("数据中的执行ID:", data.execution_id);
       updateNodeStatus(data.node_id, data.status, {
         "node_id": data.node_id,
         "execution_id": data.execution_id,
@@ -770,7 +750,6 @@ export const useFlowStore = defineStore("flow", () => {
 
     // 监听系统状态更新
     wsClient.on("system_status_update", (data) => {
-      console.log("收到系统状态更新:", data);
       if (data.thread_pool) {
         systemStatus.value = {
           threadUsage: data.thread_pool.usage_rate || 0,

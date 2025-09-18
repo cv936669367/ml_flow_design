@@ -68,6 +68,13 @@ def get_temp_input_options():
             input_param_name=input_param_name
         )
         
+        # 检查是否找到了连接的源节点
+        if "message" in result and result["message"] == "No connected source node found":
+            return success_response(
+                data=result, 
+                message="该参数暂无连接的上游节点"
+            )
+        
         return success_response(
             data=result, 
             message="获取临时输入选项成功"

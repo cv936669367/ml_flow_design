@@ -142,7 +142,6 @@ const onNodeDragEnd = (node) => {
 }
 // 将flowStore节点数据转换为relation-graph格式
 const convertNodesToRGFormat = () => {
-  console.log(123123123, '123123s')
   return flowStore.nodes.map((node) => {
     const nodeDefinition = getNodeDefinition(node.data.type);
 
@@ -171,7 +170,6 @@ const convertNodesToRGFormat = () => {
         options.push(option);
       });
     }
-
     return {
       id: node.id,
       text: node.text || node.data.type,
@@ -191,6 +189,7 @@ const convertNodesToRGFormat = () => {
         error: node.data.error || null,
         result: node.data.result || null,
       },
+      executionData: node.executionData || null,
     };
   });
 };
@@ -265,6 +264,7 @@ const updateNodesPartially = async (newNodes) => {
       existingNode.borderColor = node.borderColor;
       existingNode.borderWidth = node.borderWidth;
       existingNode.data = { ...existingNode.data, ...node.data };
+      existingNode.executionData = node.executionData;
     } else {
       // 节点不存在，添加新节点
       graphInstance.addNodes([node]);
@@ -845,7 +845,11 @@ defineExpose({
   refreshGraph,
 });
 </script>
-
+<style>
+.relation-graph .rel-node-peel-checked {
+  z-index: 10001 !important;
+}
+</style>
 <style lang="scss" scoped>
 .flow-canvas-relation {
   width: 100%;

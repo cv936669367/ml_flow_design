@@ -1,5 +1,10 @@
 <template>
     <div class="node-container">
+        <!-- Duration显示块 - 左上角 -->
+        <div v-if="node.executionData?.duration" class="duration-badge">
+            {{ node.executionData.duration }}
+        </div>
+
         <div class="c-model" :style="{ backgroundColor: node.color || '#1f2937' }">
             <div class="c-model-title">
                 {{ node.text }}
@@ -58,8 +63,7 @@
 
         <!-- 节点状态块 - 移到节点外部下方 -->
         <div class="status-panel-container">
-            <NodeStatusPanel v-if="nodeStatus && nodeStatus.status !== 'idle'" :node="node"
-                @execute-node="handleExecuteNode" />
+            <NodeStatusPanel v-if="shouldShowStatusPanel" :node="node" @execute-node="handleExecuteNode" />
         </div>
     </div>
 </template>
@@ -77,7 +81,6 @@ const { node, dataTypeColorMap } = defineProps<{
     node: RGNode,
     dataTypeColorMap: any
 }>();
-
 const emit = defineEmits(['port-mousedown', 'execute-node']);
 
 const flowStore = useFlowStore();
@@ -85,6 +88,13 @@ const flowStore = useFlowStore();
 // 节点状态相关
 const nodeStatus = computed(() => {
     return flowStore.getNodeStatus(node.id);
+});
+
+// 判断是否显示状态面板
+const shouldShowStatusPanel = computed(() => {
+    // 检查是否有executionData
+    return (node as any).executionData ||
+        (nodeStatus.value);
 });
 
 // 检查端口是否有连线
@@ -280,6 +290,25 @@ const shouldShowTooltip = (text: string, maxLength: number = 15) => {
             padding-right: 20px;
         }
     }
+}
+
+.duration-badge {
+    position: absolute;
+    top: -8px;
+    left: -8px;
+    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    color: white;
+    font-size: 10px;
+    font-weight: 600;
+    padding: 2px 6px;
+    border-radius: 8px;
+    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.2);
+    z-index: 10;
+    white-space: nowrap;
+    border: 1px solid rgba(255, 255, 255, 0.2);
+    backdrop-filter: blur(4px);
+    min-width: 20px;
+    text-align: center;
 }
 
 .status-panel-container {
