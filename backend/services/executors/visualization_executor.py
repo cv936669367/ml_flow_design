@@ -22,11 +22,35 @@ from datetime import datetime
 
 from .base_executor import BaseNodeExecutor
 
+
+def ensure_json_serializable(obj):
+    """
+    确保对象可以JSON序列化
+    """
+    if isinstance(obj, dict):
+        return {k: ensure_json_serializable(v) for k, v in obj.items()}
+    elif isinstance(obj, (list, tuple)):
+        return [ensure_json_serializable(item) for item in obj]
+    elif isinstance(obj, (np.integer, np.int64, np.int32)):
+        return int(obj)
+    elif isinstance(obj, (np.floating, np.float64, np.float32)):
+        if np.isnan(obj) or np.isinf(obj):
+            return None
+        return float(obj)
+    elif isinstance(obj, (np.bool_, bool)):
+        return bool(obj)
+    elif isinstance(obj, (pd.Timestamp, datetime)):
+        return obj.isoformat()
+    elif pd.isna(obj):
+        return None
+    else:
+        return obj
+
 logger = logging.getLogger(__name__)
 
 # 设置matplotlib中文字体
-plt.rcParams['font.sans-serif'] = ['SimHei', 'Arial Unicode MS', 'DejaVu Sans']
-plt.rcParams['axes.unicode_minus'] = False
+plt.rcParams["font.sans-serif"] = ["SimHei", "Arial Unicode MS", "DejaVu Sans"]
+plt.rcParams["axes.unicode_minus"] = False
 
 # 设置seaborn样式
 sns.set_style("whitegrid")
@@ -35,7 +59,7 @@ sns.set_style("whitegrid")
 class VisualizationExecutor(BaseNodeExecutor):
     """
     可视化节点执行器
-    
+
     支持的节点类型：
     - bar_chart: 柱状图
     - line_chart: 折线图
@@ -48,1010 +72,1049 @@ class VisualizationExecutor(BaseNodeExecutor):
     - distribution_plot: 分布图
     - pair_plot: 配对图
     """
-    
+
     def execute(self, input_data: Dict[str, Any]) -> Tuple[bool, str, Dict[str, Any]]:
         """
         执行可视化节点
-        
+
         Args:
             input_data: 输入数据
-            
+
         Returns:
             (是否成功, 消息, 输出数据)
         """
         try:
             self.log(f"开始执行可视化节点: {self.node_label} ({self.node_type})")
-            
+
             # 准备输入数据（从MinIO加载大型对象）
             prepared_input = self.prepare_inputs(input_data)
-            
+
             # 验证输入
             is_valid, errors = self.validate_inputs(prepared_input)
             if not is_valid:
                 return False, f"输入验证失败: {'; '.join(errors)}", {}
-            
+
             # 根据节点类型执行相应的可视化逻辑
-            if self.node_type == 'bar_chart':
+            if self.node_type == "bar_chart":
                 return self._create_bar_chart(prepared_input)
-            elif self.node_type == 'line_chart':
+            elif self.node_type == "line_chart":
                 return self._create_line_chart(prepared_input)
-            elif self.node_type == 'scatter_plot':
+            elif self.node_type == "scatter_plot":
                 return self._create_scatter_plot(prepared_input)
-            elif self.node_type == 'histogram':
+            elif self.node_type == "histogram":
                 return self._create_histogram(prepared_input)
-            elif self.node_type == 'box_plot':
+            elif self.node_type == "box_plot":
                 return self._create_box_plot(prepared_input)
-            elif self.node_type == 'heatmap':
+            elif self.node_type == "heatmap":
                 return self._create_heatmap(prepared_input)
-            elif self.node_type == 'pie_chart':
+            elif self.node_type == "pie_chart":
                 return self._create_pie_chart(prepared_input)
-            elif self.node_type == 'correlation_matrix':
+            elif self.node_type == "correlation_matrix":
                 return self._create_correlation_matrix(prepared_input)
-            elif self.node_type == 'distribution_plot':
+            elif self.node_type == "distribution_plot":
                 return self._create_distribution_plot(prepared_input)
-            elif self.node_type == 'pair_plot':
+            elif self.node_type == "pair_plot":
                 return self._create_pair_plot(prepared_input)
-            elif self.node_type == 'table_view':
+            elif self.node_type == "table_view":
                 return self._create_table_view(prepared_input)
             else:
                 return False, f"不支持的可视化类型: {self.node_type}", {}
-                
+
         except Exception as e:
             error_msg = f"可视化执行失败: {str(e)}"
             self.log(error_msg, "error")
             return False, error_msg, {}
-    
+
     def _save_matplotlib_figure(self, fig, filename_prefix: str) -> str:
         """
         保存matplotlib图形为base64字符串
         """
         buffer = io.BytesIO()
-        fig.savefig(buffer, format='png', dpi=300, bbox_inches='tight')
+        fig.savefig(buffer, format="png", dpi=300, bbox_inches="tight")
         buffer.seek(0)
         image_base64 = base64.b64encode(buffer.getvalue()).decode()
         plt.close(fig)
         return f"data:image/png;base64,{image_base64}"
-    
+
     def _save_plotly_figure(self, fig, filename_prefix: str) -> str:
         """
         保存plotly图形为HTML字符串
         """
-        html_str = fig.to_html(include_plotlyjs='cdn')
+        html_str = fig.to_html(include_plotlyjs="cdn")
         return html_str
-    
-    def _create_bar_chart(self, input_data: Dict[str, Any]) -> Tuple[bool, str, Dict[str, Any]]:
+
+    def _create_bar_chart(
+        self, input_data: Dict[str, Any]
+    ) -> Tuple[bool, str, Dict[str, Any]]:
         """
         创建柱状图
         """
         try:
             # 获取输入数据
-            df = input_data.get('data')
+            df = input_data.get("data")
             if df is None:
                 return False, "缺少输入数据", {}
-            
+
             if not isinstance(df, pd.DataFrame):
                 return False, "输入数据必须是DataFrame", {}
-            
+
             # 获取配置参数
-            x_column = self.get_config_value('x_column', '')
-            y_column = self.get_config_value('y_column', '')
-            title = self.get_config_value('title', '柱状图')
-            color_column = self.get_config_value('color_column', '')
-            chart_library = self.get_config_value('chart_library', 'plotly')
-            
+            x_column = self.get_config_value("x_column", "")
+            y_column = self.get_config_value("y_column", "")
+            title = self.get_config_value("title", "柱状图")
+            color_column = self.get_config_value("color_column", "")
+            chart_library = self.get_config_value("chart_library", "plotly")
+
             if not x_column or x_column not in df.columns:
                 return False, "必须指定有效的X轴列", {}
-            
+
             if not y_column or y_column not in df.columns:
                 return False, "必须指定有效的Y轴列", {}
-            
+
             self.log(f"创建柱状图: {x_column} vs {y_column}")
-            
+
             # 创建图表
-            if chart_library == 'plotly':
+            if chart_library == "plotly":
                 fig = px.bar(
                     df,
                     x=x_column,
                     y=y_column,
-                    color=color_column if color_column and color_column in df.columns else None,
-                    title=title
+                    color=(
+                        color_column
+                        if color_column and color_column in df.columns
+                        else None
+                    ),
+                    title=title,
                 )
-                chart_html = self._save_plotly_figure(fig, 'bar_chart')
-                chart_type = 'html'
+                chart_html = self._save_plotly_figure(fig, "bar_chart")
+                chart_type = "html"
             else:
                 # matplotlib
                 fig, ax = plt.subplots(figsize=(10, 6))
                 if color_column and color_column in df.columns:
                     # 分组柱状图
-                    df_grouped = df.groupby([x_column, color_column])[y_column].sum().unstack()
-                    df_grouped.plot(kind='bar', ax=ax)
+                    df_grouped = (
+                        df.groupby([x_column, color_column])[y_column].sum().unstack()
+                    )
+                    df_grouped.plot(kind="bar", ax=ax)
                 else:
-                    df.plot(x=x_column, y=y_column, kind='bar', ax=ax)
-                
+                    df.plot(x=x_column, y=y_column, kind="bar", ax=ax)
+
                 ax.set_title(title)
                 ax.set_xlabel(x_column)
                 ax.set_ylabel(y_column)
                 plt.xticks(rotation=45)
                 plt.tight_layout()
-                
-                chart_html = self._save_matplotlib_figure(fig, 'bar_chart')
-                chart_type = 'base64'
-            
+
+                chart_html = self._save_matplotlib_figure(fig, "bar_chart")
+                chart_type = "base64"
+
             # 准备输出数据
             output_data = {
-                'chart': chart_html,
-                'chart_type': chart_type,
-                'chart_info': {
-                    'type': 'bar_chart',
-                    'title': title,
-                    'x_column': x_column,
-                    'y_column': y_column,
-                    'color_column': color_column,
-                    'library': chart_library,
-                    'data_points': len(df),
-                    'create_time': datetime.now().isoformat()
-                }
+                "chart": chart_html,
+                "chart_type": chart_type,
+                "chart_info": {
+                    "type": "bar_chart",
+                    "title": title,
+                    "x_column": x_column,
+                    "y_column": y_column,
+                    "color_column": color_column,
+                    "library": chart_library,
+                    "data_points": len(df),
+                    "create_time": datetime.now().isoformat(),
+                },
             }
-            
+
             # 保存输出数据
             saved_output = self.save_outputs(output_data)
-            
+
             return True, f"柱状图创建成功: {x_column} vs {y_column}", saved_output
-            
+
         except Exception as e:
             error_msg = f"柱状图创建失败: {str(e)}"
             self.log(error_msg, "error")
             return False, error_msg, {}
-    
-    def _create_line_chart(self, input_data: Dict[str, Any]) -> Tuple[bool, str, Dict[str, Any]]:
+
+    def _create_line_chart(
+        self, input_data: Dict[str, Any]
+    ) -> Tuple[bool, str, Dict[str, Any]]:
         """
         创建折线图
         """
         try:
             # 获取输入数据
-            df = input_data.get('data')
+            df = input_data.get("data")
             if df is None:
                 return False, "缺少输入数据", {}
-            
+
             if not isinstance(df, pd.DataFrame):
                 return False, "输入数据必须是DataFrame", {}
-            
+
             # 获取配置参数
-            x_column = self.get_config_value('x_column', '')
-            y_columns_config = self.get_config_value('y_columns', '')
-            title = self.get_config_value('title', '折线图')
-            chart_library = self.get_config_value('chart_library', 'plotly')
-            
+            x_column = self.get_config_value("x_column", "")
+            y_columns_config = self.get_config_value("y_columns", "")
+            title = self.get_config_value("title", "折线图")
+            chart_library = self.get_config_value("chart_library", "plotly")
+
             if not x_column or x_column not in df.columns:
                 return False, "必须指定有效的X轴列", {}
-            
+
             # 解析Y轴列 - 处理字符串和列表两种情况
             if y_columns_config:
                 if isinstance(y_columns_config, list):
                     y_columns = [str(col).strip() for col in y_columns_config]
                 elif isinstance(y_columns_config, str):
-                    y_columns = [col.strip() for col in y_columns_config.split(',')]
+                    y_columns = [col.strip() for col in y_columns_config.split(",")]
                 else:
-                    y_columns = [str(col).strip() for col in str(y_columns_config).split(',')]
+                    y_columns = [
+                        str(col).strip() for col in str(y_columns_config).split(",")
+                    ]
                 y_columns = [col for col in y_columns if col and col in df.columns]
             else:
                 # 使用除X轴外的所有数值列
                 y_columns = df.select_dtypes(include=[np.number]).columns.tolist()
                 if x_column in y_columns:
                     y_columns.remove(x_column)
-            
+
             if not y_columns:
                 return False, "没有找到有效的Y轴列", {}
-            
+
             self.log(f"创建折线图: {x_column} vs {y_columns}")
-            
+
             # 创建图表
-            if chart_library == 'plotly':
+            if chart_library == "plotly":
                 fig = go.Figure()
-                
+
                 for y_col in y_columns:
-                    fig.add_trace(go.Scatter(
-                        x=df[x_column],
-                        y=df[y_col],
-                        mode='lines+markers',
-                        name=y_col
-                    ))
-                
-                fig.update_layout(
-                    title=title,
-                    xaxis_title=x_column,
-                    yaxis_title='值'
-                )
-                
-                chart_html = self._save_plotly_figure(fig, 'line_chart')
-                chart_type = 'html'
+                    fig.add_trace(
+                        go.Scatter(
+                            x=df[x_column],
+                            y=df[y_col],
+                            mode="lines+markers",
+                            name=y_col,
+                        )
+                    )
+
+                fig.update_layout(title=title, xaxis_title=x_column, yaxis_title="值")
+
+                chart_html = self._save_plotly_figure(fig, "line_chart")
+                chart_type = "html"
             else:
                 # matplotlib
                 fig, ax = plt.subplots(figsize=(10, 6))
-                
+
                 for y_col in y_columns:
-                    ax.plot(df[x_column], df[y_col], marker='o', label=y_col)
-                
+                    ax.plot(df[x_column], df[y_col], marker="o", label=y_col)
+
                 ax.set_title(title)
                 ax.set_xlabel(x_column)
-                ax.set_ylabel('值')
+                ax.set_ylabel("值")
                 ax.legend()
                 plt.xticks(rotation=45)
                 plt.tight_layout()
-                
-                chart_html = self._save_matplotlib_figure(fig, 'line_chart')
-                chart_type = 'base64'
-            
+
+                chart_html = self._save_matplotlib_figure(fig, "line_chart")
+                chart_type = "base64"
+
             # 准备输出数据
             output_data = {
-                'chart': chart_html,
-                'chart_type': chart_type,
-                'chart_info': {
-                    'type': 'line_chart',
-                    'title': title,
-                    'x_column': x_column,
-                    'y_columns': y_columns,
-                    'library': chart_library,
-                    'data_points': len(df),
-                    'create_time': datetime.now().isoformat()
-                }
+                "chart": chart_html,
+                "chart_type": chart_type,
+                "chart_info": {
+                    "type": "line_chart",
+                    "title": title,
+                    "x_column": x_column,
+                    "y_columns": y_columns,
+                    "library": chart_library,
+                    "data_points": len(df),
+                    "create_time": datetime.now().isoformat(),
+                },
             }
-            
+
             # 保存输出数据
             saved_output = self.save_outputs(output_data)
-            
+
             return True, f"折线图创建成功: {len(y_columns)}条线", saved_output
-            
+
         except Exception as e:
             error_msg = f"折线图创建失败: {str(e)}"
             self.log(error_msg, "error")
             return False, error_msg, {}
-    
-    def _create_scatter_plot(self, input_data: Dict[str, Any]) -> Tuple[bool, str, Dict[str, Any]]:
+
+    def _create_scatter_plot(
+        self, input_data: Dict[str, Any]
+    ) -> Tuple[bool, str, Dict[str, Any]]:
         """
         创建散点图
         """
         try:
             # 获取输入数据
-            df = input_data.get('data')
+            df = input_data.get("data")
             if df is None:
                 return False, "缺少输入数据", {}
-            
+
             if not isinstance(df, pd.DataFrame):
                 return False, "输入数据必须是DataFrame", {}
-            
+
             # 获取配置参数
-            x_column = self.get_config_value('x_column', '')
-            y_column = self.get_config_value('y_column', '')
-            size_column = self.get_config_value('size_column', '')
-            color_column = self.get_config_value('color_column', '')
-            title = self.get_config_value('title', '散点图')
-            chart_library = self.get_config_value('chart_library', 'plotly')
-            
+            x_column = self.get_config_value("x_column", "")
+            y_column = self.get_config_value("y_column", "")
+            size_column = self.get_config_value("size_column", "")
+            color_column = self.get_config_value("color_column", "")
+            title = self.get_config_value("title", "散点图")
+            chart_library = self.get_config_value("chart_library", "plotly")
+
             if not x_column or x_column not in df.columns:
                 return False, "必须指定有效的X轴列", {}
-            
+
             if not y_column or y_column not in df.columns:
                 return False, "必须指定有效的Y轴列", {}
-            
+
             self.log(f"创建散点图: {x_column} vs {y_column}")
-            
+
             # 创建图表
-            if chart_library == 'plotly':
+            if chart_library == "plotly":
                 fig = px.scatter(
                     df,
                     x=x_column,
                     y=y_column,
-                    size=size_column if size_column and size_column in df.columns else None,
-                    color=color_column if color_column and color_column in df.columns else None,
-                    title=title
+                    size=(
+                        size_column
+                        if size_column and size_column in df.columns
+                        else None
+                    ),
+                    color=(
+                        color_column
+                        if color_column and color_column in df.columns
+                        else None
+                    ),
+                    title=title,
                 )
-                
-                chart_html = self._save_plotly_figure(fig, 'scatter_plot')
-                chart_type = 'html'
+
+                chart_html = self._save_plotly_figure(fig, "scatter_plot")
+                chart_type = "html"
             else:
                 # matplotlib
                 fig, ax = plt.subplots(figsize=(10, 6))
-                
-                scatter_kwargs = {'alpha': 0.6}
-                
+
+                scatter_kwargs = {"alpha": 0.6}
+
                 if size_column and size_column in df.columns:
-                    scatter_kwargs['s'] = df[size_column] * 10
-                
+                    scatter_kwargs["s"] = df[size_column] * 10
+
                 if color_column and color_column in df.columns:
-                    scatter = ax.scatter(df[x_column], df[y_column], c=df[color_column], **scatter_kwargs)
+                    scatter = ax.scatter(
+                        df[x_column], df[y_column], c=df[color_column], **scatter_kwargs
+                    )
                     plt.colorbar(scatter)
                 else:
                     ax.scatter(df[x_column], df[y_column], **scatter_kwargs)
-                
+
                 ax.set_title(title)
                 ax.set_xlabel(x_column)
                 ax.set_ylabel(y_column)
                 plt.tight_layout()
-                
-                chart_html = self._save_matplotlib_figure(fig, 'scatter_plot')
-                chart_type = 'base64'
-            
+
+                chart_html = self._save_matplotlib_figure(fig, "scatter_plot")
+                chart_type = "base64"
+
             # 准备输出数据
             output_data = {
-                'chart': chart_html,
-                'chart_type': chart_type,
-                'chart_info': {
-                    'type': 'scatter_plot',
-                    'title': title,
-                    'x_column': x_column,
-                    'y_column': y_column,
-                    'size_column': size_column,
-                    'color_column': color_column,
-                    'library': chart_library,
-                    'data_points': len(df),
-                    'create_time': datetime.now().isoformat()
-                }
+                "chart": chart_html,
+                "chart_type": chart_type,
+                "chart_info": {
+                    "type": "scatter_plot",
+                    "title": title,
+                    "x_column": x_column,
+                    "y_column": y_column,
+                    "size_column": size_column,
+                    "color_column": color_column,
+                    "library": chart_library,
+                    "data_points": len(df),
+                    "create_time": datetime.now().isoformat(),
+                },
             }
-            
+
             # 保存输出数据
             saved_output = self.save_outputs(output_data)
-            
+
             return True, f"散点图创建成功: {len(df)}个数据点", saved_output
-            
+
         except Exception as e:
             error_msg = f"散点图创建失败: {str(e)}"
             self.log(error_msg, "error")
             return False, error_msg, {}
-    
-    def _create_histogram(self, input_data: Dict[str, Any]) -> Tuple[bool, str, Dict[str, Any]]:
+
+    def _create_histogram(
+        self, input_data: Dict[str, Any]
+    ) -> Tuple[bool, str, Dict[str, Any]]:
         """
         创建直方图
         """
         try:
             # 获取输入数据
-            df = input_data.get('data')
+            df = input_data.get("data")
             if df is None:
                 return False, "缺少输入数据", {}
-            
+
             if not isinstance(df, pd.DataFrame):
                 return False, "输入数据必须是DataFrame", {}
-            
+
             # 获取配置参数
-            column = self.get_config_value('column', '')
-            bins = int(self.get_config_value('bins', 30))
-            title = self.get_config_value('title', '直方图')
-            chart_library = self.get_config_value('chart_library', 'plotly')
-            
+            column = self.get_config_value("column", "")
+            bins = int(self.get_config_value("bins", 30))
+            title = self.get_config_value("title", "直方图")
+            chart_library = self.get_config_value("chart_library", "plotly")
+
             if not column or column not in df.columns:
                 return False, "必须指定有效的列", {}
-            
+
             if not pd.api.types.is_numeric_dtype(df[column]):
                 return False, "指定的列必须是数值类型", {}
-            
+
             self.log(f"创建直方图: {column}")
-            
+
             # 创建图表
-            if chart_library == 'plotly':
-                fig = px.histogram(
-                    df,
-                    x=column,
-                    nbins=bins,
-                    title=title
-                )
-                
-                chart_html = self._save_plotly_figure(fig, 'histogram')
-                chart_type = 'html'
+            if chart_library == "plotly":
+                fig = px.histogram(df, x=column, nbins=bins, title=title)
+
+                chart_html = self._save_plotly_figure(fig, "histogram")
+                chart_type = "html"
             else:
                 # matplotlib
                 fig, ax = plt.subplots(figsize=(10, 6))
-                
-                ax.hist(df[column].dropna(), bins=bins, alpha=0.7, edgecolor='black')
+
+                ax.hist(df[column].dropna(), bins=bins, alpha=0.7, edgecolor="black")
                 ax.set_title(title)
                 ax.set_xlabel(column)
-                ax.set_ylabel('频数')
+                ax.set_ylabel("频数")
                 plt.tight_layout()
-                
-                chart_html = self._save_matplotlib_figure(fig, 'histogram')
-                chart_type = 'base64'
-            
+
+                chart_html = self._save_matplotlib_figure(fig, "histogram")
+                chart_type = "base64"
+
             # 计算统计信息
             stats = {
-                'mean': float(df[column].mean()),
-                'median': float(df[column].median()),
-                'std': float(df[column].std()),
-                'min': float(df[column].min()),
-                'max': float(df[column].max()),
-                'count': int(df[column].count())
+                "mean": float(df[column].mean()),
+                "median": float(df[column].median()),
+                "std": float(df[column].std()),
+                "min": float(df[column].min()),
+                "max": float(df[column].max()),
+                "count": int(df[column].count()),
             }
-            
+
             # 准备输出数据
             output_data = {
-                'chart': chart_html,
-                'chart_type': chart_type,
-                'statistics': stats,
-                'chart_info': {
-                    'type': 'histogram',
-                    'title': title,
-                    'column': column,
-                    'bins': bins,
-                    'library': chart_library,
-                    'data_points': len(df),
-                    'create_time': datetime.now().isoformat()
-                }
+                "chart": chart_html,
+                "chart_type": chart_type,
+                "statistics": stats,
+                "chart_info": {
+                    "type": "histogram",
+                    "title": title,
+                    "column": column,
+                    "bins": bins,
+                    "library": chart_library,
+                    "data_points": len(df),
+                    "create_time": datetime.now().isoformat(),
+                },
             }
-            
+
             # 保存输出数据
             saved_output = self.save_outputs(output_data)
-            
+
             return True, f"直方图创建成功: {column}", saved_output
-            
+
         except Exception as e:
             error_msg = f"直方图创建失败: {str(e)}"
             self.log(error_msg, "error")
             return False, error_msg, {}
-    
-    def _create_correlation_matrix(self, input_data: Dict[str, Any]) -> Tuple[bool, str, Dict[str, Any]]:
+
+    def _create_correlation_matrix(
+        self, input_data: Dict[str, Any]
+    ) -> Tuple[bool, str, Dict[str, Any]]:
         """
         创建相关性矩阵热力图
         """
         try:
             # 获取输入数据
-            df = input_data.get('data')
+            df = input_data.get("data")
             if df is None:
                 return False, "缺少输入数据", {}
-            
+
             if not isinstance(df, pd.DataFrame):
                 return False, "输入数据必须是DataFrame", {}
-            
+
             # 获取配置参数
-            columns_config = self.get_config_value('columns', '')
-            method = self.get_config_value('method', 'pearson')
-            title = self.get_config_value('title', '相关性矩阵')
-            chart_library = self.get_config_value('chart_library', 'plotly')
-            
+            columns_config = self.get_config_value("columns", "")
+            method = self.get_config_value("method", "pearson")
+            title = self.get_config_value("title", "相关性矩阵")
+            chart_library = self.get_config_value("chart_library", "plotly")
+
             # 选择数值列 - 处理字符串和列表两种情况
             if columns_config:
                 if isinstance(columns_config, list):
                     columns = [str(col).strip() for col in columns_config]
                 elif isinstance(columns_config, str):
-                    columns = [col.strip() for col in columns_config.split(',')]
+                    columns = [col.strip() for col in columns_config.split(",")]
                 else:
-                    columns = [str(col).strip() for col in str(columns_config).split(',')]
-                columns = [col for col in columns if col and col in df.columns and pd.api.types.is_numeric_dtype(df[col])]
+                    columns = [
+                        str(col).strip() for col in str(columns_config).split(",")
+                    ]
+                columns = [
+                    col
+                    for col in columns
+                    if col
+                    and col in df.columns
+                    and pd.api.types.is_numeric_dtype(df[col])
+                ]
             else:
                 columns = df.select_dtypes(include=[np.number]).columns.tolist()
-            
+
             if len(columns) < 2:
                 return False, "至少需要2个数值列来计算相关性", {}
-            
+
             self.log(f"创建相关性矩阵: {len(columns)}个变量")
-            
+
             # 计算相关性矩阵
             corr_matrix = df[columns].corr(method=method)
-            
+
             # 创建图表
-            if chart_library == 'plotly':
+            if chart_library == "plotly":
                 fig = px.imshow(
                     corr_matrix,
                     text_auto=True,
                     aspect="auto",
                     title=title,
-                    color_continuous_scale='RdBu_r'
+                    color_continuous_scale="RdBu_r",
                 )
-                
-                chart_html = self._save_plotly_figure(fig, 'correlation_matrix')
-                chart_type = 'html'
+
+                chart_html = self._save_plotly_figure(fig, "correlation_matrix")
+                chart_type = "html"
             else:
                 # matplotlib + seaborn
                 fig, ax = plt.subplots(figsize=(10, 8))
-                
+
                 sns.heatmap(
-                    corr_matrix,
-                    annot=True,
-                    cmap='RdBu_r',
-                    center=0,
-                    square=True,
-                    ax=ax
+                    corr_matrix, annot=True, cmap="RdBu_r", center=0, square=True, ax=ax
                 )
-                
+
                 ax.set_title(title)
                 plt.tight_layout()
-                
-                chart_html = self._save_matplotlib_figure(fig, 'correlation_matrix')
-                chart_type = 'base64'
-            
+
+                chart_html = self._save_matplotlib_figure(fig, "correlation_matrix")
+                chart_type = "base64"
+
             # 准备输出数据
             output_data = {
-                'chart': chart_html,
-                'chart_type': chart_type,
-                'correlation_matrix': corr_matrix.to_dict(),
-                'chart_info': {
-                    'type': 'correlation_matrix',
-                    'title': title,
-                    'columns': columns,
-                    'method': method,
-                    'library': chart_library,
-                    'matrix_size': f"{len(columns)}x{len(columns)}",
-                    'create_time': datetime.now().isoformat()
-                }
+                "chart": chart_html,
+                "chart_type": chart_type,
+                "correlation_matrix": corr_matrix.to_dict(),
+                "chart_info": {
+                    "type": "correlation_matrix",
+                    "title": title,
+                    "columns": columns,
+                    "method": method,
+                    "library": chart_library,
+                    "matrix_size": f"{len(columns)}x{len(columns)}",
+                    "create_time": datetime.now().isoformat(),
+                },
             }
-            
+
             # 保存输出数据
             saved_output = self.save_outputs(output_data)
-            
+
             return True, f"相关性矩阵创建成功: {len(columns)}个变量", saved_output
-            
+
         except Exception as e:
             error_msg = f"相关性矩阵创建失败: {str(e)}"
             self.log(error_msg, "error")
             return False, error_msg, {}
-    
-    def _create_box_plot(self, input_data: Dict[str, Any]) -> Tuple[bool, str, Dict[str, Any]]:
+
+    def _create_box_plot(
+        self, input_data: Dict[str, Any]
+    ) -> Tuple[bool, str, Dict[str, Any]]:
         """
         创建箱线图
         """
         try:
             # 获取输入数据
-            df = input_data.get('data')
+            df = input_data.get("data")
             if df is None:
                 return False, "缺少输入数据", {}
-            
+
             if not isinstance(df, pd.DataFrame):
                 return False, "输入数据必须是DataFrame", {}
-            
+
             # 获取配置参数
-            y_column = self.get_config_value('y_column', '')
-            x_column = self.get_config_value('x_column', '')
-            title = self.get_config_value('title', '箱线图')
-            chart_library = self.get_config_value('chart_library', 'plotly')
-            
+            y_column = self.get_config_value("y_column", "")
+            x_column = self.get_config_value("x_column", "")
+            title = self.get_config_value("title", "箱线图")
+            chart_library = self.get_config_value("chart_library", "plotly")
+
             if not y_column or y_column not in df.columns:
                 return False, "必须指定有效的Y轴列", {}
-            
+
             if not pd.api.types.is_numeric_dtype(df[y_column]):
                 return False, "Y轴列必须是数值类型", {}
-            
+
             self.log(f"创建箱线图: {y_column}")
-            
+
             # 创建图表
-            if chart_library == 'plotly':
+            if chart_library == "plotly":
                 if x_column and x_column in df.columns:
                     fig = px.box(df, x=x_column, y=y_column, title=title)
                 else:
                     fig = px.box(df, y=y_column, title=title)
-                
-                chart_html = self._save_plotly_figure(fig, 'box_plot')
-                chart_type = 'html'
+
+                chart_html = self._save_plotly_figure(fig, "box_plot")
+                chart_type = "html"
             else:
                 # matplotlib + seaborn
                 fig, ax = plt.subplots(figsize=(10, 6))
-                
+
                 if x_column and x_column in df.columns:
                     sns.boxplot(data=df, x=x_column, y=y_column, ax=ax)
                     plt.xticks(rotation=45)
                 else:
                     sns.boxplot(data=df, y=y_column, ax=ax)
-                
+
                 ax.set_title(title)
                 plt.tight_layout()
-                
-                chart_html = self._save_matplotlib_figure(fig, 'box_plot')
-                chart_type = 'base64'
-            
+
+                chart_html = self._save_matplotlib_figure(fig, "box_plot")
+                chart_type = "base64"
+
             # 计算统计信息
             stats = df[y_column].describe().to_dict()
-            
+
             # 准备输出数据
             output_data = {
-                'chart': chart_html,
-                'chart_type': chart_type,
-                'statistics': stats,
-                'chart_info': {
-                    'type': 'box_plot',
-                    'title': title,
-                    'y_column': y_column,
-                    'x_column': x_column,
-                    'library': chart_library,
-                    'data_points': len(df),
-                    'create_time': datetime.now().isoformat()
-                }
+                "chart": chart_html,
+                "chart_type": chart_type,
+                "statistics": stats,
+                "chart_info": {
+                    "type": "box_plot",
+                    "title": title,
+                    "y_column": y_column,
+                    "x_column": x_column,
+                    "library": chart_library,
+                    "data_points": len(df),
+                    "create_time": datetime.now().isoformat(),
+                },
             }
-            
+
             # 保存输出数据
             saved_output = self.save_outputs(output_data)
-            
+
             return True, f"箱线图创建成功: {y_column}", saved_output
-            
+
         except Exception as e:
             error_msg = f"箱线图创建失败: {str(e)}"
             self.log(error_msg, "error")
             return False, error_msg, {}
-    
-    def _create_pie_chart(self, input_data: Dict[str, Any]) -> Tuple[bool, str, Dict[str, Any]]:
+
+    def _create_pie_chart(
+        self, input_data: Dict[str, Any]
+    ) -> Tuple[bool, str, Dict[str, Any]]:
         """
         创建饼图
         """
         try:
             # 获取输入数据
-            df = input_data.get('data')
+            df = input_data.get("data")
             if df is None:
                 return False, "缺少输入数据", {}
-            
+
             if not isinstance(df, pd.DataFrame):
                 return False, "输入数据必须是DataFrame", {}
-            
+
             # 获取配置参数
-            values_column = self.get_config_value('values_column', '')
-            names_column = self.get_config_value('names_column', '')
-            title = self.get_config_value('title', '饼图')
-            chart_library = self.get_config_value('chart_library', 'plotly')
-            
+            values_column = self.get_config_value("values_column", "")
+            names_column = self.get_config_value("names_column", "")
+            title = self.get_config_value("title", "饼图")
+            chart_library = self.get_config_value("chart_library", "plotly")
+
             if not values_column or values_column not in df.columns:
                 return False, "必须指定有效的数值列", {}
-            
+
             if not names_column or names_column not in df.columns:
                 return False, "必须指定有效的标签列", {}
-            
+
             self.log(f"创建饼图: {names_column} - {values_column}")
-            
+
             # 聚合数据（如果有重复的标签）
             pie_data = df.groupby(names_column)[values_column].sum().reset_index()
-            
+
             # 创建图表
-            if chart_library == 'plotly':
+            if chart_library == "plotly":
                 fig = px.pie(
-                    pie_data,
-                    values=values_column,
-                    names=names_column,
-                    title=title
+                    pie_data, values=values_column, names=names_column, title=title
                 )
-                
-                chart_html = self._save_plotly_figure(fig, 'pie_chart')
-                chart_type = 'html'
+
+                chart_html = self._save_plotly_figure(fig, "pie_chart")
+                chart_type = "html"
             else:
                 # matplotlib
                 fig, ax = plt.subplots(figsize=(10, 8))
-                
+
                 ax.pie(
                     pie_data[values_column],
                     labels=pie_data[names_column],
-                    autopct='%1.1f%%',
-                    startangle=90
+                    autopct="%1.1f%%",
+                    startangle=90,
                 )
-                
+
                 ax.set_title(title)
                 plt.tight_layout()
-                
-                chart_html = self._save_matplotlib_figure(fig, 'pie_chart')
-                chart_type = 'base64'
-            
+
+                chart_html = self._save_matplotlib_figure(fig, "pie_chart")
+                chart_type = "base64"
+
             # 准备输出数据
             output_data = {
-                'chart': chart_html,
-                'chart_type': chart_type,
-                'pie_data': pie_data.to_dict('records'),
-                'chart_info': {
-                    'type': 'pie_chart',
-                    'title': title,
-                    'values_column': values_column,
-                    'names_column': names_column,
-                    'library': chart_library,
-                    'categories': len(pie_data),
-                    'total_value': float(pie_data[values_column].sum()),
-                    'create_time': datetime.now().isoformat()
-                }
+                "chart": chart_html,
+                "chart_type": chart_type,
+                "pie_data": pie_data.to_dict("records"),
+                "chart_info": {
+                    "type": "pie_chart",
+                    "title": title,
+                    "values_column": values_column,
+                    "names_column": names_column,
+                    "library": chart_library,
+                    "categories": len(pie_data),
+                    "total_value": float(pie_data[values_column].sum()),
+                    "create_time": datetime.now().isoformat(),
+                },
             }
-            
+
             # 保存输出数据
             saved_output = self.save_outputs(output_data)
-            
+
             return True, f"饼图创建成功: {len(pie_data)}个类别", saved_output
-            
+
         except Exception as e:
             error_msg = f"饼图创建失败: {str(e)}"
             self.log(error_msg, "error")
             return False, error_msg, {}
-    
-    def _create_heatmap(self, input_data: Dict[str, Any]) -> Tuple[bool, str, Dict[str, Any]]:
+
+    def _create_heatmap(
+        self, input_data: Dict[str, Any]
+    ) -> Tuple[bool, str, Dict[str, Any]]:
         """
         创建热力图
         """
         try:
             # 获取输入数据
-            df = input_data.get('data')
+            df = input_data.get("data")
             if df is None:
                 return False, "缺少输入数据", {}
-            
+
             if not isinstance(df, pd.DataFrame):
                 return False, "输入数据必须是DataFrame", {}
-            
+
             # 获取配置参数
-            x_column = self.get_config_value('x_column', '')
-            y_column = self.get_config_value('y_column', '')
-            values_column = self.get_config_value('values_column', '')
-            title = self.get_config_value('title', '热力图')
-            chart_library = self.get_config_value('chart_library', 'plotly')
-            
+            x_column = self.get_config_value("x_column", "")
+            y_column = self.get_config_value("y_column", "")
+            values_column = self.get_config_value("values_column", "")
+            title = self.get_config_value("title", "热力图")
+            chart_library = self.get_config_value("chart_library", "plotly")
+
             # 如果没有指定列，使用数值列创建热力图
             if not x_column or not y_column or not values_column:
                 numeric_cols = df.select_dtypes(include=[np.number]).columns.tolist()
                 if len(numeric_cols) < 2:
                     return False, "需要至少2个数值列来创建热力图", {}
-                
+
                 # 使用数值列的相关性矩阵
                 heatmap_data = df[numeric_cols].corr()
                 x_labels = y_labels = numeric_cols
             else:
                 # 使用指定的列创建透视表
-                if not all(col in df.columns for col in [x_column, y_column, values_column]):
+                if not all(
+                    col in df.columns for col in [x_column, y_column, values_column]
+                ):
                     return False, "指定的列不存在", {}
-                
+
                 heatmap_data = df.pivot_table(
                     index=y_column,
                     columns=x_column,
                     values=values_column,
-                    aggfunc='mean'
+                    aggfunc="mean",
                 )
                 x_labels = heatmap_data.columns.tolist()
                 y_labels = heatmap_data.index.tolist()
-            
+
             self.log(f"创建热力图: {heatmap_data.shape[0]}x{heatmap_data.shape[1]}")
-            
+
             # 创建图表
-            if chart_library == 'plotly':
+            if chart_library == "plotly":
                 fig = px.imshow(
-                    heatmap_data,
-                    text_auto=True,
-                    aspect="auto",
-                    title=title
+                    heatmap_data, text_auto=True, aspect="auto", title=title
                 )
-                
-                chart_html = self._save_plotly_figure(fig, 'heatmap')
-                chart_type = 'html'
+
+                chart_html = self._save_plotly_figure(fig, "heatmap")
+                chart_type = "html"
             else:
                 # matplotlib + seaborn
                 fig, ax = plt.subplots(figsize=(12, 8))
-                
-                sns.heatmap(
-                    heatmap_data,
-                    annot=True,
-                    cmap='viridis',
-                    ax=ax
-                )
-                
+
+                sns.heatmap(heatmap_data, annot=True, cmap="viridis", ax=ax)
+
                 ax.set_title(title)
                 plt.tight_layout()
-                
-                chart_html = self._save_matplotlib_figure(fig, 'heatmap')
-                chart_type = 'base64'
-            
+
+                chart_html = self._save_matplotlib_figure(fig, "heatmap")
+                chart_type = "base64"
+
             # 准备输出数据
             output_data = {
-                'chart': chart_html,
-                'chart_type': chart_type,
-                'heatmap_data': heatmap_data.to_dict(),
-                'chart_info': {
-                    'type': 'heatmap',
-                    'title': title,
-                    'x_column': x_column,
-                    'y_column': y_column,
-                    'values_column': values_column,
-                    'library': chart_library,
-                    'matrix_size': f"{heatmap_data.shape[0]}x{heatmap_data.shape[1]}",
-                    'create_time': datetime.now().isoformat()
-                }
+                "chart": chart_html,
+                "chart_type": chart_type,
+                "heatmap_data": heatmap_data.to_dict(),
+                "chart_info": {
+                    "type": "heatmap",
+                    "title": title,
+                    "x_column": x_column,
+                    "y_column": y_column,
+                    "values_column": values_column,
+                    "library": chart_library,
+                    "matrix_size": f"{heatmap_data.shape[0]}x{heatmap_data.shape[1]}",
+                    "create_time": datetime.now().isoformat(),
+                },
             }
-            
+
             # 保存输出数据
             saved_output = self.save_outputs(output_data)
-            
-            return True, f"热力图创建成功: {heatmap_data.shape[0]}x{heatmap_data.shape[1]}", saved_output
-            
+
+            return (
+                True,
+                f"热力图创建成功: {heatmap_data.shape[0]}x{heatmap_data.shape[1]}",
+                saved_output,
+            )
+
         except Exception as e:
             error_msg = f"热力图创建失败: {str(e)}"
             self.log(error_msg, "error")
             return False, error_msg, {}
-    
-    def _create_distribution_plot(self, input_data: Dict[str, Any]) -> Tuple[bool, str, Dict[str, Any]]:
+
+    def _create_distribution_plot(
+        self, input_data: Dict[str, Any]
+    ) -> Tuple[bool, str, Dict[str, Any]]:
         """
         创建分布图
         """
         try:
             # 获取输入数据
-            df = input_data.get('data')
+            df = input_data.get("data")
             if df is None:
                 return False, "缺少输入数据", {}
-            
+
             if not isinstance(df, pd.DataFrame):
                 return False, "输入数据必须是DataFrame", {}
-            
+
             # 获取配置参数
-            column = self.get_config_value('column', '')
-            plot_type = self.get_config_value('plot_type', 'histogram')
-            title = self.get_config_value('title', '分布图')
-            chart_library = self.get_config_value('chart_library', 'plotly')
-            
+            column = self.get_config_value("column", "")
+            plot_type = self.get_config_value("plot_type", "histogram")
+            title = self.get_config_value("title", "分布图")
+            chart_library = self.get_config_value("chart_library", "plotly")
+
             if not column or column not in df.columns:
                 return False, "必须指定有效的列", {}
-            
+
             if not pd.api.types.is_numeric_dtype(df[column]):
                 return False, "指定的列必须是数值类型", {}
-            
+
             self.log(f"创建分布图: {column} ({plot_type})")
-            
+
             # 创建图表
-            if chart_library == 'plotly':
-                if plot_type == 'histogram':
+            if chart_library == "plotly":
+                if plot_type == "histogram":
                     fig = px.histogram(df, x=column, title=title, marginal="box")
-                elif plot_type == 'box':
+                elif plot_type == "box":
                     fig = px.box(df, y=column, title=title)
-                elif plot_type == 'violin':
+                elif plot_type == "violin":
                     fig = px.violin(df, y=column, title=title, box=True)
                 else:
                     fig = px.histogram(df, x=column, title=title)
-                
-                chart_html = self._save_plotly_figure(fig, 'distribution_plot')
-                chart_type = 'html'
+
+                chart_html = self._save_plotly_figure(fig, "distribution_plot")
+                chart_type = "html"
             else:
                 # matplotlib + seaborn
                 fig, ax = plt.subplots(figsize=(10, 6))
-                
-                if plot_type == 'histogram':
+
+                if plot_type == "histogram":
                     sns.histplot(data=df, x=column, kde=True, ax=ax)
-                elif plot_type == 'box':
+                elif plot_type == "box":
                     sns.boxplot(data=df, y=column, ax=ax)
-                elif plot_type == 'violin':
+                elif plot_type == "violin":
                     sns.violinplot(data=df, y=column, ax=ax)
                 else:
                     sns.histplot(data=df, x=column, ax=ax)
-                
+
                 ax.set_title(title)
                 plt.tight_layout()
-                
-                chart_html = self._save_matplotlib_figure(fig, 'distribution_plot')
-                chart_type = 'base64'
-            
+
+                chart_html = self._save_matplotlib_figure(fig, "distribution_plot")
+                chart_type = "base64"
+
             # 计算统计信息
             stats = df[column].describe().to_dict()
-            
+
             # 准备输出数据
             output_data = {
-                'chart': chart_html,
-                'chart_type': chart_type,
-                'statistics': stats,
-                'chart_info': {
-                    'type': 'distribution_plot',
-                    'title': title,
-                    'column': column,
-                    'plot_type': plot_type,
-                    'library': chart_library,
-                    'data_points': len(df),
-                    'create_time': datetime.now().isoformat()
-                }
+                "chart": chart_html,
+                "chart_type": chart_type,
+                "statistics": stats,
+                "chart_info": {
+                    "type": "distribution_plot",
+                    "title": title,
+                    "column": column,
+                    "plot_type": plot_type,
+                    "library": chart_library,
+                    "data_points": len(df),
+                    "create_time": datetime.now().isoformat(),
+                },
             }
-            
+
             # 保存输出数据
             saved_output = self.save_outputs(output_data)
-            
+
             return True, f"分布图创建成功: {column} ({plot_type})", saved_output
-            
+
         except Exception as e:
             error_msg = f"分布图创建失败: {str(e)}"
             self.log(error_msg, "error")
             return False, error_msg, {}
-    
-    def _create_pair_plot(self, input_data: Dict[str, Any]) -> Tuple[bool, str, Dict[str, Any]]:
+
+    def _create_pair_plot(
+        self, input_data: Dict[str, Any]
+    ) -> Tuple[bool, str, Dict[str, Any]]:
         """
         创建配对图
         """
         try:
             # 获取输入数据
-            df = input_data.get('data')
+            df = input_data.get("data")
             if df is None:
                 return False, "缺少输入数据", {}
-            
+
             if not isinstance(df, pd.DataFrame):
                 return False, "输入数据必须是DataFrame", {}
-            
+
             # 获取配置参数
-            columns_config = self.get_config_value('columns', '')
-            hue_column = self.get_config_value('hue_column', '')
-            title = self.get_config_value('title', '配对图')
-            
+            columns_config = self.get_config_value("columns", "")
+            hue_column = self.get_config_value("hue_column", "")
+            title = self.get_config_value("title", "配对图")
+
             # 选择数值列 - 处理字符串和列表两种情况
             if columns_config:
                 if isinstance(columns_config, list):
                     columns = [str(col).strip() for col in columns_config]
                 elif isinstance(columns_config, str):
-                    columns = [col.strip() for col in columns_config.split(',')]
+                    columns = [col.strip() for col in columns_config.split(",")]
                 else:
-                    columns = [str(col).strip() for col in str(columns_config).split(',')]
-                columns = [col for col in columns if col and col in df.columns and pd.api.types.is_numeric_dtype(df[col])]
+                    columns = [
+                        str(col).strip() for col in str(columns_config).split(",")
+                    ]
+                columns = [
+                    col
+                    for col in columns
+                    if col
+                    and col in df.columns
+                    and pd.api.types.is_numeric_dtype(df[col])
+                ]
             else:
                 columns = df.select_dtypes(include=[np.number]).columns.tolist()
-            
+
             if len(columns) < 2:
                 return False, "至少需要2个数值列来创建配对图", {}
-            
+
             # 限制列数以避免图表过大
             if len(columns) > 5:
                 columns = columns[:5]
                 self.log(f"列数过多，仅使用前5列: {columns}")
-            
+
             self.log(f"创建配对图: {len(columns)}个变量")
-            
+
             # 使用seaborn创建配对图（matplotlib后端）
             try:
                 if hue_column and hue_column in df.columns:
                     pair_plot = sns.pairplot(df[columns + [hue_column]], hue=hue_column)
                 else:
                     pair_plot = sns.pairplot(df[columns])
-                
+
                 pair_plot.fig.suptitle(title, y=1.02)
-                
-                chart_html = self._save_matplotlib_figure(pair_plot.fig, 'pair_plot')
-                chart_type = 'base64'
-                
+
+                chart_html = self._save_matplotlib_figure(pair_plot.fig, "pair_plot")
+                chart_type = "base64"
+
             except Exception as e:
                 return False, f"配对图创建失败: {str(e)}", {}
-            
+
             # 准备输出数据
             output_data = {
-                'chart': chart_html,
-                'chart_type': chart_type,
-                'chart_info': {
-                    'type': 'pair_plot',
-                    'title': title,
-                    'columns': columns,
-                    'hue_column': hue_column,
-                    'library': 'seaborn',
-                    'data_points': len(df),
-                    'create_time': datetime.now().isoformat()
-                }
+                "chart": chart_html,
+                "chart_type": chart_type,
+                "chart_info": {
+                    "type": "pair_plot",
+                    "title": title,
+                    "columns": columns,
+                    "hue_column": hue_column,
+                    "library": "seaborn",
+                    "data_points": len(df),
+                    "create_time": datetime.now().isoformat(),
+                },
             }
-            
+
             # 保存输出数据
             saved_output = self.save_outputs(output_data)
-            
+
             return True, f"配对图创建成功: {len(columns)}个变量", saved_output
-            
+
         except Exception as e:
             error_msg = f"配对图创建失败: {str(e)}"
             self.log(error_msg, "error")
             return False, error_msg, {}
-    
-    def _create_table_view(self, input_data: Dict[str, Any]) -> Tuple[bool, str, Dict[str, Any]]:
+
+    def _create_table_view(
+        self, input_data: Dict[str, Any]
+    ) -> Tuple[bool, str, Dict[str, Any]]:
         """
         创建表格展示
         将DataFrame转换为前端可读的格式
         """
         try:
             # 获取输入数据
-            df = input_data.get('data')
+            df = input_data.get("data")
             if df is None:
                 return False, "缺少输入数据", {}
-            
+
             if not isinstance(df, pd.DataFrame):
                 return False, "输入数据必须是DataFrame", {}
-            
+
             # 获取配置参数
-            start_row = int(self.get_config_value('start_row', 1))
-            end_row = int(self.get_config_value('end_row', 50))
-            show_index = bool(self.get_config_value('show_index', True))
-            max_columns = int(self.get_config_value('max_columns', 20))
-            
+            start_row = int(self.get_config_value("start_row", 1))
+            end_row = int(self.get_config_value("end_row", 50))
+            show_index = bool(self.get_config_value("show_index", True))
+            max_columns = int(self.get_config_value("max_columns", 20))
+
             # 调整行索引（从1开始转换为从0开始）
             start_idx = max(0, start_row - 1)
             end_idx = min(len(df), end_row)
-            
+
             # 截取数据
             df_subset = df.iloc[start_idx:end_idx]
-            
+
             # 限制列数以避免前端性能问题
             if len(df.columns) > max_columns:
                 df_subset = df_subset.iloc[:, :max_columns]
                 column_truncated = True
             else:
                 column_truncated = False
-            
+
             self.log(f"创建表格展示: {len(df_subset)}行 x {len(df_subset.columns)}列")
-            
+
             # 处理数据类型，确保JSON序列化兼容
             def convert_value(val):
                 """转换值为JSON兼容格式"""
@@ -1069,79 +1132,89 @@ class VisualizationExecutor(BaseNodeExecutor):
                     return val.isoformat()
                 else:
                     return str(val)
-            
+
             # 转换为前端可读格式
             table_data = {
-                'columns': [
+                "columns": [
                     {
-                        'key': col,
-                        'title': str(col),
-                        'dataType': str(df[col].dtype),
-                        'nullable': bool(df[col].isnull().any())
+                        "key": col,
+                        "title": str(col),
+                        "dataType": str(df[col].dtype),
+                        "nullable": bool(df[col].isnull().any()),
                     }
                     for col in df_subset.columns
                 ],
-                'rows': []
+                "rows": [],
             }
-            
+
             # 添加索引列（如果需要）
             if show_index:
-                table_data['columns'].insert(0, {
-                    'key': '__index__',
-                    'title': 'Index',
-                    'dataType': 'index',
-                    'nullable': False
-                })
-            
+                table_data["columns"].insert(
+                    0,
+                    {
+                        "key": "__index__",
+                        "title": "Index",
+                        "dataType": "index",
+                        "nullable": False,
+                    },
+                )
+
             # 转换行数据
             for idx, (row_idx, row) in enumerate(df_subset.iterrows()):
                 row_data = {}
-                
+
                 # 添加索引
                 if show_index:
-                    row_data['__index__'] = convert_value(row_idx)
-                
+                    row_data["__index__"] = convert_value(row_idx)
+
                 # 添加列数据
                 for col in df_subset.columns:
                     row_data[col] = convert_value(row[col])
-                
-                table_data['rows'].append(row_data)
-            
+
+                table_data["rows"].append(row_data)
+
             # 计算统计信息
             stats = {
-                'total_rows': len(df),
-                'total_columns': len(df.columns),
-                'displayed_rows': len(df_subset),
-                'displayed_columns': len(df_subset.columns),
-                'start_row': start_row,
-                'end_row': min(end_row, len(df)),
-                'column_truncated': column_truncated,
-                'data_types': {col: str(dtype) for col, dtype in df.dtypes.items()},
-                'null_counts': {col: int(df[col].isnull().sum()) for col in df.columns},
-                'memory_usage': df.memory_usage(deep=True).sum()
+                "total_rows": len(df),
+                "total_columns": len(df.columns),
+                "displayed_rows": len(df_subset),
+                "displayed_columns": len(df_subset.columns),
+                "start_row": start_row,
+                "end_row": min(end_row, len(df)),
+                "column_truncated": column_truncated,
+                "data_types": {col: str(dtype) for col, dtype in df.dtypes.items()},
+                "null_counts": {col: int(df[col].isnull().sum()) for col in df.columns},
+                "memory_usage": int(df.memory_usage(deep=True).sum()),
             }
-            
+
             # 准备输出数据
             output_data = {
-                'table_data': table_data,
-                'statistics': stats,
-                'table_info': {
-                    'type': 'table_view',
-                    'total_rows': len(df),
-                    'total_columns': len(df.columns),
-                    'displayed_rows': len(df_subset),
-                    'displayed_columns': len(df_subset.columns),
-                    'show_index': show_index,
-                    'column_truncated': column_truncated,
-                    'create_time': datetime.now().isoformat()
-                }
+                "table_data": table_data,
+                "statistics": stats,
+                "view_info": {
+                    "type": "table_view",
+                    "total_rows": len(df),
+                    "total_columns": len(df.columns),
+                    "displayed_rows": len(df_subset),
+                    "displayed_columns": len(df_subset.columns),
+                    "show_index": show_index,
+                    "column_truncated": column_truncated,
+                    "create_time": datetime.now().isoformat(),
+                },
             }
-            
+
+            # 确保所有数据都可以JSON序列化
+            output_data = ensure_json_serializable(output_data)
+
             # 保存输出数据
             saved_output = self.save_outputs(output_data)
-            
-            return True, f"表格展示创建成功: {len(df_subset)}行 x {len(df_subset.columns)}列", saved_output
-            
+
+            return (
+                True,
+                f"表格展示创建成功: {len(df_subset)}行 x {len(df_subset.columns)}列",
+                saved_output,
+            )
+
         except Exception as e:
             error_msg = f"表格展示创建失败: {str(e)}"
             self.log(error_msg, "error")

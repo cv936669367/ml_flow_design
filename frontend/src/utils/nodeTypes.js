@@ -1,7 +1,7 @@
 /*
  * @Author: H_x
  * @Date: 2025-09-03 13:14:44
- * @LastEditTime: 2025-09-19 11:22:10
+ * @LastEditTime: 2025-09-19 15:46:09
  * @LastEditors: H_x
  * @Description: 
  * @FilePath: /ai_flow_design/frontend/src/utils/nodeTypes.js
@@ -822,20 +822,18 @@ export const VISUALIZATION_NODES = [
     description: "以表格形式展示数据",
     inputs: [{ name: "data", label: "输入数据", type: "dataframe" }],
     outputs: [
-      { name: "table_data", label: "表格数据", type: "object" },
-      { name: "statistics", label: "统计信息", type: "object" }
     ],
     config: {
-      start_row: { 
-        type: "number", 
-        label: "起始行", 
+      start_row: {
+        type: "number",
+        label: "起始行",
         default: 1,
         min: 1,
         description: "显示数据的起始行号（从1开始）"
       },
-      end_row: { 
-        type: "number", 
-        label: "结束行", 
+      end_row: {
+        type: "number",
+        label: "结束行",
         default: 50,
         min: 1,
         description: "显示数据的结束行号"
@@ -1138,7 +1136,7 @@ export const EVALUATION_NODES = [
       { name: "y_true", label: "真实值", type: "dataframe" },
       { name: "y_pred", label: "预测值", type: "dataframe" }
     ],
-    outputs: [{ name: "metrics", label: "评估指标", type: "object" }],
+    outputs: [{ name: "metrics", label: "评估指标", type: "dataframe" }],
     config: {
       task_type: {
         type: "select",
@@ -1183,7 +1181,6 @@ export const EVALUATION_NODES = [
     ],
     outputs: [
       { name: "matrix", label: "混淆矩阵", type: "dataframe" },
-      { name: "visualization", label: "可视化", type: "object" }
     ],
     config: {
       normalize: {

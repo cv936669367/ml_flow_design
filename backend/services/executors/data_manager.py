@@ -263,8 +263,17 @@ class DataManager:
         elif model_format == "torch":
             object_name = f"{self.execution_id}/{data_name}_{timestamp}.pth"
             return self._save_torch_model(model, object_name, data_name, timestamp)
+        elif model_format == "xgboost":
+            object_name = f"{self.execution_id}/{data_name}_{timestamp}.xgb"
+            return self._save_xgboost_model(model, object_name, data_name, timestamp)
+        elif model_format == "lightgbm":
+            object_name = f"{self.execution_id}/{data_name}_{timestamp}.lgb"
+            return self._save_lightgbm_model(model, object_name, data_name, timestamp)
+        elif model_format == "statsmodels":
+            object_name = f"{self.execution_id}/{data_name}_{timestamp}.pkl"
+            return self._save_statsmodels_model(model, object_name, data_name, timestamp)
         else:
-            # 默认使用pickle保存
+            # 默认使用pickle保存（sklearn等）
             object_name = f"{self.execution_id}/{data_name}_{timestamp}.pkl"
             return self._save_sklearn_model(model, object_name, data_name, timestamp)
 
@@ -319,6 +328,12 @@ class DataManager:
             return self._load_tensorflow_model(data_stream)
         elif model_format == "torch":
             return self._load_torch_model(data_stream)
+        elif model_format == "xgboost":
+            return self._load_xgboost_model(data_stream)
+        elif model_format == "lightgbm":
+            return self._load_lightgbm_model(data_stream)
+        elif model_format == "statsmodels":
+            return self._load_statsmodels_model(data_stream)
         else:
             return self._load_pickle_object(data_stream)
 
@@ -348,6 +363,18 @@ class DataManager:
         if hasattr(obj, "state_dict") and hasattr(obj, "parameters"):
             return True
 
+        # 检查XGBoost模型
+        if hasattr(obj, "__class__") and "xgboost" in str(type(obj)):
+            return True
+
+        # 检查LightGBM模型
+        if hasattr(obj, "__class__") and "lightgbm" in str(type(obj)):
+            return True
+
+        # 检查statsmodels模型（如SARIMA）
+        if hasattr(obj, "__class__") and "statsmodels" in str(type(obj)):
+            return True
+
         return False
 
     def _detect_model_format(self, model: Any) -> str:
@@ -360,6 +387,12 @@ class DataManager:
             return "tensorflow"
         elif "torch" in model_type or "pytorch" in model_type:
             return "torch"
+        elif "xgboost" in model_type:
+            return "xgboost"
+        elif "lightgbm" in model_type:
+            return "lightgbm"
+        elif "statsmodels" in model_type:
+            return "statsmodels"
         else:
             return "sklearn"
 
@@ -483,3 +516,136 @@ class DataManager:
             return torch.load(data_stream)
         except:
             return pickle.load(data_stream)
+
+    def _save_xgboost_model(
+        self, model: Any, object_name: str, data_name: str, timestamp: str
+    ) -> Dict[str, Any]:
+        """
+        保存XGBoost模型
+        """
+        buffer = io.BytesIO()
+
+        try:
+            # XGBoost模型可以使用save_model方法
+            model.save_model(buffer)
+        except:
+            # 如果失败，使用pickle
+            pickle.dump(model, buffer)
+
+        buffer.seek(0)
+
+        self.minio_service.upload_file(
+            file_data=buffer.getvalue(),
+            bucket_name=self.bucket_name,
+            object_name=object_name,
+            content_type="application/octet-stream",
+        )
+
+        return {
+            "bucket": self.bucket_name,
+            "object_name": object_name,
+            "file_name": f"{data_name}_{timestamp}.xgb",
+            "data_type": "model",
+            "model_format": "xgboost",
+            "model_type": str(type(model)),
+            "size_bytes": len(buffer.getvalue()),
+            "created_at": datetime.now().isoformat(),
+        }
+
+    def _save_lightgbm_model(
+        self, model: Any, object_name: str, data_name: str, timestamp: str
+    ) -> Dict[str, Any]:
+        """
+        保存LightGBM模型
+        """
+        buffer = io.BytesIO()
+
+        try:
+            # LightGBM模型可以使用save_model方法
+            import lightgbm as lgb
+            model.save_model(buffer)
+        except:
+            # 如果失败，使用pickle
+            pickle.dump(model, buffer)
+
+        buffer.seek(0)
+
+        self.minio_service.upload_file(
+            file_data=buffer.getvalue(),
+            bucket_name=self.bucket_name,
+            object_name=object_name,
+            content_type="application/octet-stream",
+        )
+
+        return {
+            "bucket": self.bucket_name,
+            "object_name": object_name,
+            "file_name": f"{data_name}_{timestamp}.lgb",
+            "data_type": "model",
+            "model_format": "lightgbm",
+            "model_type": str(type(model)),
+            "size_bytes": len(buffer.getvalue()),
+            "created_at": datetime.now().isoformat(),
+        }
+
+    def _save_statsmodels_model(
+        self, model: Any, object_name: str, data_name: str, timestamp: str
+    ) -> Dict[str, Any]:
+        """
+        保存statsmodels模型
+        """
+        buffer = io.BytesIO()
+        pickle.dump(model, buffer)
+        buffer.seek(0)
+
+        self.minio_service.upload_file(
+            file_data=buffer.getvalue(),
+            bucket_name=self.bucket_name,
+            object_name=object_name,
+            content_type="application/octet-stream",
+        )
+
+        return {
+            "bucket": self.bucket_name,
+            "object_name": object_name,
+            "file_name": f"{data_name}_{timestamp}.pkl",
+            "data_type": "model",
+            "model_format": "statsmodels",
+            "model_type": str(type(model)),
+            "size_bytes": len(buffer.getvalue()),
+            "created_at": datetime.now().isoformat(),
+        }
+
+    def _load_xgboost_model(self, data_stream: io.BytesIO) -> Any:
+        """
+        加载XGBoost模型
+        """
+        try:
+            import xgboost as xgb
+            # 尝试使用XGBoost的load_model方法
+            model = xgb.Booster()
+            model.load_model(data_stream)
+            return model
+        except:
+            # 如果失败，使用pickle
+            data_stream.seek(0)
+            return pickle.load(data_stream)
+
+    def _load_lightgbm_model(self, data_stream: io.BytesIO) -> Any:
+        """
+        加载LightGBM模型
+        """
+        try:
+            import lightgbm as lgb
+            # 尝试使用LightGBM的Booster方法
+            return lgb.Booster(model_str=data_stream.read().decode())
+        except:
+            # 如果失败，使用pickle
+            data_stream.seek(0)
+            return pickle.load(data_stream)
+
+    def _load_statsmodels_model(self, data_stream: io.BytesIO) -> Any:
+        """
+        加载statsmodels模型
+        """
+        return pickle.load(data_stream)

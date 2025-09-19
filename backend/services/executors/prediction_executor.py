@@ -70,53 +70,7 @@ class PredictionExecutor(BaseNodeExecutor):
                 execution_id=execution_id,
             )
 
-    def _deserialize_model(self, model_data):
-        """
-        反序列化模型数据
 
-        Args:
-            model_data: 序列化的模型数据
-
-        Returns:
-            反序列化后的模型对象
-        """
-        try:
-            # 如果已经是模型对象，直接返回
-            if hasattr(model_data, "predict"):
-                return model_data
-
-            # 如果是字典格式的序列化数据
-            if isinstance(model_data, dict):
-                # 兼容不同的键名格式
-                serialization_method = model_data.get(
-                    "serialization_method"
-                ) or model_data.get("type")
-
-                if serialization_method == "pickle_base64":
-                    # 从base64字符串反序列化，兼容不同的数据键名
-                    model_b64 = model_data.get("model_data") or model_data.get("data")
-                    if model_b64:
-                        model_bytes = base64.b64decode(model_b64.encode("utf-8"))
-                        model = pickle.loads(model_bytes)
-                        self.log(
-                            f"成功反序列化模型: {model_data.get('model_type', 'Unknown')}"
-                        )
-                        return model
-                    else:
-                        raise ValueError("模型数据为空")
-                elif serialization_method == "failed":
-                    raise ValueError(
-                        f"模型序列化失败: {model_data.get('error', 'Unknown error')}"
-                    )
-                else:
-                    raise ValueError(f"不支持的序列化方法: {serialization_method}")
-
-            # 如果是其他格式，尝试直接返回
-            return model_data
-
-        except Exception as e:
-            self.log(f"模型反序列化失败: {str(e)}", "error")
-            raise ValueError(f"模型反序列化失败: {str(e)}")
 
     def execute(self, input_data: Dict[str, Any]) -> Tuple[bool, str, Dict[str, Any]]:
         """
@@ -228,8 +182,15 @@ class PredictionExecutor(BaseNodeExecutor):
             except Exception as e:
                 return False, f"数据清洗失败: {str(e)}", {}
 
-            # 反序列化模型
-            model = self._deserialize_model(model_data)
+            # 从MinIO加载模型
+            if isinstance(model_data, dict) and "object_name" in model_data and "bucket_name" in model_data:
+                # 使用DataManager直接从MinIO加载模型
+                self.log(f"从MinIO加载模型: {model_data['object_name']}")
+                model = self.data_manager.load_data(model_data)
+                self.log(f"成功从MinIO加载模型: {type(model).__name__}")
+            else:
+                # 如果已经是模型对象，直接使用
+                model = model_data
 
             # 获取配置参数
             output_column = self.get_config_value("output_column", "prediction")
@@ -299,7 +260,7 @@ class PredictionExecutor(BaseNodeExecutor):
             print(result_df, "result_dfresult_dfresult_dfresult_dfresult_df")
             # 准备输出数据
             output_data = {
-                "predictions": result_df,
+                "pred_data": result_df,  # 添加pred_data端口以匹配连线配置
                 "prediction_info": {
                     "n_samples": X_cleaned.shape[0],
                     "n_features": X_cleaned.shape[1],

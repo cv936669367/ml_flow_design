@@ -55,6 +55,7 @@ except ImportError:
 warnings.filterwarnings("ignore")
 
 from .base_executor import BaseNodeExecutor
+from .data_manager import DataManager
 
 logger = logging.getLogger(__name__)
 
@@ -72,26 +73,19 @@ class MachineLearningExecutor(BaseNodeExecutor):
     - cross_validation: 交叉验证
     """
 
-    def _serialize_model(self, model):
-        """将模型序列化为可JSON序列化的格式"""
+    def _save_model_to_minio(self, model, model_name: str = "model"):
+        """将模型保存到MinIO存储"""
         try:
-            import base64
-
-            # 使用pickle序列化模型，然后转换为base64字符串
-            model_bytes = pickle.dumps(model)
-            model_b64 = base64.b64encode(model_bytes).decode("utf-8")
-            return {
-                "model_type": type(model).__name__,
-                "model_data": model_b64,
-                "serialization_method": "pickle_base64",
-            }
+            # 使用DataManager保存模型到MinIO
+            minio_ref = self.data_manager.save_data(model, model_name)
+            self.log(f"模型已保存到MinIO: {minio_ref['object_name']}")
+            return minio_ref
         except Exception as e:
-            self.log(f"模型序列化失败: {str(e)}", level="warning")
+            self.log(f"模型保存到MinIO失败: {str(e)}", level="error")
             return {
-                "model_type": type(model).__name__,
-                "model_data": None,
-                "serialization_method": "failed",
                 "error": str(e),
+                "model_type": type(model).__name__,
+                "save_method": "minio_failed",
             }
 
     def _validate_and_clean_data(self, X, y=None):
@@ -299,7 +293,7 @@ class MachineLearningExecutor(BaseNodeExecutor):
                 feature_importance = model.feature_importances_
 
                 output_data = {
-                    "model": self._serialize_model(model),
+                    "model": self._save_model_to_minio(model, "random_forest_model"),
                     "feature_importance": feature_importance.tolist(),
                     "model_info": {
                         "model_type": "RandomForest",
@@ -311,7 +305,9 @@ class MachineLearningExecutor(BaseNodeExecutor):
                     },
                 }
 
-                return True, "随机森林模型训练完成", output_data
+                # 保存输出数据
+                saved_output = self.save_outputs(output_data)
+                return True, "随机森林模型训练完成", saved_output
             else:
                 return False, "缺少目标变量y", {}
 
@@ -365,7 +361,7 @@ class MachineLearningExecutor(BaseNodeExecutor):
                 feature_importance = model.feature_importances_
 
                 output_data = {
-                    "model": self._serialize_model(model),
+                    "model": self._save_model_to_minio(model, "decision_tree_model"),
                     "feature_importance": feature_importance.tolist(),
                     "model_info": {
                         "model_type": "DecisionTree",
@@ -377,7 +373,9 @@ class MachineLearningExecutor(BaseNodeExecutor):
                     },
                 }
 
-                return True, "决策树模型训练完成", output_data
+                # 保存输出数据
+                saved_output = self.save_outputs(output_data)
+                return True, "决策树模型训练完成", saved_output
             else:
                 return False, "缺少目标变量y", {}
 
@@ -414,7 +412,7 @@ class MachineLearningExecutor(BaseNodeExecutor):
 
             output_data = {
                 "X_transformed": X_transformed,
-                "model": self._serialize_model(pca),
+                "model": self._save_model_to_minio(pca, "pca_model"),
                 "explained_variance_ratio": pca.explained_variance_ratio_.tolist(),
                 "cumulative_variance_ratio": np.cumsum(
                     pca.explained_variance_ratio_
@@ -429,7 +427,9 @@ class MachineLearningExecutor(BaseNodeExecutor):
                 },
             }
 
-            return True, "PCA降维完成", output_data
+            # 保存输出数据
+            saved_output = self.save_outputs(output_data)
+            return True, "PCA降维完成", saved_output
 
         except Exception as e:
             self.log(f"PCA执行失败: {str(e)}", level="error")
@@ -469,7 +469,7 @@ class MachineLearningExecutor(BaseNodeExecutor):
             self.log(f"PLS回归完成，提取{n_components}个成分")
 
             output_data = {
-                "model": self._serialize_model(pls),
+                "model": self._save_model_to_minio(pls, "pls_model"),
                 "X_transformed": X_transformed,
                 "pls_info": {
                     "n_components": n_components,
@@ -478,7 +478,9 @@ class MachineLearningExecutor(BaseNodeExecutor):
                 },
             }
 
-            return True, "PLS回归完成", output_data
+            # 保存输出数据
+            saved_output = self.save_outputs(output_data)
+            return True, "PLS回归完成", saved_output
 
         except Exception as e:
             self.log(f"PLS执行失败: {str(e)}", level="error")
@@ -515,7 +517,7 @@ class MachineLearningExecutor(BaseNodeExecutor):
                 self.log(f"SARIMA模型拟合完成，预测{forecast_steps}步")
 
                 output_data = {
-                    "model": self._serialize_model(fitted_model),
+                    "model": self._save_model_to_minio(fitted_model, "sarima_model"),
                     "forecast": forecast.tolist(),
                     "aic": float(fitted_model.aic),
                     "bic": float(fitted_model.bic),
@@ -527,7 +529,9 @@ class MachineLearningExecutor(BaseNodeExecutor):
                     },
                 }
 
-                return True, "SARIMA模型拟合完成", output_data
+                # 保存输出数据
+                saved_output = self.save_outputs(output_data)
+                return True, "SARIMA模型拟合完成", saved_output
 
             except ImportError:
                 return False, "SARIMA需要安装statsmodels库", {}
@@ -593,7 +597,7 @@ class MachineLearningExecutor(BaseNodeExecutor):
                 feature_importance = model.feature_importances_
 
                 output_data = {
-                    "model": self._serialize_model(model),
+                    "model": self._save_model_to_minio(model, "xgboost_model"),
                     "feature_importance": feature_importance.tolist(),
                     "model_info": {
                         "model_type": "XGBoost",
@@ -607,7 +611,9 @@ class MachineLearningExecutor(BaseNodeExecutor):
                     },
                 }
 
-                return True, "XGBoost模型训练完成", output_data
+                # 保存输出数据
+                saved_output = self.save_outputs(output_data)
+                return True, "XGBoost模型训练完成", saved_output
             else:
                 return False, "缺少目标变量y", {}
 
@@ -675,7 +681,7 @@ class MachineLearningExecutor(BaseNodeExecutor):
                 feature_importance = model.feature_importances_
 
                 output_data = {
-                    "model": self._serialize_model(model),
+                    "model": self._save_model_to_minio(model, "lightgbm_model"),
                     "feature_importance": feature_importance.tolist(),
                     "model_info": {
                         "model_type": "LightGBM",
@@ -690,7 +696,9 @@ class MachineLearningExecutor(BaseNodeExecutor):
                     },
                 }
 
-                return True, "LightGBM模型训练完成", output_data
+                # 保存输出数据
+                saved_output = self.save_outputs(output_data)
+                return True, "LightGBM模型训练完成", saved_output
             else:
                 return False, "缺少目标变量y", {}
 

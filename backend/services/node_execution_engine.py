@@ -68,6 +68,7 @@ class NodeExecutionEngine:
             'correlation_matrix': VisualizationExecutor,
             'distribution_plot': VisualizationExecutor,
             'pair_plot': VisualizationExecutor,
+            'table_view': VisualizationExecutor,  # 表格展示
             'data_visualization': VisualizationExecutor,  # 兼容旧版本
             
             # 预测类型
