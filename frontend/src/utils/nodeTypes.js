@@ -1,7 +1,7 @@
 /*
  * @Author: H_x
  * @Date: 2025-09-03 13:14:44
- * @LastEditTime: 2025-09-18 17:00:05
+ * @LastEditTime: 2025-09-19 11:22:10
  * @LastEditors: H_x
  * @Description: 
  * @FilePath: /ai_flow_design/frontend/src/utils/nodeTypes.js
@@ -329,7 +329,9 @@ export const DATA_PROCESS_NODES = [
     description: "分离特征数据和目标数据",
     inputs: [{ name: "data", label: "输入数据", type: "dataframe" }, { name: "columns", label: "处理列", type: "dataframe" }],
     outputs: [
-      { name: "x_data", label: "特征数据(X)", type: "dataframe" },
+      { name: "X_columns", label: "特征数据(X)", type: "array" },
+      { name: "X_data", label: "特征数据(X)", type: "dataframe" },
+      { name: "y_columns", label: "特征数据(X)", type: "array" },
       { name: "y_data", label: "目标数据(Y)", type: "dataframe" },
     ],
     config: {
@@ -491,7 +493,7 @@ export const MODEL_NODES = [
     category: NODE_CATEGORIES.MODEL,
     color: "#722ed1",
     description: "无监督降维算法，只需要特征数据X",
-    inputs: [{ name: "x_data", label: "特征数据(X)", type: "dataframe" }],
+    inputs: [{ name: "X", label: "特征数据(X)", type: "dataframe" }],
     outputs: [
       { name: "data", label: "降维数据", type: "dataframe" },
       { name: "model", label: "PCA模型", type: "model" },
@@ -516,8 +518,8 @@ export const MODEL_NODES = [
     color: "#722ed1",
     description: "监督学习算法，需要特征数据X和目标数据y",
     inputs: [
-      { name: "x_data", label: "特征数据(X)", type: "dataframe" },
-      { name: "y_data", label: "目标数据(y)", type: "dataframe" }
+      { name: "X", label: "特征数据(X)", type: "dataframe" },
+      { name: "y", label: "目标数据(y)", type: "dataframe" }
     ],
     outputs: [{ name: "model", label: "PLS模型", type: "model" }],
     config: {
@@ -539,8 +541,8 @@ export const MODEL_NODES = [
     color: "#722ed1",
     description: "监督学习算法，需要特征数据X和目标数据y",
     inputs: [
-      { name: "x_data", label: "特征数据(X)", type: "dataframe" },
-      { name: "y_data", label: "目标数据(y)", type: "dataframe" }
+      { name: "X", label: "特征数据(X)", type: "dataframe" },
+      { name: "y", label: "目标数据(y)", type: "dataframe" }
     ],
     outputs: [{ name: "model", label: "决策树模型", type: "model" }],
     config: {
@@ -578,8 +580,8 @@ export const MODEL_NODES = [
     color: "#722ed1",
     description: "监督学习算法，需要特征数据X和目标数据y",
     inputs: [
-      { name: "x_data", label: "特征数据(X)", type: "dataframe" },
-      { name: "y_data", label: "目标数据(y)", type: "dataframe" }
+      { name: "X", label: "特征数据(X)", type: "dataframe" },
+      { name: "y", label: "目标数据(y)", type: "dataframe" }
     ],
     outputs: [{ name: "model", label: "随机森林模型", type: "model" }],
     config: {
@@ -627,6 +629,135 @@ export const MODEL_NODES = [
         label: "季节阶数(P,D,Q,s)",
         default: "(1,1,1,12)",
       },
+    },
+  },
+  {
+    type: "xgboost",
+    label: "XGBoost",
+    icon: "Thunderbolt",
+    category: NODE_CATEGORIES.MODEL,
+    color: "#722ed1",
+    description: "梯度提升决策树算法，需要特征数据X和目标数据y",
+    inputs: [
+      { name: "X", label: "特征数据(X)", type: "dataframe" },
+      { name: "y", label: "目标数据(y)", type: "dataframe" }
+    ],
+    outputs: [{ name: "model", label: "XGBoost模型", type: "model" }],
+    config: {
+      task_type: {
+        type: "select",
+        label: "任务类型",
+        options: [
+          { label: "回归", value: "regression" },
+          { label: "分类", value: "classification" },
+        ],
+        default: "regression",
+      },
+      n_estimators: {
+        type: "number",
+        label: "树的数量",
+        default: 100,
+        min: 1,
+        connectable: true,
+        acceptedTypes: ["number", "optimization_result"],
+      },
+      max_depth: {
+        type: "number",
+        label: "最大深度",
+        default: 6,
+        min: 1,
+        connectable: true,
+        acceptedTypes: ["number", "optimization_result"],
+      },
+      learning_rate: {
+        type: "number",
+        label: "学习率",
+        default: 0.3,
+        min: 0.01,
+        max: 1.0,
+        step: 0.01,
+        connectable: true,
+        acceptedTypes: ["number", "optimization_result"],
+      },
+      subsample: {
+        type: "number",
+        label: "子样本比例",
+        default: 1.0,
+        min: 0.1,
+        max: 1.0,
+        step: 0.1,
+        connectable: true,
+        acceptedTypes: ["number", "optimization_result"],
+      },
+      random_state: { type: "number", label: "随机种子", default: 42 },
+    },
+  },
+  {
+    type: "lightgbm",
+    label: "LightGBM",
+    icon: "Flash",
+    category: NODE_CATEGORIES.MODEL,
+    color: "#722ed1",
+    description: "轻量级梯度提升机算法，需要特征数据X和目标数据y",
+    inputs: [
+      { name: "X", label: "特征数据(X)", type: "dataframe" },
+      { name: "y", label: "目标数据(y)", type: "dataframe" }
+    ],
+    outputs: [{ name: "model", label: "LightGBM模型", type: "model" }],
+    config: {
+      task_type: {
+        type: "select",
+        label: "任务类型",
+        options: [
+          { label: "回归", value: "regression" },
+          { label: "分类", value: "classification" },
+        ],
+        default: "regression",
+      },
+      n_estimators: {
+        type: "number",
+        label: "树的数量",
+        default: 100,
+        min: 1,
+        connectable: true,
+        acceptedTypes: ["number", "optimization_result"],
+      },
+      max_depth: {
+        type: "number",
+        label: "最大深度",
+        default: -1,
+        connectable: true,
+        acceptedTypes: ["number", "optimization_result"],
+      },
+      learning_rate: {
+        type: "number",
+        label: "学习率",
+        default: 0.1,
+        min: 0.01,
+        max: 1.0,
+        step: 0.01,
+        connectable: true,
+        acceptedTypes: ["number", "optimization_result"],
+      },
+      num_leaves: {
+        type: "number",
+        label: "叶子节点数",
+        default: 31,
+        min: 2,
+        connectable: true,
+        acceptedTypes: ["number", "optimization_result"],
+      },
+      subsample: {
+        type: "number",
+        label: "子样本比例",
+        default: 1.0,
+        min: 0.1,
+        max: 1.0,
+        step: 0.1,
+        connectable: true,
+        acceptedTypes: ["number", "optimization_result"],
+      },
+      random_state: { type: "number", label: "随机种子", default: 42 },
     },
   },
 ];
@@ -689,11 +820,40 @@ export const VISUALIZATION_NODES = [
     category: NODE_CATEGORIES.VISUALIZATION,
     color: "#eb2f96",
     description: "以表格形式展示数据",
-    inputs: [{ name: "title", label: "标题", type: "dataframe" }, { name: "data", label: "输入数据", type: "dataframe" }],
-    outputs: [],
+    inputs: [{ name: "data", label: "输入数据", type: "dataframe" }],
+    outputs: [
+      { name: "table_data", label: "表格数据", type: "object" },
+      { name: "statistics", label: "统计信息", type: "object" }
+    ],
     config: {
-      max_rows: { type: "number", label: "最大显示行数", default: 100 },
-      columns: { type: "multiselect", label: "显示列" },
+      start_row: { 
+        type: "number", 
+        label: "起始行", 
+        default: 1,
+        min: 1,
+        description: "显示数据的起始行号（从1开始）"
+      },
+      end_row: { 
+        type: "number", 
+        label: "结束行", 
+        default: 50,
+        min: 1,
+        description: "显示数据的结束行号"
+      },
+      show_index: {
+        type: "boolean",
+        label: "显示索引",
+        default: true,
+        description: "是否显示DataFrame的索引列"
+      },
+      max_columns: {
+        type: "number",
+        label: "最大列数",
+        default: 20,
+        min: 1,
+        max: 50,
+        description: "限制显示的最大列数以优化性能"
+      }
     },
   },
   {
@@ -735,16 +895,12 @@ export const PREDICTION_NODES = [
     description: "使用模型进行数据预测",
     inputs: [
       { name: "model", label: "预测模型", type: "model" },
-      { name: "data", label: "输入数据", type: "dataframe" }
+      { name: "X_data", label: "输入数据", type: "dataframe" },
+      { name: "y_columns", label: "目标列名称", type: "array" },
+
     ],
-    outputs: [{ name: "predictions", label: "预测结果", type: "dataframe" }],
+    outputs: [{ name: "pred_data", label: "预测结果", type: "dataframe" }],
     config: {
-      output_column: {
-        type: "string",
-        label: "输出列名",
-        default: "prediction",
-        description: "预测结果的列名"
-      },
       include_probability: {
         type: "boolean",
         label: "包含概率",

@@ -423,7 +423,9 @@ const handleExecuteFlow = async () => {
       return;
     }
     const flowData = {
-      nodes: flowStore.nodes,
+      nodes: flowStore.nodes.map(i => {
+        return { ...i, executionData: null }
+      }),
       edges: flowStore.edges,
     };
     // 执行前保存

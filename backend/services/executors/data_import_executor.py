@@ -192,20 +192,30 @@ class DataImportExecutor(BaseNodeExecutor):
             df = df.dropna(how="all")  # 删除全空行
             df = df.dropna(axis=1, how="all")  # 删除全空列
             self.log(f"数据清理完成，最终数据形状: {df.shape}")
-
-            self.log(f"Excel文件读取成功: {df.shape[0]}行 × {df.shape[1]}列")
-            self.log(f"DataFrame列名: {list(df.columns)}")
-            self.log(f"DataFrame数据类型: {dict(df.dtypes)}")
+            df_converted = df.copy()
+            # 尝试转换为数值类型
+            for col in df.columns:
+                try:
+                    df_converted[col] = pd.to_numeric(df[col], errors="coerce")
+                except:
+                    pass
+            self.log(
+                f"Excel文件读取成功: {df_converted.shape[0]}行 × {df_converted.shape[1]}列"
+            )
+            self.log(f"DataFrame列名: {list(df_converted.columns)}")
+            self.log(f"DataFrame数据类型: {df_converted.dtypes}")
 
             # 准备输出数据
             self.log(f"准备输出数据...")
 
             output_data = {
-                "data": df,
+                "data": df_converted,
                 "columns": columns,  # 英文列名
                 "columnNames": column_names,  # 中文列名
-                "shape": list(df.shape),
-                "dtypes": {col: str(dtype) for col, dtype in df.dtypes.items()},
+                "shape": list(df_converted.shape),
+                "dtypes": {
+                    col: str(dtype) for col, dtype in df_converted.dtypes.items()
+                },
                 "source_info": {
                     "bucket": bucket,
                     "object_name": object_name,

@@ -173,6 +173,7 @@ class DataProcessingExecutor(BaseNodeExecutor):
 
             # 创建副本避免修改原数据
             result_df = df.copy()
+            print(result_df.dtypes, "result_df")
 
             # 根据方法进行数据补全
             if method == "mean":
@@ -199,7 +200,6 @@ class DataProcessingExecutor(BaseNodeExecutor):
             filled_count = missing_before - missing_after
 
             self.log(f"数据补全完成，填充了{filled_count}个缺失值")
-
             # 准备输出数据
             output_data = {
                 "data": result_df,
@@ -503,6 +503,13 @@ class DataProcessingExecutor(BaseNodeExecutor):
                 f"y_train({y_train.shape[0]}×{y_train.shape[1]}), "
                 f"y_test({y_test.shape[0]}×{y_test.shape[1]})"
             )
+            print(
+                X_train.dtypes,
+                X_test.dtypes,
+                y_train.dtypes,
+                y_test.dtypes,
+                "asdasdasdasdasdasdasasdasdasd",
+            )
 
             # 准备输出数据
             output_data = {
@@ -637,8 +644,10 @@ class DataProcessingExecutor(BaseNodeExecutor):
 
             # 准备输出数据
             output_data = {
-                "x_data": X,
+                "X_data": X,
                 "y_data": y,
+                "X_columns": feature_columns,
+                "y_columns": target_columns,
                 "split_info": {
                     "feature_columns": feature_columns,
                     "target_columns": target_columns,

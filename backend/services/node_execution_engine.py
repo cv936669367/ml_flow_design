@@ -49,11 +49,13 @@ class NodeExecutionEngine:
             'data_sampling': DataProcessingExecutor,
             
             # 机器学习类型
-            'model_training': MachineLearningExecutor,
-            'model_evaluation': MachineLearningExecutor,
-            'hyperparameter_tuning': MachineLearningExecutor,
-            'clustering': MachineLearningExecutor,
-            'cross_validation': MachineLearningExecutor,
+            'random_forest': MachineLearningExecutor,
+            'decision_tree': MachineLearningExecutor,
+            'pca': MachineLearningExecutor,
+            'pls': MachineLearningExecutor,
+            'sarima': MachineLearningExecutor,
+            'xgboost': MachineLearningExecutor,
+            'lightgbm': MachineLearningExecutor,
             
             # 可视化类型
             'bar_chart': VisualizationExecutor,
@@ -69,12 +71,8 @@ class NodeExecutionEngine:
             'data_visualization': VisualizationExecutor,  # 兼容旧版本
             
             # 预测类型
-            'model_prediction': PredictionExecutor,
-            'batch_prediction': PredictionExecutor,
-            'real_time_prediction': PredictionExecutor,
-            'prediction_analysis': PredictionExecutor,
-            'model_comparison': PredictionExecutor,
-            'ensemble_prediction': PredictionExecutor,
+            'predict_data': PredictionExecutor,
+            'field_transform': PredictionExecutor,
         }
     
     def execute_node(self, node_id: str, node_type: str, node_label: str, 

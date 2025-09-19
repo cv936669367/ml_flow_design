@@ -91,6 +91,8 @@ class VisualizationExecutor(BaseNodeExecutor):
                 return self._create_distribution_plot(prepared_input)
             elif self.node_type == 'pair_plot':
                 return self._create_pair_plot(prepared_input)
+            elif self.node_type == 'table_view':
+                return self._create_table_view(prepared_input)
             else:
                 return False, f"不支持的可视化类型: {self.node_type}", {}
                 
@@ -1011,5 +1013,136 @@ class VisualizationExecutor(BaseNodeExecutor):
             
         except Exception as e:
             error_msg = f"配对图创建失败: {str(e)}"
+            self.log(error_msg, "error")
+            return False, error_msg, {}
+    
+    def _create_table_view(self, input_data: Dict[str, Any]) -> Tuple[bool, str, Dict[str, Any]]:
+        """
+        创建表格展示
+        将DataFrame转换为前端可读的格式
+        """
+        try:
+            # 获取输入数据
+            df = input_data.get('data')
+            if df is None:
+                return False, "缺少输入数据", {}
+            
+            if not isinstance(df, pd.DataFrame):
+                return False, "输入数据必须是DataFrame", {}
+            
+            # 获取配置参数
+            start_row = int(self.get_config_value('start_row', 1))
+            end_row = int(self.get_config_value('end_row', 50))
+            show_index = bool(self.get_config_value('show_index', True))
+            max_columns = int(self.get_config_value('max_columns', 20))
+            
+            # 调整行索引（从1开始转换为从0开始）
+            start_idx = max(0, start_row - 1)
+            end_idx = min(len(df), end_row)
+            
+            # 截取数据
+            df_subset = df.iloc[start_idx:end_idx]
+            
+            # 限制列数以避免前端性能问题
+            if len(df.columns) > max_columns:
+                df_subset = df_subset.iloc[:, :max_columns]
+                column_truncated = True
+            else:
+                column_truncated = False
+            
+            self.log(f"创建表格展示: {len(df_subset)}行 x {len(df_subset.columns)}列")
+            
+            # 处理数据类型，确保JSON序列化兼容
+            def convert_value(val):
+                """转换值为JSON兼容格式"""
+                if pd.isna(val):
+                    return None
+                elif isinstance(val, (np.integer, int)):
+                    return int(val)
+                elif isinstance(val, (np.floating, float)):
+                    if np.isnan(val) or np.isinf(val):
+                        return None
+                    return float(val)
+                elif isinstance(val, (np.bool_, bool)):
+                    return bool(val)
+                elif isinstance(val, (pd.Timestamp, datetime)):
+                    return val.isoformat()
+                else:
+                    return str(val)
+            
+            # 转换为前端可读格式
+            table_data = {
+                'columns': [
+                    {
+                        'key': col,
+                        'title': str(col),
+                        'dataType': str(df[col].dtype),
+                        'nullable': bool(df[col].isnull().any())
+                    }
+                    for col in df_subset.columns
+                ],
+                'rows': []
+            }
+            
+            # 添加索引列（如果需要）
+            if show_index:
+                table_data['columns'].insert(0, {
+                    'key': '__index__',
+                    'title': 'Index',
+                    'dataType': 'index',
+                    'nullable': False
+                })
+            
+            # 转换行数据
+            for idx, (row_idx, row) in enumerate(df_subset.iterrows()):
+                row_data = {}
+                
+                # 添加索引
+                if show_index:
+                    row_data['__index__'] = convert_value(row_idx)
+                
+                # 添加列数据
+                for col in df_subset.columns:
+                    row_data[col] = convert_value(row[col])
+                
+                table_data['rows'].append(row_data)
+            
+            # 计算统计信息
+            stats = {
+                'total_rows': len(df),
+                'total_columns': len(df.columns),
+                'displayed_rows': len(df_subset),
+                'displayed_columns': len(df_subset.columns),
+                'start_row': start_row,
+                'end_row': min(end_row, len(df)),
+                'column_truncated': column_truncated,
+                'data_types': {col: str(dtype) for col, dtype in df.dtypes.items()},
+                'null_counts': {col: int(df[col].isnull().sum()) for col in df.columns},
+                'memory_usage': df.memory_usage(deep=True).sum()
+            }
+            
+            # 准备输出数据
+            output_data = {
+                'table_data': table_data,
+                'statistics': stats,
+                'table_info': {
+                    'type': 'table_view',
+                    'total_rows': len(df),
+                    'total_columns': len(df.columns),
+                    'displayed_rows': len(df_subset),
+                    'displayed_columns': len(df_subset.columns),
+                    'show_index': show_index,
+                    'column_truncated': column_truncated,
+                    'create_time': datetime.now().isoformat()
+                }
+            }
+            
+            # 保存输出数据
+            saved_output = self.save_outputs(output_data)
+            
+            return True, f"表格展示创建成功: {len(df_subset)}行 x {len(df_subset.columns)}列", saved_output
+            
+        except Exception as e:
+            error_msg = f"表格展示创建失败: {str(e)}"
             self.log(error_msg, "error")
             return False, error_msg, {}

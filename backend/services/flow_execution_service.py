@@ -975,6 +975,8 @@ class FlowExecutionService:
                 # 检查具体的输出端口（flow_data中的边结构可能不包含is_required字段）
                 from_port = edge.get("fromPort")
                 to_port = edge.get("toPort")
+                logger.debug(f"检查端口: {edge.get('from')}.{from_port} -> {node_id}.{to_port}")
+                logger.debug(f"源节点输出数据键: {list(source_output.keys())}")
                 if from_port and from_port not in source_output:
                     logger.debug(
                         f"节点 {node_id} 缺少必需输入: {to_port} (来自 {edge.get('from')}.{from_port})"
