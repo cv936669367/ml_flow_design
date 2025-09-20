@@ -114,22 +114,16 @@ const connectionState = reactive({
 
 // 数据类型到数字的映射（与demo保持一致）
 const dataTypeToNumber = {
-  MODEL: 0,
-  LATENT: 1,
-  INT: 2,
-  CLIP: 3,
-  CONTROL_NET: 4,
-  CONDITIONING: 5,
-  VAE: 6,
-  IMAGE: 7,
-  CONTEXT_OPTIONS: 8,
-  MOTION_LORA: 9,
+  dataframe: 0,
+  array: 1,
+  model: 2,
+
+  int: 2,
   string: 0,
   number: 2,
   boolean: 2,
-  array: 1,
+
   object: 0,
-  image: 7,
   text: 5,
   file: 7,
   any: 0,
@@ -771,20 +765,16 @@ const isDataTypeCompatible = (sourceType, targetType) => {
 
   // 定义类型兼容性规则
   const compatibilityRules = {
-    // dataframe 可以连接到任何接受数据的端口
-    dataframe: ["dataframe", "array", "data"],
-    // array 可以连接到 dataframe 和 array
-    array: ["array", "dataframe"],
+    // dataframe 
+    dataframe: ["dataframe"],
+    // array 可以连接到 array
+    array: ["array"],
     // model 只能连接到 model
     model: ["model"],
-    // optimization_result 可以连接到 number 和 optimization_result
-    optimization_result: ["optimization_result", "number"],
-    // number 可以连接到 number 和 optimization_result
-    number: ["number", "optimization_result"],
+    // number 可以连接到 number
+    number: ["number"],
     // string 只能连接到 string
-    string: ["string"],
-    // 通用数据类型
-    data: ["data", "dataframe", "array"],
+    string: ["string"]
   };
 
   const compatibleTypes = compatibilityRules[sourceType] || [sourceType];
@@ -846,7 +836,20 @@ defineExpose({
 });
 </script>
 <style>
+.relation-graph .rel-nodediv-for-webkit {
+  z-index: auto !important;
+}
+
+.relation-graph .rel-linediv-el-lines {
+  z-index: 50 !important;
+  pointer-events: none;
+}
+
 .relation-graph .rel-node-peel-checked {
+  z-index: 10001 !important;
+}
+
+.relation-graph .rel-node-peel-checked .c-model-io {
   z-index: 10001 !important;
 }
 </style>

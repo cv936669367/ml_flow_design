@@ -1,0 +1,250 @@
+<template>
+  <div class="table-container">
+    <div class="table-header">
+      <h3>{{ tableTitle }}</h3>
+      <div class="table-info">
+        <span>总行数: {{ viewInfo.total_rows }}</span>
+        <span>总列数: {{ viewInfo.total_columns }}</span>
+        <span>显示行数: {{ viewInfo.displayed_rows }}</span>
+      </div>
+    </div>
+
+    <div class="table-wrapper">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <!-- <th v-if="viewInfo.show_index" class="index-column">#</th> -->
+            <th v-for="column in tableData.columns" :key="column" class="data-column">
+              {{ column.key }}
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr v-for="(row, rowIndex) in tableData.rows" :key="rowIndex">
+            <!-- <td v-if="viewInfo.show_index" class="index-cell">{{ rowIndex + 1 }}</td> -->
+            <td v-for="(value, colIndex) in row" :key="colIndex" class="data-cell">
+              {{ formatCellValue(value) }}
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div v-if="statistics" class="statistics">
+      <h4>统计信息</h4>
+      <div class="stats-grid">
+        <div v-for="(stat, key) in statistics" :key="key" class="stat-item">
+          <span class="stat-label">{{ key }}:</span>
+          <el-tooltip :content="truncateText(`${formatStatValue(stat)}\n`, 100)" :disabled="!shouldShowTooltip(formatStatValue(stat))" placement="top" effect="dark">
+            <span class="stat-value">{{ truncateText(formatStatValue(stat)) }}</span>
+          </el-tooltip>
+        </div>
+      </div>
+    </div>
+  </div>
+</template>
+
+<script setup>
+import { computed } from 'vue'
+
+const props = defineProps({
+  executionData: {
+    type: Object,
+    default: () => ({})
+  }
+})
+
+// 表格数据
+const tableData = computed(() => {
+  return props.executionData?.table_data || { columns: [], data: [] }
+})
+
+// 视图信息
+const viewInfo = computed(() => {
+  return props.executionData?.view_info || {}
+})
+
+// 统计信息
+const statistics = computed(() => {
+  return props.executionData?.statistics || null
+})
+
+// 表格标题
+const tableTitle = computed(() => {
+  return `数据表格 (${viewInfo.value.displayed_rows}/${viewInfo.value.total_rows} 行)`
+})
+
+// 格式化单元格值
+const formatCellValue = (value) => {
+  if (value === null || value === undefined) {
+    return '-'
+  }
+  if (typeof value === 'number') {
+    return `${value}`
+    // return Number.isInteger(value) ? value.toString() : value.toFixed(3)
+  }
+  return String(value)
+}
+
+// 文本截断功能
+const truncateText = (text, maxLength = 15) => {
+  if (!text || typeof text !== 'string') return text;
+  return text.length > maxLength ? text.substring(0, maxLength) + '...' : text;
+};
+
+// 判断是否需要显示Tooltip
+const shouldShowTooltip = (text, maxLength = 15) => {
+  if (!text || typeof text !== 'string') return false;
+  return text.length > maxLength;
+};
+
+// 格式化统计值
+const formatStatValue = (stat) => {
+  if (typeof stat === 'object' && stat !== null) {
+    return JSON.stringify(stat)
+  }
+  if (typeof stat === 'number') {
+    return Number.isInteger(stat) ? stat.toString() : stat.toFixed(3)
+  }
+  return String(stat)
+}
+</script>
+
+<style scoped>
+.table-container {
+  background: #1a1a1a;
+  border-radius: 8px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
+  overflow: hidden;
+  margin: 16px 0;
+  max-width: 100%;
+  /* border: 1px solid #333; */
+}
+
+.table-header {
+  background: #2d2d2d;
+  padding: 16px;
+}
+
+.table-header h3 {
+  margin: 0 0 8px 0;
+  color: #ffffff;
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.table-info {
+  display: flex;
+  gap: 16px;
+  font-size: 12px;
+  color: #cccccc;
+}
+
+.table-wrapper {
+  overflow-x: auto;
+  max-height: 400px;
+  overflow-y: auto;
+  background: #1a1a1a;
+}
+
+.data-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+  background: #1a1a1a;
+}
+
+.data-table th {
+  background: #333333;
+  padding: 8px 12px;
+  text-align: left;
+  font-weight: 600;
+  color: #ffffff;
+  position: sticky;
+  top: 0;
+  z-index: 1;
+}
+
+.data-table td {
+  /* border: 1px solid #444; */
+  padding: 6px 12px;
+  color: #e0e0e0;
+  background: #1a1a1a;
+}
+
+.index-column {
+  width: 60px;
+  background: #2a2a2a !important;
+}
+
+.index-cell {
+  background: #222222;
+  font-weight: 500;
+  text-align: center;
+  color: #cccccc;
+}
+
+.data-column {
+  min-width: 100px;
+}
+
+.data-cell {
+  max-width: 200px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.data-table tbody tr:nth-child(even) {
+  background: #242424;
+}
+
+.data-table tbody tr:nth-child(even) td {
+  background: #242424;
+}
+
+.data-table tbody tr:hover {
+  background: #2a2a2a;
+}
+
+.data-table tbody tr:hover td {
+  background: #2a2a2a;
+  color: #ffffff;
+}
+
+.statistics {
+  padding: 16px;
+  border-top: 1px solid #444;
+  background: #2d2d2d;
+}
+
+.statistics h4 {
+  margin: 0 0 12px 0;
+  color: #ffffff;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.stats-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 8px;
+}
+
+.stat-item {
+  display: flex;
+  justify-content: space-between;
+  padding: 4px 0;
+  font-size: 12px;
+}
+
+.stat-label {
+  color: #cccccc;
+  font-weight: 500;
+}
+
+.stat-value {
+  color: #ffffff;
+  font-family: monospace;
+}
+</style>

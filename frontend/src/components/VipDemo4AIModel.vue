@@ -11,9 +11,9 @@
                 <!-- 表格图标 - 当有表格数据时显示 -->
                 <div v-if="shouldShowTable" class="table-icon" @click="toggleTableCard"
                     :class="{ active: showTableCard }">
-                    <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor">
-                        <path d="M3 3h18v18H3V3zm2 2v14h14V5H5zm2 2h10v2H7V7zm0 4h10v2H7v-2zm0 4h10v2H7v-2z" />
-                    </svg>
+                    <el-icon :size="16">
+                        <Grid />
+                    </el-icon>
                 </div>
             </div>
             <div class="c-model-io">
@@ -22,7 +22,6 @@
                         <div :id="`I_${node.id}-${input.name}`" class="node-port input-port" :data-node="node.id"
                             :data-port="input.name" :data-port-type="input.type">
                             <i class="el-icon-info" :class="getPortDotClass(input.name, 'input')"
-                                @mousedown="handlePortMouseDown($event, node, input, 'input')"
                                 :style="{ color: dataTypeColorMap[input.type] || dataTypeColorMap.default }" />
                             {{ input.name }}:{{ input.typeName }}
                         </div>
@@ -78,16 +77,12 @@
 
         <!-- 表格卡片 - 显示在节点右侧 -->
         <div v-if="shouldShowTable && showTableCard" class="table-card"
-            :style="{ width: tableCardWidth + 'px', height: tableCardHeight + 'px' }"
-            @wheel.stop
-            @scroll.stop>
+            :style="{ width: tableCardWidth + 'px', height: tableCardHeight + 'px' }" @wheel.stop @scroll.stop>
             <div class="table-card-header">
                 <span>数据表格</span>
                 <button class="close-btn" @click="toggleTableCard">×</button>
             </div>
-            <div class="table-card-content" 
-                @wheel.stop
-                @scroll.stop>
+            <div class="table-card-content" @wheel.stop @scroll.stop>
                 <ChartsIndex :execution-data="node.executionData?.output" />
             </div>
             <!-- 拖拽调整大小手柄 -->
@@ -109,6 +104,7 @@ import { useFlowStore } from '@/stores/flowStore';
 import websocket from '@/utils/websocket';
 import NodeStatusPanel from './NodeStatusPanel.vue';
 import ChartsIndex from './charts/index.vue';
+import { Grid } from '@element-plus/icons-vue';
 
 const { node, dataTypeColorMap } = defineProps<{
     node: RGNode,
@@ -143,9 +139,8 @@ const shouldShowTable = computed(() => {
     }
 
     const output = executionData.output;
-    return output.table_data &&
-        output.view_info &&
-        output.view_info.type === 'table_view';
+    return output.view_info &&
+        ['table_view', 'relationship_heatmap'].includes(output.view_info.type);
 });
 
 // 检查端口是否有连线
@@ -337,19 +332,47 @@ const shouldShowTooltip = (text: string, maxLength: number = 15) => {
             top: 50%;
             transform: translateY(-50%);
             cursor: pointer;
-            padding: 2px;
-            border-radius: 3px;
-            transition: all 0.2s ease;
-            color: #888;
+            padding: 8px;
+            border-radius: 8px;
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+            color: #d1d5db;
+            background: linear-gradient(135deg, rgba(255, 255, 255, 0.08), rgba(255, 255, 255, 0.02));
+            border: 1px solid rgba(255, 255, 255, 0.12);
+            backdrop-filter: blur(10px);
+            display: flex;
+            align-items: center;
+            justify-content: center;
 
             &:hover {
-                background-color: rgba(255, 255, 255, 0.1);
-                color: #fff;
+                background: linear-gradient(135deg, rgba(59, 130, 246, 0.15), rgba(59, 130, 246, 0.05));
+                color: #93c5fd;
+                border-color: rgba(59, 130, 246, 0.4);
+                transform: translateY(-50%) scale(1.08);
+                box-shadow:
+                    0 4px 12px rgba(59, 130, 246, 0.25),
+                    0 0 0 1px rgba(59, 130, 246, 0.1);
             }
 
             &.active {
-                background-color: rgba(59, 130, 246, 0.3);
-                color: #3b82f6;
+                background: linear-gradient(135deg, rgba(34, 197, 94, 0.2), rgba(34, 197, 94, 0.1));
+                color: #4ade80;
+                border-color: rgba(34, 197, 94, 0.5);
+                box-shadow:
+                    0 0 0 2px rgba(34, 197, 94, 0.3),
+                    0 4px 12px rgba(34, 197, 94, 0.2);
+                transform: translateY(-50%) scale(1.05);
+            }
+
+            .el-icon {
+                transition: transform 0.2s ease;
+            }
+
+            &:hover .el-icon {
+                transform: rotate(5deg);
+            }
+
+            &.active .el-icon {
+                transform: rotate(0deg) scale(1.1);
             }
         }
     }
@@ -357,11 +380,17 @@ const shouldShowTooltip = (text: string, maxLength: number = 15) => {
     .c-col-left {
         width: 50%;
         text-align: left;
+        display: flex;
+        flex-direction: column;
+        align-items: flex-start;
     }
 
     .c-col-right {
         width: 50%;
         text-align: right;
+        display: flex;
+        flex-direction: column;
+        align-items: flex-end;
 
         .truncated-text {
             overflow: hidden;
@@ -376,6 +405,35 @@ const shouldShowTooltip = (text: string, maxLength: number = 15) => {
         padding-left: 10px;
         padding-right: 10px;
         line-height: 20px;
+        position: relative;
+        z-index: 9998;
+
+        /* 端口容器额外保护 */
+        .c-col-left,
+        .c-col-right {
+            position: relative !important;
+            z-index: 9999 !important;
+        }
+
+        /* 输入输出端口区域 */
+        .input-port,
+        .output-port {
+            position: relative !important;
+            z-index: 10000 !important;
+            display: flex !important;
+            align-items: center !important;
+            gap: 4px !important;
+        }
+
+        /* 输入端口左对齐 */
+        .input-port {
+            justify-content: flex-start !important;
+        }
+
+        /* 输出端口右对齐 */
+        .output-port {
+            justify-content: flex-end !important;
+        }
 
         .node-port {
             cursor: pointer;
@@ -384,6 +442,48 @@ const shouldShowTooltip = (text: string, maxLength: number = 15) => {
             -webkit-user-select: none;
             -moz-user-select: none;
             -ms-user-select: none;
+            position: relative;
+            z-index: 9999 !important;
+        }
+
+        .node-port .c-dot {
+            position: relative;
+            z-index: 10000 !important;
+            pointer-events: auto !important;
+        }
+
+        .node-port .c-dot::after {
+            content: '';
+            position: absolute;
+            top: -12px;
+            left: -12px;
+            right: -12px;
+            bottom: -12px;
+            z-index: 10001 !important;
+            pointer-events: auto !important;
+            background: transparent;
+        }
+
+        /* 确保端口图标始终在连接线之上 */
+        .node-port i {
+            position: relative !important;
+            z-index: 10002 !important;
+            pointer-events: auto !important;
+            display: inline-flex !important;
+            align-items: center !important;
+            justify-content: center !important;
+            vertical-align: middle !important;
+            padding: 6px;
+            border-radius: 50%;
+            transition: all 0.2s ease;
+            background: rgba(0, 0, 0, 0.1);
+        }
+
+        .node-port i:hover {
+            transform: scale(1.3) !important;
+            box-shadow: 0 0 12px rgba(0, 0, 0, 0.5) !important;
+            background-color: rgba(255, 255, 255, 0.95) !important;
+            z-index: 10003 !important;
         }
     }
 
@@ -498,62 +598,62 @@ const shouldShowTooltip = (text: string, maxLength: number = 15) => {
     }
 }
 
-    // 拖拽手柄样式
-    .resize-handles {
-        position: absolute;
-        top: 0;
-        left: 0;
-        right: 0;
-        bottom: 0;
-        pointer-events: none;
+// 拖拽手柄样式
+.resize-handles {
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    pointer-events: none;
+}
+
+.resize-handle {
+    position: absolute;
+    pointer-events: auto;
+    background: rgba(59, 130, 246, 0.6);
+    border: 1px solid #3b82f6;
+    border-radius: 2px;
+    opacity: 0;
+    transition: opacity 0.2s ease;
+}
+
+// 拖拽手柄样式
+.resize-right {
+    top: 50%;
+    right: -4px;
+    width: 8px;
+    height: 20px;
+    transform: translateY(-50%);
+    cursor: ew-resize;
+}
+
+.resize-bottom {
+    bottom: -4px;
+    left: 50%;
+    width: 20px;
+    height: 8px;
+    transform: translateX(-50%);
+    cursor: ns-resize;
+}
+
+.resize-corner {
+    bottom: -4px;
+    right: -4px;
+    width: 12px;
+    height: 12px;
+    cursor: nw-resize;
+    border-radius: 50%;
+}
+
+// 旋转动画
+@keyframes rotate {
+    from {
+        transform: rotate(0deg);
     }
 
-    .resize-handle {
-        position: absolute;
-        pointer-events: auto;
-        background: rgba(59, 130, 246, 0.6);
-        border: 1px solid #3b82f6;
-        border-radius: 2px;
-        opacity: 0;
-        transition: opacity 0.2s ease;
+    to {
+        transform: rotate(360deg);
     }
-
-    // 拖拽手柄样式
-    .resize-right {
-        top: 50%;
-        right: -4px;
-        width: 8px;
-        height: 20px;
-        transform: translateY(-50%);
-        cursor: ew-resize;
-    }
-
-    .resize-bottom {
-        bottom: -4px;
-        left: 50%;
-        width: 20px;
-        height: 8px;
-        transform: translateX(-50%);
-        cursor: ns-resize;
-    }
-
-    .resize-corner {
-        bottom: -4px;
-        right: -4px;
-        width: 12px;
-        height: 12px;
-        cursor: nw-resize;
-        border-radius: 50%;
-    }
-
-    // 旋转动画
-    @keyframes rotate {
-        from {
-            transform: rotate(0deg);
-        }
-
-        to {
-            transform: rotate(360deg);
-        }
-    }
+}
 </style>

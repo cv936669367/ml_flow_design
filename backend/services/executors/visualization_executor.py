@@ -46,6 +46,7 @@ def ensure_json_serializable(obj):
     else:
         return obj
 
+
 logger = logging.getLogger(__name__)
 
 # 设置matplotlib中文字体
@@ -69,6 +70,7 @@ class VisualizationExecutor(BaseNodeExecutor):
     - heatmap: 热力图
     - pie_chart: 饼图
     - correlation_matrix: 相关性矩阵
+    - relationship_heatmap: 关系热力图
     - distribution_plot: 分布图
     - pair_plot: 配对图
     """
@@ -110,6 +112,8 @@ class VisualizationExecutor(BaseNodeExecutor):
             elif self.node_type == "pie_chart":
                 return self._create_pie_chart(prepared_input)
             elif self.node_type == "correlation_matrix":
+                return self._create_correlation_matrix(prepared_input)
+            elif self.node_type == "relationship_heatmap":
                 return self._create_correlation_matrix(prepared_input)
             elif self.node_type == "distribution_plot":
                 return self._create_distribution_plot(prepared_input)
@@ -533,7 +537,7 @@ class VisualizationExecutor(BaseNodeExecutor):
         self, input_data: Dict[str, Any]
     ) -> Tuple[bool, str, Dict[str, Any]]:
         """
-        创建相关性矩阵热力图
+        创建相关性矩阵热力图数据，返回给前端用ECharts显示
         """
         try:
             # 获取输入数据
@@ -546,9 +550,8 @@ class VisualizationExecutor(BaseNodeExecutor):
 
             # 获取配置参数
             columns_config = self.get_config_value("columns", "")
-            method = self.get_config_value("method", "pearson")
-            title = self.get_config_value("title", "相关性矩阵")
-            chart_library = self.get_config_value("chart_library", "plotly")
+            method = self.get_config_value("correlation_method", "pearson")
+            color_scheme = self.get_config_value("color_scheme", "RdBu_r")
 
             # 选择数值列 - 处理字符串和列表两种情况
             if columns_config:
@@ -578,43 +581,90 @@ class VisualizationExecutor(BaseNodeExecutor):
             # 计算相关性矩阵
             corr_matrix = df[columns].corr(method=method)
 
-            # 创建图表
-            if chart_library == "plotly":
-                fig = px.imshow(
-                    corr_matrix,
-                    text_auto=True,
-                    aspect="auto",
-                    title=title,
-                    color_continuous_scale="RdBu_r",
-                )
+            # 准备ECharts热力图数据
+            # 构建数据数组，格式为 [x_index, y_index, correlation_value]
+            heatmap_data = []
+            for i, row_name in enumerate(corr_matrix.index):
+                for j, col_name in enumerate(corr_matrix.columns):
+                    value = corr_matrix.iloc[i, j]
+                    # 处理NaN值
+                    if pd.isna(value):
+                        value = 0
+                    heatmap_data.append([j, i, round(float(value), 4)])
 
-                chart_html = self._save_plotly_figure(fig, "correlation_matrix")
-                chart_type = "html"
-            else:
-                # matplotlib + seaborn
-                fig, ax = plt.subplots(figsize=(10, 8))
+            # 获取最大最小值用于颜色映射
+            values = [item[2] for item in heatmap_data]
+            min_value = min(values)
+            max_value = max(values)
 
-                sns.heatmap(
-                    corr_matrix, annot=True, cmap="RdBu_r", center=0, square=True, ax=ax
-                )
+            # 根据color_scheme设置颜色
+            color_maps = {
+                "RdBu_r": [
+                    "#d73027",
+                    "#f46d43",
+                    "#fdae61",
+                    "#fee08b",
+                    "#e6f598",
+                    "#abdda4",
+                    "#66c2a5",
+                    "#3288bd",
+                ],
+                "coolwarm": [
+                    "#3b4cc0",
+                    "#6788ee",
+                    "#9bb8ff",
+                    "#c9d7f0",
+                    "#f0c9c9",
+                    "#ff9b9b",
+                    "#ee6788",
+                    "#b40426",
+                ],
+                "viridis": [
+                    "#440154",
+                    "#482777",
+                    "#3f4a8a",
+                    "#31678e",
+                    "#26838f",
+                    "#1f9d8a",
+                    "#6cce5a",
+                    "#b6de2b",
+                ],
+                "plasma": [
+                    "#0c0786",
+                    "#5c01a6",
+                    "#900da4",
+                    "#bf3984",
+                    "#e16462",
+                    "#fca636",
+                    "#f0f921",
+                ],
+            }
 
-                ax.set_title(title)
-                plt.tight_layout()
-
-                chart_html = self._save_matplotlib_figure(fig, "correlation_matrix")
-                chart_type = "base64"
+            colors = color_maps.get(color_scheme, color_maps["RdBu_r"])
 
             # 准备输出数据
             output_data = {
-                "chart": chart_html,
-                "chart_type": chart_type,
+                "chart_type": "heatmap",
+                "chart_data": {
+                    "data": heatmap_data,
+                    "x_axis": list(corr_matrix.columns),
+                    "y_axis": list(corr_matrix.index),
+                    "min_value": min_value,
+                    "max_value": max_value,
+                    "colors": colors,
+                },
                 "correlation_matrix": corr_matrix.to_dict(),
-                "chart_info": {
-                    "type": "correlation_matrix",
-                    "title": title,
+                "chart_config": {
+                    "title": "关系热力图",
+                    "method": method,
+                    "color_scheme": color_scheme,
+                },
+                "view_info": {
+                    "type": "relationship_heatmap",
+                    "title": "关系热力图",
                     "columns": columns,
                     "method": method,
-                    "library": chart_library,
+                    "color_scheme": color_scheme,
                     "matrix_size": f"{len(columns)}x{len(columns)}",
                     "create_time": datetime.now().isoformat(),
                 },
@@ -623,10 +673,10 @@ class VisualizationExecutor(BaseNodeExecutor):
             # 保存输出数据
             saved_output = self.save_outputs(output_data)
 
-            return True, f"相关性矩阵创建成功: {len(columns)}个变量", saved_output
+            return True, f"关系热力图数据创建成功: {len(columns)}个变量", saved_output
 
         except Exception as e:
-            error_msg = f"相关性矩阵创建失败: {str(e)}"
+            error_msg = f"关系热力图创建失败: {str(e)}"
             self.log(error_msg, "error")
             return False, error_msg, {}
 

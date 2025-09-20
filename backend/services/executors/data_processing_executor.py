@@ -44,7 +44,7 @@ class DataProcessingExecutor(BaseNodeExecutor):
         Returns:
             (是否成功, 消息, 输出数据)
         """
-        time.sleep(2)
+        # time.sleep(2)
         try:
             self.log(f"开始执行数据处理节点: {self.node_label} ({self.node_type})")
 

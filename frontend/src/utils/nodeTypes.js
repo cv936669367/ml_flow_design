@@ -1,7 +1,7 @@
 /*
  * @Author: H_x
  * @Date: 2025-09-03 13:14:44
- * @LastEditTime: 2025-09-19 15:46:09
+ * @LastEditTime: 2025-09-20 23:51:45
  * @LastEditors: H_x
  * @Description: 
  * @FilePath: /ai_flow_design/frontend/src/utils/nodeTypes.js
@@ -295,7 +295,7 @@ export const DATA_PROCESS_NODES = [
     color: "#1890ff",
     description: "填充缺失数据值",
     inputs: [
-      { name: "columns", label: "处理列", type: "dataframe" },
+      { name: "columns", label: "处理列", type: "array" },
       { name: "data", label: "输入数据", type: "dataframe" },
     ],
     outputs: [{ name: "data", label: "处理后数据", type: "dataframe" }],
@@ -327,7 +327,7 @@ export const DATA_PROCESS_NODES = [
     category: NODE_CATEGORIES.DATA_PROCESS,
     color: "#1890ff",
     description: "分离特征数据和目标数据",
-    inputs: [{ name: "data", label: "输入数据", type: "dataframe" }, { name: "columns", label: "处理列", type: "dataframe" }],
+    inputs: [{ name: "data", label: "输入数据", type: "dataframe" }, { name: "columns", label: "处理列", type: "array" }],
     outputs: [
       { name: "X_columns", label: "特征数据(X)", type: "array" },
       { name: "X_data", label: "特征数据(X)", type: "dataframe" },
@@ -480,6 +480,48 @@ export const DATA_PROCESS_NODES = [
         default: false,
         description: "仅使用已拟合的标准化器转换数据（测试时使用）"
       }
+    },
+  },
+  {
+    type: "feature_importance",
+    label: "特征重要性",
+    icon: "BarChart",
+    category: NODE_CATEGORIES.EVALUATION,
+    color: "#f5222d",
+    description: "计算和可视化模型的特征重要性",
+    inputs: [
+      { name: "model", label: "训练模型", type: "model" },
+      { name: "X", label: "特征数据", type: "dataframe" }
+    ],
+    outputs: [
+      { name: "importance_data", label: "重要性数据", type: "dataframe" },
+    ],
+    config: {
+      method: {
+        type: "select",
+        label: "计算方法",
+        options: [
+          { label: "模型内置重要性", value: "builtin" },
+          { label: "排列重要性", value: "permutation" },
+          { label: "SHAP值", value: "shap" }
+        ],
+        default: "builtin",
+        description: "选择特征重要性的计算方法"
+      },
+      top_k: {
+        type: "number",
+        label: "显示特征数量",
+        default: 10,
+        min: 1,
+        max: 50,
+        description: "显示最重要的前K个特征"
+      },
+      normalize: {
+        type: "boolean",
+        label: "标准化重要性",
+        default: true,
+        description: "是否将重要性值标准化到0-1范围"
+      },
     },
   },
 ];
@@ -854,6 +896,64 @@ export const VISUALIZATION_NODES = [
       }
     },
   },
+
+  {
+    type: "relationship_heatmap",
+    label: "关系热力图",
+    icon: "Grid",
+    category: NODE_CATEGORIES.VISUALIZATION,
+    color: "#eb2f96",
+    description: "展示数据间的关系强度热力图",
+    inputs: [{ name: "columns", label: "展示列", type: "dataframe" }, { name: "data", label: "输入数据", type: "dataframe" }],
+    outputs: [
+    ],
+    config: {
+      columns: {
+        type: "multiselect",
+        label: "展示列",
+        required: true,
+        description: "选择展示列",
+        refresh_button: true,
+        input_param_name: "columns"
+      },
+      correlation_method: {
+        type: "select",
+        label: "相关性方法",
+        default: "pearson",
+        options: [
+          { value: "pearson", label: "皮尔逊相关" },
+          { value: "spearman", label: "斯皮尔曼相关" },
+          { value: "kendall", label: "肯德尔相关" }
+        ],
+        description: "计算相关性的方法"
+      },
+      color_scheme: {
+        type: "select",
+        label: "颜色方案",
+        default: "RdBu_r",
+        options: [
+          { value: "RdBu_r", label: "红蓝渐变" },
+          { value: "coolwarm", label: "冷暖色调" },
+          { value: "viridis", label: "紫绿渐变" },
+          { value: "plasma", label: "等离子色" }
+        ],
+        description: "热力图的颜色配色方案"
+      },
+      show_values: {
+        type: "boolean",
+        label: "显示数值",
+        default: true,
+        description: "是否在热力图上显示相关系数数值"
+      },
+      figure_size: {
+        type: "text",
+        label: "图形尺寸",
+        default: "10,8",
+        description: "图形尺寸，格式：宽,高（英寸）"
+      }
+    },
+  },
+
   {
     type: "chart_view",
     label: "图表展示",
