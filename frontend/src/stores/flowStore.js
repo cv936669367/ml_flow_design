@@ -682,6 +682,7 @@ export const useFlowStore = defineStore("flow", () => {
         "start_time": data.start_time,
         "end_time": data.end_time,
         "duration": data.duration,
+        "exec_num": data.exec_num,
         "node_type": data.node_type,
         "label": data.label,
         "category": data.category,

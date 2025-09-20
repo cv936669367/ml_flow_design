@@ -825,6 +825,7 @@ class FlowExecutionService:
                         "node_type": node["data"]["type"],
                         "label": node.get("text", node["data"]["type"]),
                         "category": node["data"]["category"],
+                        "exec_num": exec_num + 1,
                         "output": output_data,
                     }
                     self.redis_manager.set_node_status(
@@ -975,7 +976,9 @@ class FlowExecutionService:
                 # 检查具体的输出端口（flow_data中的边结构可能不包含is_required字段）
                 from_port = edge.get("fromPort")
                 to_port = edge.get("toPort")
-                logger.debug(f"检查端口: {edge.get('from')}.{from_port} -> {node_id}.{to_port}")
+                logger.debug(
+                    f"检查端口: {edge.get('from')}.{from_port} -> {node_id}.{to_port}"
+                )
                 logger.debug(f"源节点输出数据键: {list(source_output.keys())}")
                 if from_port and from_port not in source_output:
                     logger.debug(

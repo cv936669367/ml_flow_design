@@ -1,9 +1,15 @@
 <template>
     <div class="node-container">
+        <!-- Exec Num显示块 - 左上角 -->
+        <!-- <div v-if="node.executionData?.exec_num" class="exec-num-badge">
+            exec_index: {{ node.executionData.exec_num }}
+        </div> -->
         <!-- Duration显示块 - 左上角 -->
-        <div v-if="node.executionData?.duration" class="duration-badge">
-            {{ node.executionData.duration }}
+        <div v-if="node.executionData?.exec_num && node.executionData?.duration" class="duration-badge">
+            <span style="font-weight: 500;font-size: 15px;color:aquamarine">{{ node.executionData.exec_num }}</span> {{
+                node.executionData.duration }}
         </div>
+
 
         <div class="c-model" :style="{ backgroundColor: node.color || '#1f2937', width: '350px', height: 'auto' }">
             <div class="c-model-title">
@@ -510,6 +516,25 @@ const shouldShowTooltip = (text: string, maxLength: number = 15) => {
     top: -8px;
     left: -8px;
     background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    color: white;
+    font-size: 10px;
+    font-weight: 600;
+    padding: 2px 6px;
+    border-radius: 8px;
+    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.2);
+    z-index: 10;
+    white-space: nowrap;
+    border: 1px solid rgba(255, 255, 255, 0.2);
+    backdrop-filter: blur(4px);
+    min-width: 20px;
+    text-align: center;
+}
+
+.exec-num-badge {
+    position: absolute;
+    top: -8px;
+    left: -8px;
+    background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%);
     color: white;
     font-size: 10px;
     font-weight: 600;
