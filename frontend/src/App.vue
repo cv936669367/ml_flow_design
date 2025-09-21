@@ -10,9 +10,8 @@
 
 <style>
 #app {
-  height: 100vh;
+  min-height: 100vh;
   width: 100vw;
-  overflow: hidden;
 }
 
 /* 全局样式重置 */

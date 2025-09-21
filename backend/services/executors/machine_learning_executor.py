@@ -649,7 +649,6 @@ class MachineLearningExecutor(BaseNodeExecutor):
             X, y, error_msg = self._validate_and_clean_data(X, y)
             if error_msg:
                 return False, error_msg, {}
-
             # 创建模型
             if task_type == "classification":
                 model = lgb.LGBMClassifier(

@@ -1,7 +1,7 @@
 /*
  * @Author: H_x
  * @Date: 2025-09-03 13:14:44
- * @LastEditTime: 2025-09-20 23:51:45
+ * @LastEditTime: 2025-09-21 12:10:44
  * @LastEditors: H_x
  * @Description: 
  * @FilePath: /ai_flow_design/frontend/src/utils/nodeTypes.js
@@ -482,48 +482,6 @@ export const DATA_PROCESS_NODES = [
       }
     },
   },
-  {
-    type: "feature_importance",
-    label: "特征重要性",
-    icon: "BarChart",
-    category: NODE_CATEGORIES.EVALUATION,
-    color: "#f5222d",
-    description: "计算和可视化模型的特征重要性",
-    inputs: [
-      { name: "model", label: "训练模型", type: "model" },
-      { name: "X", label: "特征数据", type: "dataframe" }
-    ],
-    outputs: [
-      { name: "importance_data", label: "重要性数据", type: "dataframe" },
-    ],
-    config: {
-      method: {
-        type: "select",
-        label: "计算方法",
-        options: [
-          { label: "模型内置重要性", value: "builtin" },
-          { label: "排列重要性", value: "permutation" },
-          { label: "SHAP值", value: "shap" }
-        ],
-        default: "builtin",
-        description: "选择特征重要性的计算方法"
-      },
-      top_k: {
-        type: "number",
-        label: "显示特征数量",
-        default: 10,
-        min: 1,
-        max: 50,
-        description: "显示最重要的前K个特征"
-      },
-      normalize: {
-        type: "boolean",
-        label: "标准化重要性",
-        default: true,
-        description: "是否将重要性值标准化到0-1范围"
-      },
-    },
-  },
 ];
 
 // 机器学习模型节点
@@ -555,7 +513,7 @@ export const MODEL_NODES = [
   {
     type: "pls",
     label: "PLS回归",
-    icon: "TrendCharts",
+    icon: "pls",
     category: NODE_CATEGORIES.MODEL,
     color: "#722ed1",
     description: "监督学习算法，需要特征数据X和目标数据y",
@@ -953,7 +911,47 @@ export const VISUALIZATION_NODES = [
       }
     },
   },
-
+  {
+    type: "feature_importance",
+    label: "因子重要得分图",
+    icon: "Grid",
+    category: NODE_CATEGORIES.VISUALIZATION,
+    color: "#eb2f96",
+    description: "计算和可视化模型的特征重要性",
+    inputs: [
+      { name: "model", label: "训练模型", type: "model" },
+      { name: "X", label: "特征数据", type: "dataframe" }
+    ],
+    outputs: [
+    ],
+    config: {
+      method: {
+        type: "select",
+        label: "计算方法",
+        options: [
+          { label: "模型内置重要性", value: "builtin" },
+          { label: "排列重要性", value: "permutation" },
+          { label: "SHAP值", value: "shap" }
+        ],
+        default: "builtin",
+        description: "选择特征重要性的计算方法"
+      },
+      top_k: {
+        type: "number",
+        label: "显示特征数量",
+        default: 10,
+        min: 1,
+        max: 50,
+        description: "显示最重要的前K个特征"
+      },
+      normalize: {
+        type: "boolean",
+        label: "标准化重要性",
+        default: true,
+        description: "是否将重要性值标准化到0-1范围"
+      },
+    },
+  },
   {
     type: "chart_view",
     label: "图表展示",

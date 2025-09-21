@@ -477,7 +477,9 @@ export const useFlowStore = defineStore("flow", () => {
   const saveFlowInstance = async (name, description = "") => {
     try {
       const flowData = {
-        nodes: nodes.value,
+        nodes: nodes.value.map(i => {
+          return { ...i, executionData: null }
+        }),
         edges: edges.value,
       };
 

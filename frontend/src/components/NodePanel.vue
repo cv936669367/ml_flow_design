@@ -17,7 +17,9 @@
         <div class="category-content" v-show="categoryExpanded[category]">
           <div v-for="node in filteredNodesByCategory[category]" :key="node.type" class="node-item" :draggable="true"
             @dragstart="handleDragStart($event, node)">
-            <el-icon class="node-icon">{{ CATEGORY_CONFIG[category].nodeIcon }}</el-icon>
+            <!-- 优先使用SVG图标，如果没有则使用分类图标 -->
+            <div v-if="getNodeSvgIcon(node.type)" class="node-icon svg-icon" v-html="getNodeSvgIcon(node.type)"></div>
+            <el-icon v-else class="node-icon">{{ CATEGORY_CONFIG[category].nodeIcon }}</el-icon>
             <div class="node-info">
               <span class="node-label">{{ node.label }}</span>
               <span class="node-desc">{{ node.description || '暂无描述' }}</span>
@@ -46,6 +48,7 @@ import {
   NODES_BY_CATEGORY,
   ALL_CATEGORIES,
 } from "../utils/nodeTypes";
+import { SVG_ICON_LIBRARY, NODE_TYPE_TO_SVG_ICON } from "../utils/svgIconLibrary";
 
 const emit = defineEmits(["add-node"]);
 
@@ -102,6 +105,12 @@ const toggleCategory = (category) => {
   categoryExpanded[category] = !categoryExpanded[category];
 };
 
+
+// 获取节点的SVG图标
+const getNodeSvgIcon = (nodeType) => {
+  // 直接从NODE_TYPE_TO_SVG_ICON映射表获取图标
+  return NODE_TYPE_TO_SVG_ICON[nodeType] || null;
+};
 
 // 处理拖拽开始
 const handleDragStart = (event, nodeType) => {
@@ -190,6 +199,20 @@ const handleDragStart = (event, nodeType) => {
 .node-icon {
   margin-right: 10px;
   font-size: 16px;
+  color: #00d4ff;
+}
+
+.svg-icon {
+  width: 28px;
+  height: 28px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.svg-icon svg {
+  width: 100%;
+  height: 100%;
   color: #00d4ff;
 }
 
