@@ -14,8 +14,11 @@
     <!-- 关系热力图视图 -->
     <HeatmapView v-if="shouldShowHeatmap" :execution-data="executionData" />
 
+    <!-- 特征重要性视图 -->
+    <FeatureImportanceView v-if="shouldShowFeatureImportance" :execution-data="executionData" />
+
     <!-- 暂无数据提示 -->
-    <div v-if="!shouldShowTable && !shouldShowHeatmap" class="no-data">
+    <div v-if="!shouldShowTable && !shouldShowHeatmap && !shouldShowFeatureImportance" class="no-data">
       <p>暂无可视化数据</p>
     </div>
   </div>
@@ -25,6 +28,7 @@
 import { computed } from 'vue'
 import TableView from './TableView.vue'
 import HeatmapView from './HeatmapView.vue'
+import FeatureImportanceView from './FeatureImportanceView.vue'
 
 const props = defineProps({
   executionData: {
@@ -46,6 +50,15 @@ const shouldShowHeatmap = computed(() => {
   return props.executionData &&
     props.executionData.view_info &&
     props.executionData.view_info.type === 'relationship_heatmap'
+})
+
+// 判断是否显示特征重要性
+const shouldShowFeatureImportance = computed(() => {
+  return props.executionData &&
+    props.executionData.chart_type === 'feature_importance' &&
+    props.executionData.chart_data &&
+    props.executionData.chart_data.features &&
+    props.executionData.chart_data.importance
 })
 </script>
 

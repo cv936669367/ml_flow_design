@@ -1,7 +1,7 @@
 /*
  * @Author: H_x
  * @Date: 2025-09-03 13:14:44
- * @LastEditTime: 2025-09-21 12:10:44
+ * @LastEditTime: 2025-09-22 18:52:39
  * @LastEditors: H_x
  * @Description: 
  * @FilePath: /ai_flow_design/frontend/src/utils/nodeTypes.js
@@ -858,7 +858,7 @@ export const VISUALIZATION_NODES = [
   {
     type: "relationship_heatmap",
     label: "关系热力图",
-    icon: "Grid",
+    icon: "relationship_heatmap",
     category: NODE_CATEGORIES.VISUALIZATION,
     color: "#eb2f96",
     description: "展示数据间的关系强度热力图",

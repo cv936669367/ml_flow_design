@@ -4,7 +4,14 @@
     <div class="toolbar">
       <div class="toolbar-left">
         <h1 class="title">
-          <img src="@/assets/logo.png" alt="Logo" class="logo" />
+          <svg viewBox="0 0 24 24" style=" width: 28px;height: 28px;color: #722ed1;margin-right: 4px;">
+            <rect x="3" y="3" width="18" height="18" rx="2" stroke="currentColor" stroke-width="2" fill="none" />
+            <path d="M9 9h6v6H9z" fill="currentColor" opacity="0.3" />
+            <circle cx="7.5" cy="7.5" r="1.5" fill="currentColor" />
+            <circle cx="16.5" cy="7.5" r="1.5" fill="currentColor" />
+            <circle cx="7.5" cy="16.5" r="1.5" fill="currentColor" />
+            <circle cx="16.5" cy="16.5" r="1.5" fill="currentColor" />
+          </svg>
           幻想机器学习低代码流程设计器
         </h1>
       </div>
@@ -157,7 +164,7 @@
           <template #default="{ row }">
             <el-tag :type="row.status === 'active' ? 'success' : 'info'">{{
               row.status
-              }}</el-tag>
+            }}</el-tag>
           </template>
         </el-table-column>
         <el-table-column prop="created_at" label="创建时间" width="180" />

@@ -121,6 +121,8 @@ class VisualizationExecutor(BaseNodeExecutor):
                 return self._create_pair_plot(prepared_input)
             elif self.node_type == "table_view":
                 return self._create_table_view(prepared_input)
+            elif self.node_type == "feature_importance":
+                return self._create_feature_importance(prepared_input)
             else:
                 return False, f"不支持的可视化类型: {self.node_type}", {}
 
@@ -1267,5 +1269,181 @@ class VisualizationExecutor(BaseNodeExecutor):
 
         except Exception as e:
             error_msg = f"表格展示创建失败: {str(e)}"
+            self.log(error_msg, "error")
+            return False, error_msg, {}
+
+    def _create_feature_importance(
+        self, input_data: Dict[str, Any]
+    ) -> Tuple[bool, str, Dict[str, Any]]:
+        """
+        创建特征重要性图表数据，返回给前端用ECharts显示
+        """
+        try:
+            # 获取输入数据
+            model = input_data.get("model")
+            X = input_data.get("X")
+            
+            if model is None:
+                return False, "缺少训练模型", {}
+            
+            if X is None:
+                return False, "缺少特征数据", {}
+
+            if not isinstance(X, pd.DataFrame):
+                return False, "特征数据必须是DataFrame", {}
+
+            # 获取配置参数
+            method = self.get_config_value("method", "builtin")
+            top_k = int(self.get_config_value("top_k", 10))
+            normalize = self.get_config_value("normalize", True)
+            title = self.get_config_value("title", "特征重要性")
+
+            self.log(f"创建特征重要性图表: 方法={method}, top_k={top_k}")
+
+            # 计算特征重要性
+            feature_names = X.columns.tolist()
+            importance_scores = None
+            
+            if method == "builtin":
+                # 使用模型内置的特征重要性
+                if hasattr(model, 'feature_importances_'):
+                    importance_scores = model.feature_importances_
+                elif hasattr(model, 'coef_'):
+                    # 对于线性模型，使用系数的绝对值
+                    coef = model.coef_
+                    if len(coef.shape) > 1:
+                        # 多分类情况，取平均
+                        importance_scores = np.mean(np.abs(coef), axis=0)
+                    else:
+                        importance_scores = np.abs(coef)
+                else:
+                    return False, "模型不支持内置特征重要性", {}
+                    
+            elif method == "permutation":
+                # 排列重要性
+                try:
+                    from sklearn.inspection import permutation_importance
+                    
+                    # 需要有目标变量来计算排列重要性
+                    # 这里我们假设模型已经训练好，使用X作为测试集
+                    if hasattr(model, 'predict'):
+                        # 生成预测作为伪目标
+                        y_pred = model.predict(X)
+                        perm_importance = permutation_importance(
+                            model, X, y_pred, n_repeats=10, random_state=42
+                        )
+                        importance_scores = perm_importance.importances_mean
+                    else:
+                        return False, "模型不支持predict方法，无法计算排列重要性", {}
+                except ImportError:
+                    return False, "需要安装scikit-learn来计算排列重要性", {}
+                    
+            elif method == "shap":
+                # SHAP值
+                try:
+                    import shap
+                    
+                    # 创建SHAP解释器
+                    if hasattr(model, 'predict_proba'):
+                        # 分类模型
+                        explainer = shap.Explainer(model.predict_proba, X.sample(min(100, len(X))))
+                    else:
+                        # 回归模型
+                        explainer = shap.Explainer(model.predict, X.sample(min(100, len(X))))
+                    
+                    # 计算SHAP值
+                    shap_values = explainer(X.sample(min(500, len(X))))
+                    
+                    # 取SHAP值的平均绝对值作为重要性
+                    if len(shap_values.values.shape) > 2:
+                        # 多分类情况
+                        importance_scores = np.mean(np.abs(shap_values.values), axis=(0, 2))
+                    else:
+                        importance_scores = np.mean(np.abs(shap_values.values), axis=0)
+                        
+                except ImportError:
+                    return False, "需要安装shap库来计算SHAP值", {}
+                except Exception as e:
+                    return False, f"SHAP计算失败: {str(e)}", {}
+            else:
+                return False, f"不支持的计算方法: {method}", {}
+
+            if importance_scores is None:
+                return False, "无法计算特征重要性", {}
+
+            # 确保重要性分数和特征名称长度一致
+            if len(importance_scores) != len(feature_names):
+                return False, f"特征重要性分数数量({len(importance_scores)})与特征数量({len(feature_names)})不匹配", {}
+
+            # 标准化重要性分数
+            if normalize:
+                importance_scores = importance_scores / np.max(importance_scores)
+
+            # 创建特征重要性DataFrame
+            importance_df = pd.DataFrame({
+                'feature': feature_names,
+                'importance': importance_scores
+            })
+            
+            # 按重要性排序并取前top_k个
+            importance_df = importance_df.sort_values('importance', ascending=False).head(top_k)
+
+            # 准备ECharts柱状图数据
+            chart_data = {
+                "features": importance_df['feature'].tolist(),
+                "importance": importance_df['importance'].tolist(),
+                "max_value": float(importance_df['importance'].max()),
+                "min_value": float(importance_df['importance'].min()),
+            }
+
+            # 准备统计信息
+            stats = {
+                "total_features": len(feature_names),
+                "displayed_features": len(importance_df),
+                "max_importance": float(importance_df['importance'].max()),
+                "min_importance": float(importance_df['importance'].min()),
+                "mean_importance": float(importance_df['importance'].mean()),
+                "method": method,
+                "normalized": normalize
+            }
+
+            # 准备输出数据，参考correlation_matrix的格式
+            output_data = {
+                "chart_type": "feature_importance",
+                "chart_data": chart_data,
+                "feature_importance": importance_df.to_dict('records'),
+                "statistics": stats,
+                "chart_config": {
+                    "title": title,
+                    "method": method,
+                    "top_k": top_k,
+                    "normalize": normalize,
+                },
+                "view_info": {
+                    "type": "feature_importance",
+                    "title": title,
+                    "method": method,
+                    "top_k": top_k,
+                    "normalize": normalize,
+                    "total_features": len(feature_names),
+                    "displayed_features": len(importance_df),
+                    "create_time": datetime.now().isoformat(),
+                },
+            }
+
+            # 确保所有数据都可以JSON序列化
+            output_data = ensure_json_serializable(output_data)
+
+            # 保存输出数据
+            saved_output = self.save_outputs(output_data)
+
+            return (
+                True,
+                f"特征重要性数据创建成功: 显示前{len(importance_df)}个特征",
+                saved_output,
+            )
+
+        except Exception as e:
+            error_msg = f"特征重要性数据创建失败: {str(e)}"
             self.log(error_msg, "error")
             return False, error_msg, {}

@@ -230,8 +230,7 @@ export const SVG_ICON_LIBRARY = {
         <circle cx="15" cy="6" r="1.5" fill="#722ed1"/>
         <circle cx="18" cy="12" r="1.5" fill="#722ed1"/>
         <text x="16" y="19" text-anchor="middle" font-size="3" fill="currentColor">PLS</text>
-      </svg>
-    `,
+      </svg>`,
 
     // 决策树
     decision_tree: `
@@ -549,7 +548,7 @@ export const SVG_ICON_LIBRARY = {
     `,
 
     // 因子重要得分图
-    feature_importance_score: `
+    feature_importance: `
       <svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
         <!-- 主容器框架 -->
         <rect x="3" y="3" width="18" height="18" rx="2" stroke="currentColor" stroke-width="2" fill="none"/>
@@ -818,7 +817,9 @@ export const NODE_TYPE_TO_SVG_ICON = {
   "data_analysis": SVG_ICON_LIBRARY.VISUALIZATION.data_analysis,
   "trend_chart": SVG_ICON_LIBRARY.VISUALIZATION.trend_chart,
   "switch_chart": SVG_ICON_LIBRARY.VISUALIZATION.switch_chart,
-
+  "relationship_heatmap": SVG_ICON_LIBRARY.VISUALIZATION.relationship_heatmap,
+  "table_view": SVG_ICON_LIBRARY.VISUALIZATION.table_view,
+  "feature_importance_score": SVG_ICON_LIBRARY.VISUALIZATION.feature_importance,
   // 预测
   "predict_data": SVG_ICON_LIBRARY.PREDICTION.predict_data,
 

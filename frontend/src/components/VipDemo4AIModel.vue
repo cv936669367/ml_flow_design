@@ -146,7 +146,7 @@ const shouldShowTable = computed(() => {
 
     const output = executionData.output;
     return output.view_info &&
-        ['table_view', 'relationship_heatmap'].includes(output.view_info.type);
+        ['table_view', 'relationship_heatmap', 'feature_importance'].includes(output.view_info.type);
 });
 
 // 检查端口是否有连线
