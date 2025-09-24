@@ -1,7 +1,7 @@
 /*
  * @Author: H_x
  * @Date: 2025-09-03 13:14:44
- * @LastEditTime: 2025-09-24 23:12:23
+ * @LastEditTime: 2025-09-25 01:11:52
  * @LastEditors: H_x
  * @Description: 
  * @FilePath: /ai_flow_design/frontend/src/utils/nodeTypes.js
@@ -1069,6 +1069,45 @@ export const VISUALIZATION_NODES = [
         default: true,
         description: "是否将重要性值标准化到0-1范围"
       },
+    },
+  },
+  {
+    type: "prediction_line_comparison",
+    label: "预测折线对比图",
+    icon: "TrendCharts",
+    category: NODE_CATEGORIES.VISUALIZATION,
+    color: "#eb2f96",
+    description: "展示真实值与预测值的折线对比图",
+    inputs: [
+      { name: "y_true_columns", label: "真实列名称", type: "array" },
+      { name: "y_true", label: "真实值", type: "dataframe" },
+      { name: "y_pred_columns", label: "预测列名称", type: "array" },
+      { name: "y_pred", label: "预测值", type: "dataframe" },
+    ],
+    outputs: [],
+    config: {
+      y_true_target_columns: {
+        type: "select",
+        label: "真实目标列",
+        required: true,
+        description: "选择真实目标列",
+        refresh_button: true,
+        input_param_name: "y_true_columns"
+      },
+      y_pred_target_columns: {
+        type: "select",
+        label: "预测目标列",
+        required: true,
+        description: "选择预测目标列",
+        refresh_button: true,
+        input_param_name: "y_pred_columns"
+      },
+      title: {
+        type: "string",
+        label: "图表标题",
+        default: "预测值与真实值对比",
+        description: "图表的标题"
+      }
     },
   },
   {

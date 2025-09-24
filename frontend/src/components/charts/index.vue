@@ -23,8 +23,11 @@
     <!-- 因子分布直方图视图 -->
     <FactorDistributionView v-if="shouldShowFactorDistribution" :execution-data="executionData" />
 
+    <!-- 预测折线对比图视图 -->
+    <PredictionLineComparisonView v-if="shouldShowPredictionLineComparison" :execution-data="executionData" />
+
     <!-- 暂无数据提示 -->
-    <div v-if="!shouldShowTable && !shouldShowHeatmap && !shouldShowFeatureImportance && !shouldShowFactorTrendLine && !shouldShowFactorDistribution" class="no-data">
+    <div v-if="!shouldShowTable && !shouldShowHeatmap && !shouldShowFeatureImportance && !shouldShowFactorTrendLine && !shouldShowFactorDistribution && !shouldShowPredictionLineComparison" class="no-data">
       <p>暂无可视化数据</p>
     </div>
   </div>
@@ -37,6 +40,7 @@ import HeatmapView from './HeatmapView.vue'
 import FeatureImportanceView from './FeatureImportanceView.vue'
 import FactorTrendLineView from './FactorTrendLineView.vue'
 import FactorDistributionView from './FactorDistributionView.vue'
+import PredictionLineComparisonView from './PredictionLineComparisonView.vue'
 
 const props = defineProps({
   executionData: {
@@ -80,6 +84,13 @@ const shouldShowFactorTrendLine = computed(() => {
 const shouldShowFactorDistribution = computed(() => {
   return props.executionData &&
     props.executionData.chart_type === 'factor_distribution' &&
+    props.executionData.chart_data
+})
+
+// 判断是否显示预测折线对比图
+const shouldShowPredictionLineComparison = computed(() => {
+  return props.executionData &&
+    props.executionData.chart_type === 'prediction_line_comparison' &&
     props.executionData.chart_data
 })
 </script>

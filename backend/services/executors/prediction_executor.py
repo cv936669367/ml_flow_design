@@ -70,8 +70,6 @@ class PredictionExecutor(BaseNodeExecutor):
                 execution_id=execution_id,
             )
 
-
-
     def execute(self, input_data: Dict[str, Any]) -> Tuple[bool, str, Dict[str, Any]]:
         """
         执行预测节点
@@ -183,7 +181,11 @@ class PredictionExecutor(BaseNodeExecutor):
                 return False, f"数据清洗失败: {str(e)}", {}
 
             # 从MinIO加载模型
-            if isinstance(model_data, dict) and "object_name" in model_data and "bucket_name" in model_data:
+            if (
+                isinstance(model_data, dict)
+                and "object_name" in model_data
+                and "bucket_name" in model_data
+            ):
                 # 使用DataManager直接从MinIO加载模型
                 self.log(f"从MinIO加载模型: {model_data['object_name']}")
                 model = self.data_manager.load_data(model_data)
@@ -231,7 +233,7 @@ class PredictionExecutor(BaseNodeExecutor):
                 for i in range(predictions.shape[1]):
                     # 如果有y_columns信息且索引有效，使用原始列名，否则使用默认命名
                     if y_columns and i < len(y_columns):
-                        col_name = f"pred_{y_columns[i]}"
+                        col_name = f"{y_columns[i]}"
                         self.log(
                             f"使用目标列名 '{y_columns[i]}' 创建预测列 '{col_name}'"
                         )

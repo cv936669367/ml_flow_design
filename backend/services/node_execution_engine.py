@@ -77,6 +77,7 @@ class NodeExecutionEngine:
             "factor_distribution": VisualizationExecutor,  # 因子分布直方图
             "data_visualization": VisualizationExecutor,  # 兼容旧版本
             "relationship_heatmap": VisualizationExecutor,  # 关系热力图
+            "prediction_line_comparison": VisualizationExecutor,  # 预测折线对比图
             # 预测类型
             "predict_data": PredictionExecutor,
             "field_transform": PredictionExecutor,

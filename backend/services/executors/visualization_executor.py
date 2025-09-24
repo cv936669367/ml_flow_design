@@ -127,6 +127,8 @@ class VisualizationExecutor(BaseNodeExecutor):
                 return self._create_factor_trend_line(prepared_input)
             elif self.node_type == "factor_distribution":
                 return self._create_factor_distribution(prepared_input)
+            elif self.node_type == "prediction_line_comparison":
+                return self._create_prediction_line_comparison(prepared_input)
             else:
                 return False, f"不支持的可视化类型: {self.node_type}", {}
 
@@ -1801,5 +1803,183 @@ class VisualizationExecutor(BaseNodeExecutor):
 
         except Exception as e:
             error_msg = f"因子分布直方图数据创建失败: {str(e)}"
+            self.log(error_msg, "error")
+            return False, error_msg, {}
+
+    def _create_prediction_line_comparison(
+        self, input_data: Dict[str, Any]
+    ) -> Tuple[bool, str, Dict[str, Any]]:
+        """
+        创建预测折线对比图数据，返回给前端用ECharts显示
+        """
+        try:
+            # 获取输入数据
+            y_true = input_data.get("y_true")
+            y_pred = input_data.get("y_pred")
+            y_true_columns = input_data.get("y_true_columns", [])
+            y_pred_columns = input_data.get("y_pred_columns", [])
+
+            if y_true is None or y_pred is None:
+                return False, "缺少真实值或预测值数据", {}
+
+            if not isinstance(y_true, pd.DataFrame) or not isinstance(y_pred, pd.DataFrame):
+                return False, "输入数据必须是DataFrame", {}
+
+            # 获取配置参数
+            y_true_target_columns = self.get_config_value("y_true_target_columns", "")
+            y_pred_target_columns = self.get_config_value("y_pred_target_columns", "")
+            title = self.get_config_value("title", "预测值与真实值对比")
+
+            # 处理目标列配置
+            if y_true_target_columns:
+                if isinstance(y_true_target_columns, str):
+                    y_true_target_columns = [col.strip() for col in y_true_target_columns.split(",")]
+                elif not isinstance(y_true_target_columns, list):
+                    y_true_target_columns = [str(y_true_target_columns)]
+            else:
+                # 使用所有数值列
+                y_true_target_columns = y_true.select_dtypes(include=[np.number]).columns.tolist()
+
+            if y_pred_target_columns:
+                if isinstance(y_pred_target_columns, str):
+                    y_pred_target_columns = [col.strip() for col in y_pred_target_columns.split(",")]
+                elif not isinstance(y_pred_target_columns, list):
+                    y_pred_target_columns = [str(y_pred_target_columns)]
+            else:
+                # 使用所有数值列
+                y_pred_target_columns = y_pred.select_dtypes(include=[np.number]).columns.tolist()
+
+            # 验证列是否存在
+            valid_true_columns = [col for col in y_true_target_columns if col in y_true.columns]
+            valid_pred_columns = [col for col in y_pred_target_columns if col in y_pred.columns]
+
+            if not valid_true_columns:
+                return False, "没有找到有效的真实值列", {}
+
+            if not valid_pred_columns:
+                return False, "没有找到有效的预测值列", {}
+
+            self.log(f"创建预测折线对比图: 真实值列{valid_true_columns}, 预测值列{valid_pred_columns}")
+
+            # 准备图表数据
+            chart_data = {
+                "title": title,
+                "series": [],
+                "x_axis": list(range(len(y_true))),  # 使用索引作为X轴
+                "legend": []
+            }
+
+            # 添加真实值系列
+            for col in valid_true_columns:
+                series_data = {
+                    "name": f"真实值-{col}",
+                    "type": "line",
+                    "data": y_true[col].fillna(0).tolist(),
+                    "smooth": True,
+                    "symbol": "circle",
+                    "symbolSize": 4,
+                    "lineStyle": {
+                        "width": 2,
+                        "type": "solid"
+                    },
+                    "itemStyle": {
+                        "color": "#1890ff"
+                    }
+                }
+                chart_data["series"].append(series_data)
+                chart_data["legend"].append(f"真实值-{col}")
+
+            # 添加预测值系列
+            for col in valid_pred_columns:
+                series_data = {
+                    "name": f"预测值-{col}",
+                    "type": "line",
+                    "data": y_pred[col].fillna(0).tolist(),
+                    "smooth": True,
+                    "symbol": "diamond",
+                    "symbolSize": 4,
+                    "lineStyle": {
+                        "width": 2,
+                        "type": "dashed"
+                    },
+                    "itemStyle": {
+                        "color": "#52c41a"
+                    }
+                }
+                chart_data["series"].append(series_data)
+                chart_data["legend"].append(f"预测值-{col}")
+
+            # 计算评估指标
+            metrics = {}
+            for i, true_col in enumerate(valid_true_columns):
+                if i < len(valid_pred_columns):
+                    pred_col = valid_pred_columns[i]
+                    
+                    # 获取有效数据（去除NaN）
+                    true_values = y_true[true_col].dropna()
+                    pred_values = y_pred[pred_col].dropna()
+                    
+                    # 确保两个序列长度一致
+                    min_len = min(len(true_values), len(pred_values))
+                    if min_len > 0:
+                        true_values = true_values.iloc[:min_len]
+                        pred_values = pred_values.iloc[:min_len]
+                        
+                        # 计算评估指标
+                        mae = np.mean(np.abs(true_values - pred_values))
+                        mse = np.mean((true_values - pred_values) ** 2)
+                        rmse = np.sqrt(mse)
+                        
+                        # 计算R²
+                        ss_res = np.sum((true_values - pred_values) ** 2)
+                        ss_tot = np.sum((true_values - np.mean(true_values)) ** 2)
+                        r2 = 1 - (ss_res / ss_tot) if ss_tot != 0 else 0
+                        
+                        metrics[f"{true_col}_vs_{pred_col}"] = {
+                            "mae": float(mae),
+                            "mse": float(mse),
+                            "rmse": float(rmse),
+                            "r2": float(r2),
+                            "data_points": int(min_len)
+                        }
+
+            # 准备输出数据
+            output_data = {
+                "chart_type": "prediction_line_comparison",
+                "chart_data": chart_data,
+                "metrics": metrics,
+                "chart_info": {
+                    "type": "prediction_line_comparison",
+                    "title": title,
+                    "y_true_columns": valid_true_columns,
+                    "y_pred_columns": valid_pred_columns,
+                    "true_data_points": len(y_true),
+                    "pred_data_points": len(y_pred),
+                    "create_time": datetime.now().isoformat(),
+                },
+                "view_info": {
+                    "type": "prediction_line_comparison",
+                    "title": title,
+                    "true_columns": valid_true_columns,
+                    "pred_columns": valid_pred_columns,
+                    "total_series": len(valid_true_columns) + len(valid_pred_columns),
+                    "create_time": datetime.now().isoformat(),
+                },
+            }
+
+            # 确保所有数据都可以JSON序列化
+            output_data = ensure_json_serializable(output_data)
+
+            # 保存输出数据
+            saved_output = self.save_outputs(output_data)
+
+            return (
+                True,
+                f"预测折线对比图数据创建成功: {len(valid_true_columns)}个真实值列, {len(valid_pred_columns)}个预测值列",
+                saved_output,
+            )
+
+        except Exception as e:
+            error_msg = f"预测折线对比图数据创建失败: {str(e)}"
             self.log(error_msg, "error")
             return False, error_msg, {}

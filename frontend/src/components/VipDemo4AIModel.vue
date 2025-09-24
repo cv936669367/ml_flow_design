@@ -122,8 +122,8 @@ const flowStore = useFlowStore();
 
 // 表格卡片相关状态
 const showTableCard = ref(false);
-const tableCardWidth = ref(400);
-const tableCardHeight = ref(400);
+const tableCardWidth = ref(600);
+const tableCardHeight = ref(600);
 
 // 节点状态相关
 const nodeStatus = computed(() => {
@@ -147,8 +147,8 @@ const shouldShowTable = computed(() => {
 
     const output = executionData.output;
     const result = output.view_info &&
-        ['table_view', 'relationship_heatmap', 'feature_importance', 'factor_trend_line', 'factor_distribution'].includes(output.view_info.type);
-    
+        ['table_view', 'relationship_heatmap', 'feature_importance', 'factor_trend_line', 'factor_distribution', 'prediction_line_comparison'].includes(output.view_info.type);
+
     console.log('shouldShowTable check:', {
         nodeId: node.id,
         hasViewInfo: !!output.view_info,
@@ -156,7 +156,7 @@ const shouldShowTable = computed(() => {
         chartType: output.chart_type,
         result: result
     });
-    
+
     return result;
 });
 

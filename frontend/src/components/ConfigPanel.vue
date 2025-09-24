@@ -50,12 +50,18 @@
                     @change="updateNodeConfig" />
 
                   <!-- 选择器 -->
-                  <el-select filterable clearable v-else-if="param.type === 'select'"
-                    v-model="nodeConfig.config[param.name]" @change="updateNodeConfig" style="width: 100%"
-                    :placeholder="'请选择' + param.label">
-                    <el-option v-for="option in param.options" :key="option.value" :label="option.label"
-                      :value="option.value" />
-                  </el-select>
+                  <div v-else-if="param.type === 'select'" class="multiselect-with-refresh">
+                    <el-select filterable clearable v-model="nodeConfig.config[param.name]" @change="updateNodeConfig"
+                      style="width: 100%" :placeholder="'请选择' + param.label">
+                      <el-option v-for="option in param.options" :key="option.value" :label="option.label"
+                        :value="option.value" />
+                    </el-select>
+                    <el-button v-if="param.refresh_button" type="primary" size="small" :icon="Refresh"
+                      :loading="refreshLoading[param.name]" @click="refreshOptions(param)"
+                      style="margin-left: 8px; margin-top: 4px;">
+                      刷新选项
+                    </el-button>
+                  </div>
 
                   <!-- 多选器 -->
                   <div v-else-if="param.type === 'multiselect'" class="multiselect-with-refresh">
@@ -401,14 +407,10 @@ const duplicateNode = () => {
   const newNode = {
     ...props.selectedNode,
     id: undefined, // 让系统生成新ID
-    text: props.selectedNode.text + " (副本)",
     x: props.selectedNode.x + 20,
     y: props.selectedNode.y + 20,
     data: {
       ...props.selectedNode.data,
-      status: "pending",
-      error: null,
-      result: null,
     },
   };
 
