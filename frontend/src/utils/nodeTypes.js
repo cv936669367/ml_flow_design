@@ -1,7 +1,7 @@
 /*
  * @Author: H_x
  * @Date: 2025-09-03 13:14:44
- * @LastEditTime: 2025-09-23 19:44:34
+ * @LastEditTime: 2025-09-24 23:12:23
  * @LastEditors: H_x
  * @Description: 
  * @FilePath: /ai_flow_design/frontend/src/utils/nodeTypes.js
@@ -978,6 +978,55 @@ export const VISUALIZATION_NODES = [
           { value: "rainbow", label: "彩虹色" }
         ],
         description: "折线图的颜色配色方案"
+      },
+    },
+  },
+  {
+    type: "factor_distribution",
+    label: "因子分布直方图",
+    icon: "BarChart",
+    category: NODE_CATEGORIES.VISUALIZATION,
+    color: "#eb2f96",
+    description: "展示因子数据的分布情况和统计特征",
+    inputs: [{ name: "columns", label: "展示列", type: "array" }, { name: "data", label: "输入数据", type: "dataframe" }],
+    outputs: [
+    ],
+    config: {
+      columns: {
+        type: "multiselect",
+        label: "展示列",
+        required: true,
+        description: "选择要展示分布的因子列",
+        refresh_button: true,
+        input_param_name: "columns"
+      },
+      bins: {
+        type: "number",
+        label: "分箱数量",
+        required: true,
+        default: 30,
+        min: 5,
+        max: 100,
+        description: "直方图的分箱数量，影响分布的精细程度"
+      },
+      show_statistics: {
+        type: "boolean",
+        label: "显示统计信息",
+        default: true,
+        description: "是否显示均值、标准差等统计信息"
+      },
+      color_scheme: {
+        type: "select",
+        label: "颜色方案",
+        default: "default",
+        options: [
+          { value: "default", label: "默认配色" },
+          { value: "blue", label: "蓝色系" },
+          { value: "green", label: "绿色系" },
+          { value: "orange", label: "橙色系" },
+          { value: "purple", label: "紫色系" }
+        ],
+        description: "直方图的颜色配色方案"
       },
     },
   },

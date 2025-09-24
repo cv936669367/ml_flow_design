@@ -20,8 +20,11 @@
     <!-- 因子趋势折线图视图 -->
     <FactorTrendLineView v-if="shouldShowFactorTrendLine" :execution-data="executionData" />
 
+    <!-- 因子分布直方图视图 -->
+    <FactorDistributionView v-if="shouldShowFactorDistribution" :execution-data="executionData" />
+
     <!-- 暂无数据提示 -->
-    <div v-if="!shouldShowTable && !shouldShowHeatmap && !shouldShowFeatureImportance && !shouldShowFactorTrendLine" class="no-data">
+    <div v-if="!shouldShowTable && !shouldShowHeatmap && !shouldShowFeatureImportance && !shouldShowFactorTrendLine && !shouldShowFactorDistribution" class="no-data">
       <p>暂无可视化数据</p>
     </div>
   </div>
@@ -33,6 +36,7 @@ import TableView from './TableView.vue'
 import HeatmapView from './HeatmapView.vue'
 import FeatureImportanceView from './FeatureImportanceView.vue'
 import FactorTrendLineView from './FactorTrendLineView.vue'
+import FactorDistributionView from './FactorDistributionView.vue'
 
 const props = defineProps({
   executionData: {
@@ -69,6 +73,13 @@ const shouldShowFeatureImportance = computed(() => {
 const shouldShowFactorTrendLine = computed(() => {
   return props.executionData &&
     props.executionData.chart_type === 'factor_trend_line' &&
+    props.executionData.chart_data
+})
+
+// 判断是否显示因子分布直方图
+const shouldShowFactorDistribution = computed(() => {
+  return props.executionData &&
+    props.executionData.chart_type === 'factor_distribution' &&
     props.executionData.chart_data
 })
 </script>

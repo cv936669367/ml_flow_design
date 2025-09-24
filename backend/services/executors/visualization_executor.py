@@ -125,6 +125,8 @@ class VisualizationExecutor(BaseNodeExecutor):
                 return self._create_feature_importance(prepared_input)
             elif self.node_type == "factor_trend_line":
                 return self._create_factor_trend_line(prepared_input)
+            elif self.node_type == "factor_distribution":
+                return self._create_factor_distribution(prepared_input)
             else:
                 return False, f"不支持的可视化类型: {self.node_type}", {}
 
@@ -1508,7 +1510,7 @@ class VisualizationExecutor(BaseNodeExecutor):
             # 验证和调整行范围参数
             start_row = max(1, int(start_row))  # 确保起始行至少为1
             end_row = max(start_row, int(end_row))  # 确保结束行不小于起始行
-            
+
             # 限制最大行数为300行
             if end_row - start_row + 1 > 300:
                 end_row = start_row + 299
@@ -1524,13 +1526,19 @@ class VisualizationExecutor(BaseNodeExecutor):
             # 应用行范围选择（转换为0-based索引）
             start_idx = start_row - 1  # 转换为0-based索引
             end_idx = min(end_row, len(df_clean))  # 确保不超过数据长度
-            
+
             if start_idx >= len(df_clean):
-                return False, f"起始行 {start_row} 超出数据范围（共 {len(df_clean)} 行）", {}
-            
+                return (
+                    False,
+                    f"起始行 {start_row} 超出数据范围（共 {len(df_clean)} 行）",
+                    {},
+                )
+
             df_clean = df_clean.iloc[start_idx:end_idx].copy()
-            
-            self.log(f"应用行范围选择: 从第{start_row}行到第{end_idx}行，共{len(df_clean)}行数据")
+
+            self.log(
+                f"应用行范围选择: 从第{start_row}行到第{end_idx}行，共{len(df_clean)}行数据"
+            )
 
             # 删除缺失值
             df_clean = df_clean.dropna()
@@ -1628,5 +1636,170 @@ class VisualizationExecutor(BaseNodeExecutor):
 
         except Exception as e:
             error_msg = f"因子趋势折线图数据创建失败: {str(e)}"
+            self.log(error_msg, "error")
+            return False, error_msg, {}
+
+    def _create_factor_distribution(
+        self, input_data: Dict[str, Any]
+    ) -> Tuple[bool, str, Dict[str, Any]]:
+        """
+        创建因子分布直方图数据，返回给前端用ECharts显示
+        """
+        try:
+            # 导入scipy.stats用于正态分布计算
+            from scipy import stats
+
+            # 获取输入数据
+            df = input_data.get("data")
+            if df is None:
+                return False, "缺少输入数据", {}
+
+            if not isinstance(df, pd.DataFrame):
+                return False, "输入数据必须是DataFrame", {}
+
+            # 获取配置参数 - 优先从 input_data 获取，然后从 config 获取
+            columns_config = input_data.get("factor_columns") or self.get_config_value(
+                "columns", ""
+            )
+            bins = input_data.get("bins") or self.get_config_value("bins", 30)
+            show_statistics = input_data.get(
+                "show_statistics", self.get_config_value("show_statistics", True)
+            )
+            color_scheme = input_data.get("color_scheme") or self.get_config_value(
+                "color_scheme", "default"
+            )
+
+            # 选择因子列 - 处理字符串和列表两种情况
+            if columns_config:
+                if isinstance(columns_config, list):
+                    factor_columns = [str(col).strip() for col in columns_config]
+                elif isinstance(columns_config, str):
+                    factor_columns = [col.strip() for col in columns_config.split(",")]
+                else:
+                    factor_columns = [
+                        str(col).strip() for col in str(columns_config).split(",")
+                    ]
+                factor_columns = [
+                    col for col in factor_columns if col and col in df.columns
+                ]
+            else:
+                # 使用所有数值列
+                factor_columns = df.select_dtypes(include=[np.number]).columns.tolist()
+
+            if not factor_columns:
+                return False, "没有找到有效的因子列", {}
+
+            # 验证bins参数
+            bins = max(5, min(100, int(bins)))  # 限制在5-100之间
+
+            self.log(f"创建因子分布直方图: 因子列={factor_columns}, 分箱数={bins}")
+
+            # 数据预处理
+            df_clean = df[factor_columns].copy()
+
+            # 删除缺失值
+            df_clean = df_clean.dropna()
+
+            if len(df_clean) == 0:
+                return False, "处理后没有有效数据", {}
+
+            # 准备分布数据
+            distribution_data = []
+            statistics_data = {}
+
+            for col in factor_columns:
+                col_data = df_clean[col]
+
+                # 计算直方图数据
+                hist_counts, bin_edges = np.histogram(col_data, bins=bins)
+
+                # 计算bin中心点
+                bin_centers = [
+                    (bin_edges[i] + bin_edges[i + 1]) / 2
+                    for i in range(len(bin_edges) - 1)
+                ]
+
+                # 准备直方图数据
+                histogram_data = []
+                for i, count in enumerate(hist_counts):
+                    histogram_data.append(
+                        {
+                            "value": [bin_centers[i], int(count)],
+                            "bin_start": float(bin_edges[i]),
+                            "bin_end": float(bin_edges[i + 1]),
+                            "count": int(count),
+                        }
+                    )
+
+                # 计算统计信息
+                if show_statistics:
+                    statistics_data[col] = {
+                        "count": int(col_data.count()),
+                        "mean": float(col_data.mean()),
+                        "std": float(col_data.std()),
+                        "min": float(col_data.min()),
+                        "max": float(col_data.max()),
+                        "median": float(col_data.median()),
+                        "q25": float(col_data.quantile(0.25)),
+                        "q75": float(col_data.quantile(0.75)),
+                        "skewness": float(col_data.skew()),
+                        "kurtosis": float(col_data.kurtosis()),
+                    }
+
+                # 组装该因子的分布数据
+                factor_distribution = {
+                    "name": col,
+                    "data": histogram_data,
+                    "bin_edges": [float(edge) for edge in bin_edges],
+                    "bin_width": float(bin_edges[1] - bin_edges[0]),
+                }
+
+                distribution_data.append(factor_distribution)
+
+            # 准备图表数据
+            chart_data = {
+                "factors": distribution_data,
+                "config": {
+                    "bins": bins,
+                    "show_statistics": show_statistics,
+                    "color_scheme": color_scheme,
+                },
+            }
+
+            # 准备输出数据
+            output_data = {
+                "chart_type": "factor_distribution",
+                "chart_data": chart_data,
+                "statistics": statistics_data,
+                "chart_config": {
+                    "factor_columns": factor_columns,
+                    "bins": bins,
+                    "show_statistics": show_statistics,
+                    "color_scheme": color_scheme,
+                },
+                "view_info": {
+                    "type": "factor_distribution",
+                    "factor_columns": factor_columns,
+                    "data_points": len(df_clean),
+                    "bins": bins,
+                    "total_original_rows": len(df),
+                    "create_time": datetime.now().isoformat(),
+                },
+            }
+
+            # 确保所有数据都可以JSON序列化
+            output_data = ensure_json_serializable(output_data)
+
+            # 保存输出数据
+            saved_output = self.save_outputs(output_data)
+
+            return (
+                True,
+                f"因子分布直方图数据创建成功: {len(factor_columns)}个因子, {len(df_clean)}个数据点, {bins}个分箱",
+                saved_output,
+            )
+
+        except Exception as e:
+            error_msg = f"因子分布直方图数据创建失败: {str(e)}"
             self.log(error_msg, "error")
             return False, error_msg, {}

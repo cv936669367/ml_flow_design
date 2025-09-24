@@ -7,7 +7,7 @@
         <div class="header-actions">
           <el-button type="primary" size="small" :icon="RefreshIcon" @click="refreshChart" :loading="isRefreshing"
             circle title="刷新图表" />
-          <el-button type="primary" size="small" :icon="isFullscreen ? ExitFullscreenIcon : FullscreenIcon" 
+          <el-button type="primary" size="small" :icon="isFullscreen ? ExitFullscreenIcon : FullscreenIcon"
             @click="toggleFullscreen" circle :title="isFullscreen ? '退出全屏' : '全屏显示'" />
         </div>
       </div>
@@ -117,7 +117,7 @@
 
 <script setup>
 import * as echarts from 'echarts'
-import { ref, computed, onMounted, onBeforeUnmount, watch, nextTick } from 'vue'
+import { ref, computed, onMounted, onBeforeUnmount, watch, nextTick, defineEmits } from 'vue'
 import { Refresh as RefreshIcon, FullScreen as FullscreenIcon, Aim as ExitFullscreenIcon } from '@element-plus/icons-vue'
 // Props
 const props = defineProps({
@@ -181,7 +181,7 @@ const emit = defineEmits(['chart-refreshed'])
 const chartRef = ref(null)
 const isRefreshing = ref(false)
 const isFullscreen = ref(false)
-let myChart = null
+let chartInstance = null
 let resizeObserver = null
 
 // 全屏功能
@@ -197,11 +197,11 @@ const toggleFullscreen = async () => {
       await document.exitFullscreen()
       isFullscreen.value = false
     }
-    
+
     // 延迟调整图表大小，确保全屏切换完成
     setTimeout(() => {
-      if (myChart) {
-        myChart.resize()
+      if (chartInstance) {
+        chartInstance.resize()
       }
     }, 100)
   } catch (error) {
@@ -212,8 +212,8 @@ const toggleFullscreen = async () => {
 // 监听全屏状态变化
 const handleFullscreenChange = () => {
   isFullscreen.value = !!document.fullscreenElement
-  if (myChart) {
-    setTimeout(() => myChart.resize(), 100)
+  if (chartInstance) {
+    setTimeout(() => chartInstance.resize(), 100)
   }
 }
 
@@ -262,13 +262,13 @@ const refreshChart = async () => {
 
     // 安全地重新初始化图表
     try {
-      if (myChart) {
-        myChart.dispose()
-        myChart = null
+      if (chartInstance) {
+        chartInstance.dispose()
+        chartInstance = null
       }
     } catch (disposeError) {
       console.warn('图表dispose失败:', disposeError)
-      myChart = null
+      chartInstance = null
     }
 
     await nextTick()
@@ -320,7 +320,7 @@ function getSeriesName(xval, yval, xidx, yidx) {
 // 初始化图表
 const initChart = () => {
   if (chartRef.value) {
-    myChart = echarts.init(chartRef.value, 'dark')
+    chartInstance = echarts.init(chartRef.value, 'dark')
 
     const option = {
       matrix: {
@@ -344,7 +344,7 @@ const initChart = () => {
           data: [
             {
               coord: [-1, -1],
-              value: 'Time'
+              value: '-'
             }
           ],
           label: {
@@ -487,14 +487,14 @@ const initChart = () => {
       })
     })
 
-    option && myChart.setOption(option)
+    option && chartInstance.setOption(option)
   }
 }
 
 // 调整图表大小
 const resizeChart = () => {
-  if (myChart) {
-    myChart.resize()
+  if (chartInstance) {
+    chartInstance.resize()
   }
 }
 
@@ -511,7 +511,7 @@ onMounted(() => {
 
   // 监听窗口大小变化
   window.addEventListener('resize', resizeChart)
-  
+
   // 监听全屏状态变化
   document.addEventListener('fullscreenchange', handleFullscreenChange)
 
@@ -534,9 +534,9 @@ onMounted(() => {
 })
 
 onBeforeUnmount(() => {
-  if (myChart) {
-    myChart.dispose()
-    myChart = null
+  if (chartInstance) {
+    chartInstance.dispose()
+    chartInstance = null
   }
 
   // 清理ResizeObserver
