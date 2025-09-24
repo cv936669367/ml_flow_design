@@ -1,7 +1,15 @@
 <template>
-  <div class="table-container">
+  <div ref="tableRef" class="table-container">
     <div class="table-header">
-      <h3>{{ tableTitle }}</h3>
+      <div class="header-top">
+        <h3>{{ tableTitle }}</h3>
+        <div class="header-actions">
+          <el-button type="primary" size="small" :icon="RefreshIcon" @click="refreshTable" :loading="isRefreshing"
+            circle title="刷新表格" />
+          <el-button type="primary" size="small" :icon="isFullscreen ? ExitFullscreenIcon : FullscreenIcon" 
+            @click="toggleFullscreen" circle :title="isFullscreen ? '退出全屏' : '全屏显示'" />
+        </div>
+      </div>
       <div class="table-info">
         <span>总行数: {{ viewInfo.total_rows }}</span>
         <span>总列数: {{ viewInfo.total_columns }}</span>
@@ -45,7 +53,8 @@
 </template>
 
 <script setup>
-import { computed } from 'vue'
+import { computed, ref, onMounted, onUnmounted, nextTick } from 'vue'
+import { Refresh as RefreshIcon, FullScreen as FullscreenIcon, Aim as ExitFullscreenIcon } from '@element-plus/icons-vue'
 
 const props = defineProps({
   executionData: {
@@ -53,6 +62,10 @@ const props = defineProps({
     default: () => ({})
   }
 })
+
+const tableRef = ref(null)
+const isRefreshing = ref(false)
+const isFullscreen = ref(false)
 
 // 表格数据
 const tableData = computed(() => {
@@ -108,6 +121,85 @@ const formatStatValue = (stat) => {
   }
   return String(stat)
 }
+
+// 刷新表格
+const refreshTable = async () => {
+  if (isRefreshing.value) return
+
+  isRefreshing.value = true
+  try {
+    // 模拟刷新过程
+    await nextTick()
+    // 这里可以添加重新获取数据的逻辑
+  } catch (error) {
+    console.error('刷新表格失败:', error)
+  } finally {
+    // 延迟一点时间显示刷新效果
+    setTimeout(() => {
+      isRefreshing.value = false
+    }, 500)
+  }
+}
+
+// 全屏功能
+const toggleFullscreen = async () => {
+  try {
+    if (!isFullscreen.value) {
+      // 进入全屏
+      const element = tableRef.value
+      if (element.requestFullscreen) {
+        await element.requestFullscreen()
+      } else if (element.webkitRequestFullscreen) {
+        await element.webkitRequestFullscreen()
+      } else if (element.mozRequestFullScreen) {
+        await element.mozRequestFullScreen()
+      } else if (element.msRequestFullscreen) {
+        await element.msRequestFullscreen()
+      }
+    } else {
+      // 退出全屏
+      if (document.exitFullscreen) {
+        await document.exitFullscreen()
+      } else if (document.webkitExitFullscreen) {
+        await document.webkitExitFullscreen()
+      } else if (document.mozCancelFullScreen) {
+        await document.mozCancelFullScreen()
+      } else if (document.msExitFullscreen) {
+        await document.msExitFullscreen()
+      }
+    }
+  } catch (error) {
+    console.error('全屏切换失败:', error)
+  }
+}
+
+// 监听全屏状态变化
+const handleFullscreenChange = () => {
+  isFullscreen.value = !!(
+    document.fullscreenElement ||
+    document.webkitFullscreenElement ||
+    document.mozFullScreenElement ||
+    document.msFullscreenElement
+  )
+}
+
+// 组件挂载
+onMounted(() => {
+  // 监听全屏状态变化
+  document.addEventListener('fullscreenchange', handleFullscreenChange)
+  document.addEventListener('webkitfullscreenchange', handleFullscreenChange)
+  document.addEventListener('mozfullscreenchange', handleFullscreenChange)
+  document.addEventListener('MSFullscreenChange', handleFullscreenChange)
+})
+
+// 组件卸载
+onUnmounted(() => {
+  // 清理全屏事件监听
+  document.removeEventListener('fullscreenchange', handleFullscreenChange)
+  document.removeEventListener('webkitfullscreenchange', handleFullscreenChange)
+  document.removeEventListener('mozfullscreenchange', handleFullscreenChange)
+  document.removeEventListener('MSFullscreenChange', handleFullscreenChange)
+})
 </script>
 
 <style scoped>
@@ -126,8 +218,21 @@ const formatStatValue = (stat) => {
   padding: 16px;
 }
 
+.header-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 8px;
+}
+
+.header-actions {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
 .table-header h3 {
-  margin: 0 0 8px 0;
+  margin: 0;
   color: #ffffff;
   font-size: 16px;
   font-weight: 600;
@@ -246,5 +351,33 @@ const formatStatValue = (stat) => {
 .stat-value {
   color: #ffffff;
   font-family: monospace;
+}
+
+/* 全屏模式样式优化 */
+.table-container:fullscreen {
+  background: #1a1a1a;
+  padding: 20px;
+  overflow: auto !important;
+  height: 100vh !important;
+  width: 100vw !important;
+}
+
+.table-container:fullscreen .table-wrapper {
+  max-height: calc(100vh - 300px);
+  min-height: 400px;
+  overflow-y: auto !important;
+}
+
+.table-container:fullscreen .header-actions {
+  gap: 12px;
+}
+
+.table-container:fullscreen .data-table {
+  font-size: 14px;
+}
+
+.table-container:fullscreen .statistics {
+  max-height: 200px;
+  overflow-y: auto;
 }
 </style>

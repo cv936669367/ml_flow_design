@@ -1,7 +1,7 @@
 /*
  * @Author: H_x
  * @Date: 2025-09-03 13:14:44
- * @LastEditTime: 2025-09-22 18:52:39
+ * @LastEditTime: 2025-09-23 19:44:34
  * @LastEditors: H_x
  * @Description: 
  * @FilePath: /ai_flow_design/frontend/src/utils/nodeTypes.js
@@ -854,7 +854,6 @@ export const VISUALIZATION_NODES = [
       }
     },
   },
-
   {
     type: "relationship_heatmap",
     label: "关系热力图",
@@ -862,7 +861,7 @@ export const VISUALIZATION_NODES = [
     category: NODE_CATEGORIES.VISUALIZATION,
     color: "#eb2f96",
     description: "展示数据间的关系强度热力图",
-    inputs: [{ name: "columns", label: "展示列", type: "dataframe" }, { name: "data", label: "输入数据", type: "dataframe" }],
+    inputs: [{ name: "columns", label: "展示列", type: "array" }, { name: "data", label: "输入数据", type: "dataframe" }],
     outputs: [
     ],
     config: {
@@ -909,6 +908,77 @@ export const VISUALIZATION_NODES = [
         default: "10,8",
         description: "图形尺寸，格式：宽,高（英寸）"
       }
+    },
+  },
+  {
+    type: "factor_trend_line",
+    label: "因子趋势折线图",
+    icon: "DataLine",
+    category: NODE_CATEGORIES.VISUALIZATION,
+    color: "#eb2f96",
+    description: "展示因子数据的时间序列趋势变化",
+    inputs: [{ name: "columns", label: "展示列", type: "array" }, { name: "data", label: "输入数据", type: "dataframe" }],
+    outputs: [
+    ],
+    config: {
+      columns: {
+        type: "multiselect",
+        label: "展示列",
+        required: true,
+        description: "选择要展示趋势的因子列",
+        refresh_button: true,
+        input_param_name: "columns"
+      },
+      start_row: {
+        type: "number",
+        label: "起始行",
+        required: true,
+        default: 1,
+        min: 1,
+        description: "显示数据的起始行号（从1开始）"
+      },
+      end_row: {
+        type: "number",
+        label: "结束行",
+        required: true,
+        default: 50,
+        min: 1,
+        description: "显示数据的结束行号,最多300行"
+      },
+      chart_type: {
+        type: "select",
+        label: "图表类型",
+        default: "line",
+        options: [
+          { value: "line", label: "折线图" },
+          { value: "area", label: "面积图" },
+        ],
+        description: "选择趋势图的展示类型"
+      },
+      show_points: {
+        type: "boolean",
+        label: "显示数据点",
+        default: true,
+        description: "是否在折线上显示数据点"
+      },
+      smooth_curve: {
+        type: "boolean",
+        label: "平滑曲线",
+        default: false,
+        description: "是否使用平滑曲线连接数据点"
+      },
+      color_scheme: {
+        type: "select",
+        label: "颜色方案",
+        default: "default",
+        options: [
+          { value: "default", label: "默认配色" },
+          { value: "warm", label: "暖色调" },
+          { value: "cool", label: "冷色调" },
+          { value: "rainbow", label: "彩虹色" }
+        ],
+        description: "折线图的颜色配色方案"
+      },
     },
   },
   {

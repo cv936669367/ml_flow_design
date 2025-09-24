@@ -73,6 +73,7 @@ class NodeExecutionEngine:
             "pair_plot": VisualizationExecutor,
             "table_view": VisualizationExecutor,  # 表格展示
             "feature_importance": VisualizationExecutor,  # 特征重要性
+            "factor_trend_line": VisualizationExecutor,  # 因子趋势线
             "data_visualization": VisualizationExecutor,  # 兼容旧版本
             "relationship_heatmap": VisualizationExecutor,  # 关系热力图
             # 预测类型

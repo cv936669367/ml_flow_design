@@ -141,12 +141,23 @@ const shouldShowStatusPanel = computed(() => {
 const shouldShowTable = computed(() => {
     const executionData = (node as any).executionData;
     if (!executionData || !executionData.output) {
+        console.log('shouldShowTable: no executionData or output', { executionData, nodeId: node.id });
         return false;
     }
 
     const output = executionData.output;
-    return output.view_info &&
-        ['table_view', 'relationship_heatmap', 'feature_importance'].includes(output.view_info.type);
+    const result = output.view_info &&
+        ['table_view', 'relationship_heatmap', 'feature_importance', 'factor_trend_line'].includes(output.view_info.type);
+    
+    console.log('shouldShowTable check:', {
+        nodeId: node.id,
+        hasViewInfo: !!output.view_info,
+        viewType: output.view_info?.type,
+        chartType: output.chart_type,
+        result: result
+    });
+    
+    return result;
 });
 
 // 检查端口是否有连线

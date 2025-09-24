@@ -123,6 +123,8 @@ class VisualizationExecutor(BaseNodeExecutor):
                 return self._create_table_view(prepared_input)
             elif self.node_type == "feature_importance":
                 return self._create_feature_importance(prepared_input)
+            elif self.node_type == "factor_trend_line":
+                return self._create_factor_trend_line(prepared_input)
             else:
                 return False, f"不支持的可视化类型: {self.node_type}", {}
 
@@ -1282,10 +1284,10 @@ class VisualizationExecutor(BaseNodeExecutor):
             # 获取输入数据
             model = input_data.get("model")
             X = input_data.get("X")
-            
+
             if model is None:
                 return False, "缺少训练模型", {}
-            
+
             if X is None:
                 return False, "缺少特征数据", {}
 
@@ -1303,12 +1305,12 @@ class VisualizationExecutor(BaseNodeExecutor):
             # 计算特征重要性
             feature_names = X.columns.tolist()
             importance_scores = None
-            
+
             if method == "builtin":
                 # 使用模型内置的特征重要性
-                if hasattr(model, 'feature_importances_'):
+                if hasattr(model, "feature_importances_"):
                     importance_scores = model.feature_importances_
-                elif hasattr(model, 'coef_'):
+                elif hasattr(model, "coef_"):
                     # 对于线性模型，使用系数的绝对值
                     coef = model.coef_
                     if len(coef.shape) > 1:
@@ -1318,15 +1320,15 @@ class VisualizationExecutor(BaseNodeExecutor):
                         importance_scores = np.abs(coef)
                 else:
                     return False, "模型不支持内置特征重要性", {}
-                    
+
             elif method == "permutation":
                 # 排列重要性
                 try:
                     from sklearn.inspection import permutation_importance
-                    
+
                     # 需要有目标变量来计算排列重要性
                     # 这里我们假设模型已经训练好，使用X作为测试集
-                    if hasattr(model, 'predict'):
+                    if hasattr(model, "predict"):
                         # 生成预测作为伪目标
                         y_pred = model.predict(X)
                         perm_importance = permutation_importance(
@@ -1337,30 +1339,36 @@ class VisualizationExecutor(BaseNodeExecutor):
                         return False, "模型不支持predict方法，无法计算排列重要性", {}
                 except ImportError:
                     return False, "需要安装scikit-learn来计算排列重要性", {}
-                    
+
             elif method == "shap":
                 # SHAP值
                 try:
                     import shap
-                    
+
                     # 创建SHAP解释器
-                    if hasattr(model, 'predict_proba'):
+                    if hasattr(model, "predict_proba"):
                         # 分类模型
-                        explainer = shap.Explainer(model.predict_proba, X.sample(min(100, len(X))))
+                        explainer = shap.Explainer(
+                            model.predict_proba, X.sample(min(100, len(X)))
+                        )
                     else:
                         # 回归模型
-                        explainer = shap.Explainer(model.predict, X.sample(min(100, len(X))))
-                    
+                        explainer = shap.Explainer(
+                            model.predict, X.sample(min(100, len(X)))
+                        )
+
                     # 计算SHAP值
                     shap_values = explainer(X.sample(min(500, len(X))))
-                    
+
                     # 取SHAP值的平均绝对值作为重要性
                     if len(shap_values.values.shape) > 2:
                         # 多分类情况
-                        importance_scores = np.mean(np.abs(shap_values.values), axis=(0, 2))
+                        importance_scores = np.mean(
+                            np.abs(shap_values.values), axis=(0, 2)
+                        )
                     else:
                         importance_scores = np.mean(np.abs(shap_values.values), axis=0)
-                        
+
                 except ImportError:
                     return False, "需要安装shap库来计算SHAP值", {}
                 except Exception as e:
@@ -1373,45 +1381,50 @@ class VisualizationExecutor(BaseNodeExecutor):
 
             # 确保重要性分数和特征名称长度一致
             if len(importance_scores) != len(feature_names):
-                return False, f"特征重要性分数数量({len(importance_scores)})与特征数量({len(feature_names)})不匹配", {}
+                return (
+                    False,
+                    f"特征重要性分数数量({len(importance_scores)})与特征数量({len(feature_names)})不匹配",
+                    {},
+                )
 
             # 标准化重要性分数
             if normalize:
                 importance_scores = importance_scores / np.max(importance_scores)
 
             # 创建特征重要性DataFrame
-            importance_df = pd.DataFrame({
-                'feature': feature_names,
-                'importance': importance_scores
-            })
-            
+            importance_df = pd.DataFrame(
+                {"feature": feature_names, "importance": importance_scores}
+            )
+
             # 按重要性排序并取前top_k个
-            importance_df = importance_df.sort_values('importance', ascending=False).head(top_k)
+            importance_df = importance_df.sort_values(
+                "importance", ascending=False
+            ).head(top_k)
 
             # 准备ECharts柱状图数据
             chart_data = {
-                "features": importance_df['feature'].tolist(),
-                "importance": importance_df['importance'].tolist(),
-                "max_value": float(importance_df['importance'].max()),
-                "min_value": float(importance_df['importance'].min()),
+                "features": importance_df["feature"].tolist(),
+                "importance": importance_df["importance"].tolist(),
+                "max_value": float(importance_df["importance"].max()),
+                "min_value": float(importance_df["importance"].min()),
             }
 
             # 准备统计信息
             stats = {
                 "total_features": len(feature_names),
                 "displayed_features": len(importance_df),
-                "max_importance": float(importance_df['importance'].max()),
-                "min_importance": float(importance_df['importance'].min()),
-                "mean_importance": float(importance_df['importance'].mean()),
+                "max_importance": float(importance_df["importance"].max()),
+                "min_importance": float(importance_df["importance"].min()),
+                "mean_importance": float(importance_df["importance"].mean()),
                 "method": method,
-                "normalized": normalize
+                "normalized": normalize,
             }
 
             # 准备输出数据，参考correlation_matrix的格式
             output_data = {
                 "chart_type": "feature_importance",
                 "chart_data": chart_data,
-                "feature_importance": importance_df.to_dict('records'),
+                "feature_importance": importance_df.to_dict("records"),
                 "statistics": stats,
                 "chart_config": {
                     "title": title,
@@ -1445,5 +1458,175 @@ class VisualizationExecutor(BaseNodeExecutor):
 
         except Exception as e:
             error_msg = f"特征重要性数据创建失败: {str(e)}"
+            self.log(error_msg, "error")
+            return False, error_msg, {}
+
+    def _create_factor_trend_line(
+        self, input_data: Dict[str, Any]
+    ) -> Tuple[bool, str, Dict[str, Any]]:
+        """
+        创建因子趋势折线图数据，返回给前端用ECharts显示
+        """
+        try:
+            # 获取输入数据
+            df = input_data.get("data")
+            if df is None:
+                return False, "缺少输入数据", {}
+
+            if not isinstance(df, pd.DataFrame):
+                return False, "输入数据必须是DataFrame", {}
+
+            # 获取配置参数
+            columns_config = self.get_config_value("columns", "")
+            chart_type = self.get_config_value("chart_type", "line")
+            show_points = self.get_config_value("show_points", True)
+            smooth_curve = self.get_config_value("smooth_curve", False)
+            color_scheme = self.get_config_value("color_scheme", "default")
+            start_row = self.get_config_value("start_row", 1)
+            end_row = self.get_config_value("end_row", 50)
+
+            # 选择因子列 - 处理字符串和列表两种情况
+            if columns_config:
+                if isinstance(columns_config, list):
+                    factor_columns = [str(col).strip() for col in columns_config]
+                elif isinstance(columns_config, str):
+                    factor_columns = [col.strip() for col in columns_config.split(",")]
+                else:
+                    factor_columns = [
+                        str(col).strip() for col in str(columns_config).split(",")
+                    ]
+                factor_columns = [
+                    col for col in factor_columns if col and col in df.columns
+                ]
+            else:
+                # 使用所有数值列
+                factor_columns = df.select_dtypes(include=[np.number]).columns.tolist()
+
+            if not factor_columns:
+                return False, "没有找到有效的因子列", {}
+
+            # 验证和调整行范围参数
+            start_row = max(1, int(start_row))  # 确保起始行至少为1
+            end_row = max(start_row, int(end_row))  # 确保结束行不小于起始行
+            
+            # 限制最大行数为300行
+            if end_row - start_row + 1 > 300:
+                end_row = start_row + 299
+                self.log(f"行范围超过300行限制，自动调整为: {start_row}-{end_row}")
+
+            self.log(
+                f"创建因子趋势折线图: 因子列={factor_columns}, 行范围={start_row}-{end_row}, 使用数据索引作为时间轴"
+            )
+
+            # 数据预处理
+            df_clean = df[factor_columns].copy()
+
+            # 应用行范围选择（转换为0-based索引）
+            start_idx = start_row - 1  # 转换为0-based索引
+            end_idx = min(end_row, len(df_clean))  # 确保不超过数据长度
+            
+            if start_idx >= len(df_clean):
+                return False, f"起始行 {start_row} 超出数据范围（共 {len(df_clean)} 行）", {}
+            
+            df_clean = df_clean.iloc[start_idx:end_idx].copy()
+            
+            self.log(f"应用行范围选择: 从第{start_row}行到第{end_idx}行，共{len(df_clean)}行数据")
+
+            # 删除缺失值
+            df_clean = df_clean.dropna()
+
+            if len(df_clean) == 0:
+                return False, "处理后没有有效数据", {}
+
+            # 准备时间轴数据 - 使用数据索引
+            time_data = list(range(len(df_clean)))
+            time_data = [f"{i+1}" for i in time_data]
+
+            # 准备因子数据
+            series_data = []
+            for col in factor_columns:
+                values = df_clean[col].tolist()
+                # 确保数值可以JSON序列化
+                values = [
+                    float(v) if pd.notna(v) and not np.isinf(v) else None
+                    for v in values
+                ]
+
+                series_data.append(
+                    {
+                        "name": col,
+                        "data": values,
+                        "type": chart_type,
+                        "smooth": smooth_curve,
+                        "showSymbol": show_points,
+                    }
+                )
+
+            # 计算统计信息
+            stats = {}
+            for col in factor_columns:
+                col_data = df_clean[col]
+                stats[col] = {
+                    "count": int(col_data.count()),
+                    "mean": float(col_data.mean()) if col_data.count() > 0 else None,
+                    "std": float(col_data.std()) if col_data.count() > 0 else None,
+                    "min": float(col_data.min()) if col_data.count() > 0 else None,
+                    "max": float(col_data.max()) if col_data.count() > 0 else None,
+                }
+
+            # 准备图表数据
+            chart_data = {
+                "time_axis": time_data,
+                "series": series_data,
+                "config": {
+                    "chart_type": chart_type,
+                    "show_points": show_points,
+                    "smooth_curve": smooth_curve,
+                    "color_scheme": color_scheme,
+                },
+            }
+
+            # 准备输出数据
+            output_data = {
+                "chart_type": "factor_trend_line",
+                "chart_data": chart_data,
+                "statistics": stats,
+                "chart_config": {
+                    "factor_columns": factor_columns,
+                    "chart_type": chart_type,
+                    "show_points": show_points,
+                    "smooth_curve": smooth_curve,
+                    "color_scheme": color_scheme,
+                    "use_index_as_time": True,
+                    "start_row": start_row,
+                    "end_row": end_idx,
+                    "selected_rows": len(df_clean),
+                },
+                "view_info": {
+                    "type": "factor_trend_line",
+                    "factor_columns": factor_columns,
+                    "data_points": len(df_clean),
+                    "time_axis_type": "index",
+                    "start_row": start_row,
+                    "end_row": end_idx,
+                    "total_original_rows": len(df),
+                    "create_time": datetime.now().isoformat(),
+                },
+            }
+
+            # 确保所有数据都可以JSON序列化
+            output_data = ensure_json_serializable(output_data)
+
+            # 保存输出数据
+            saved_output = self.save_outputs(output_data)
+
+            return (
+                True,
+                f"因子趋势折线图数据创建成功: {len(factor_columns)}个因子, {len(df_clean)}个时间点 (第{start_row}-{end_idx}行)",
+                saved_output,
+            )
+
+        except Exception as e:
+            error_msg = f"因子趋势折线图数据创建失败: {str(e)}"
             self.log(error_msg, "error")
             return False, error_msg, {}

@@ -6,6 +6,8 @@
         <div class="header-actions">
           <el-button type="primary" size="small" :icon="RefreshIcon" @click="refreshChart" :loading="isRefreshing"
             circle title="刷新图表" />
+          <el-button type="primary" size="small" :icon="isFullscreen ? ExitFullscreenIcon : FullscreenIcon" 
+            @click="toggleFullscreen" circle :title="isFullscreen ? '退出全屏' : '全屏显示'" />
         </div>
       </div>
       <div class="heatmap-info">
@@ -37,7 +39,7 @@
 <script setup>
 import { ref, computed, onMounted, onUnmounted, watch, nextTick } from 'vue'
 import * as echarts from 'echarts'
-import { Refresh as RefreshIcon } from '@element-plus/icons-vue'
+import { Refresh as RefreshIcon, FullScreen as FullscreenIcon, Aim as ExitFullscreenIcon } from '@element-plus/icons-vue'
 
 const props = defineProps({
   executionData: {
@@ -52,6 +54,7 @@ let resizeObserver = null
 
 // 刷新状态
 const isRefreshing = ref(false)
+const isFullscreen = ref(false)
 
 // 热力图数据
 const heatmapData = computed(() => {
@@ -227,6 +230,39 @@ const refreshChart = async () => {
   }
 }
 
+// 全屏功能
+const toggleFullscreen = async () => {
+  const container = chartRef.value?.parentElement?.parentElement // 获取整个组件容器
+  if (!container) return
+
+  try {
+    if (!document.fullscreenElement) {
+      await container.requestFullscreen()
+      isFullscreen.value = true
+    } else {
+      await document.exitFullscreen()
+      isFullscreen.value = false
+    }
+    
+    // 延迟调整图表大小，确保全屏切换完成
+    setTimeout(() => {
+      if (chartInstance) {
+        chartInstance.resize()
+      }
+    }, 100)
+  } catch (error) {
+    console.error('全屏切换失败:', error)
+  }
+}
+
+// 监听全屏状态变化
+const handleFullscreenChange = () => {
+  isFullscreen.value = !!document.fullscreenElement
+  if (chartInstance) {
+    setTimeout(() => chartInstance.resize(), 100)
+  }
+}
+
 // 文本截断功能
 const truncateText = (text, maxLength = 15) => {
   if (!text || typeof text !== 'string') return text;
@@ -265,6 +301,9 @@ onMounted(() => {
 
   // 监听窗口大小变化
   window.addEventListener('resize', resizeChart)
+  
+  // 监听全屏状态变化
+  document.addEventListener('fullscreenchange', handleFullscreenChange)
 
   // 使用ResizeObserver监听容器尺寸变化
   if (chartRef.value && window.ResizeObserver) {
@@ -299,6 +338,7 @@ onUnmounted(() => {
   }
 
   window.removeEventListener('resize', resizeChart)
+  document.removeEventListener('fullscreenchange', handleFullscreenChange)
 })
 </script>
 
@@ -395,5 +435,25 @@ onUnmounted(() => {
 .stat-value {
   color: #ffffff;
   font-family: monospace;
+}
+
+/* 全屏模式样式优化 */
+.heatmap-container:fullscreen {
+  background: #1a1a1a;
+  padding: 20px;
+  overflow: auto !important;
+  height: 100vh !important;
+  width: 100vw !important;
+}
+
+.heatmap-container:fullscreen .echarts-container {
+  height: calc(100vh - 300px);
+  min-height: 400px;
+  padding: 10px;
+  overflow: visible !important;
+}
+
+.heatmap-container:fullscreen .header-actions {
+  gap: 12px;
 }
 </style>

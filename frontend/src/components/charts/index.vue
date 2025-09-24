@@ -17,8 +17,11 @@
     <!-- 特征重要性视图 -->
     <FeatureImportanceView v-if="shouldShowFeatureImportance" :execution-data="executionData" />
 
+    <!-- 因子趋势折线图视图 -->
+    <FactorTrendLineView v-if="shouldShowFactorTrendLine" :execution-data="executionData" />
+
     <!-- 暂无数据提示 -->
-    <div v-if="!shouldShowTable && !shouldShowHeatmap && !shouldShowFeatureImportance" class="no-data">
+    <div v-if="!shouldShowTable && !shouldShowHeatmap && !shouldShowFeatureImportance && !shouldShowFactorTrendLine" class="no-data">
       <p>暂无可视化数据</p>
     </div>
   </div>
@@ -29,6 +32,7 @@ import { computed } from 'vue'
 import TableView from './TableView.vue'
 import HeatmapView from './HeatmapView.vue'
 import FeatureImportanceView from './FeatureImportanceView.vue'
+import FactorTrendLineView from './FactorTrendLineView.vue'
 
 const props = defineProps({
   executionData: {
@@ -59,6 +63,13 @@ const shouldShowFeatureImportance = computed(() => {
     props.executionData.chart_data &&
     props.executionData.chart_data.features &&
     props.executionData.chart_data.importance
+})
+
+// 判断是否显示因子趋势折线图
+const shouldShowFactorTrendLine = computed(() => {
+  return props.executionData &&
+    props.executionData.chart_type === 'factor_trend_line' &&
+    props.executionData.chart_data
 })
 </script>
 

@@ -108,10 +108,6 @@ const toggleCategory = (category) => {
 
 // 获取节点的SVG图标
 const getNodeSvgIcon = (nodeType) => {
-  // 直接从NODE_TYPE_TO_SVG_ICON映射表获取图标
-  if (nodeType === 'relationship_heatmap') {
-    console.log(NODE_TYPE_TO_SVG_ICON[nodeType], 'NODE_TYPE_TO_SVG_ICON[nodeType]')
-  }
   return NODE_TYPE_TO_SVG_ICON[nodeType] || null;
 };
 

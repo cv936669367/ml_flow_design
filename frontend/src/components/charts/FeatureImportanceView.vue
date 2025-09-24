@@ -6,6 +6,8 @@
         <div class="header-actions">
           <el-button type="primary" size="small" :icon="RefreshIcon" @click="refreshChart" :loading="isRefreshing"
             circle title="刷新图表" />
+          <el-button type="primary" size="small" :icon="isFullscreen ? ExitFullscreenIcon : FullscreenIcon"
+            @click="toggleFullscreen" circle :title="isFullscreen ? '退出全屏' : '全屏显示'" />
         </div>
       </div>
       <div class="feature-importance-info">
@@ -59,7 +61,7 @@
 <script setup>
 import { ref, computed, onMounted, onUnmounted, watch, nextTick } from 'vue'
 import * as echarts from 'echarts'
-import { Refresh as RefreshIcon } from '@element-plus/icons-vue'
+import { Refresh as RefreshIcon, FullScreen as FullscreenIcon, Aim as ExitFullscreenIcon } from '@element-plus/icons-vue'
 
 const props = defineProps({
   executionData: {
@@ -74,6 +76,7 @@ let resizeObserver = null
 
 // 刷新状态
 const isRefreshing = ref(false)
+const isFullscreen = ref(false)
 
 // 特征重要性数据
 const chartData = computed(() => {
@@ -280,6 +283,39 @@ const refreshChart = async () => {
   }
 }
 
+// 全屏功能
+const toggleFullscreen = async () => {
+  const container = chartRef.value?.parentElement?.parentElement // 获取整个组件容器
+  if (!container) return
+
+  try {
+    if (!document.fullscreenElement) {
+      await container.requestFullscreen()
+      isFullscreen.value = true
+    } else {
+      await document.exitFullscreen()
+      isFullscreen.value = false
+    }
+
+    // 延迟调整图表大小，确保全屏切换完成
+    setTimeout(() => {
+      if (chartInstance) {
+        chartInstance.resize()
+      }
+    }, 100)
+  } catch (error) {
+    console.error('全屏切换失败:', error)
+  }
+}
+
+// 监听全屏状态变化
+const handleFullscreenChange = () => {
+  isFullscreen.value = !!document.fullscreenElement
+  if (chartInstance) {
+    setTimeout(() => chartInstance.resize(), 100)
+  }
+}
+
 // 文本截断
 const truncateText = (text, maxLength = 50) => {
   if (!text) return ''
@@ -315,6 +351,9 @@ onMounted(() => {
     } else {
       window.addEventListener('resize', resizeChart)
     }
+
+    // 监听全屏状态变化
+    document.addEventListener('fullscreenchange', handleFullscreenChange)
   })
 })
 
@@ -328,6 +367,8 @@ onUnmounted(() => {
   } else {
     window.removeEventListener('resize', resizeChart)
   }
+
+  document.removeEventListener('fullscreenchange', handleFullscreenChange)
 })
 </script>
 
@@ -336,11 +377,16 @@ onUnmounted(() => {
   width: 100%;
   background: #1a1a1a;
   border-radius: 8px;
-  padding: 16px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
+  overflow: hidden;
+  margin: 16px 0;
   color: #e0e0e0;
 }
 
 .feature-importance-header {
+  background: #2d2d2d;
+  padding: 16px;
+  border-bottom: 1px solid #333;
   margin-bottom: 16px;
 }
 
@@ -374,6 +420,7 @@ onUnmounted(() => {
   width: 100%;
   height: 400px;
   margin-bottom: 16px;
+  padding: 16px;
 }
 
 .echarts-container {
@@ -383,6 +430,7 @@ onUnmounted(() => {
 
 .statistics {
   margin-bottom: 16px;
+  padding: 0 16px;
 }
 
 .statistics h4 {
@@ -419,6 +467,7 @@ onUnmounted(() => {
 
 .feature-details {
   margin-top: 16px;
+  padding: 0 16px 16px 16px;
 }
 
 .feature-details h4 {
@@ -482,5 +531,30 @@ onUnmounted(() => {
 
 :deep(.el-table__body tr:hover > td) {
   background-color: #2a2a2a !important;
+}
+
+/* 全屏模式样式优化 */
+.feature-importance-container:fullscreen {
+  background: #1a1a1a;
+  padding: 20px;
+  overflow: auto !important;
+  height: 100vh !important;
+  width: 100vw !important;
+}
+
+.feature-importance-container:fullscreen .echarts-container {
+  height: calc(100vh - 400px);
+  min-height: 400px;
+  padding: 10px;
+  overflow: visible !important;
+}
+
+.feature-importance-container:fullscreen .header-actions {
+  gap: 12px;
+}
+
+.feature-importance-container:fullscreen .feature-table {
+  max-height: calc(100vh - 500px);
+  overflow-y: auto !important;
 }
 </style>
