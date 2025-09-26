@@ -65,8 +65,16 @@
 
                   <!-- 多选器 -->
                   <div v-else-if="param.type === 'multiselect'" class="multiselect-with-refresh">
-                    <el-select filterable clearable v-model="nodeConfig.config[param.name]" multiple
-                      @change="updateNodeConfig" style="width: 100%" :placeholder="'请选择' + param.label">
+                    <el-select filterable clearable v-model="nodeConfig.config[param.name]" multiple collapse-tags
+                      collapse-tags-tooltip :max-collapse-tags="1" @change="handleMultiselectChange(param)"
+                      style="width: 100%" :placeholder="'请选择' + param.label" popper-class="custom-multiselect-header">
+                      <template #header>
+                        <el-checkbox :model-value="getCheckAllState(param).checkAll"
+                          :indeterminate="getCheckAllState(param).indeterminate"
+                          @change="handleCheckAll(param, $event)">
+                          全选
+                        </el-checkbox>
+                      </template>
                       <el-option v-for="option in param.options" :key="option.value" :label="option.label"
                         :value="option.value" />
                     </el-select>
@@ -493,6 +501,35 @@ const refreshOptions = async (param) => {
     // 清除loading状态
     refreshLoading.value[param.name] = false;
   }
+};
+
+// 多选器全选相关方法
+const handleMultiselectChange = (param) => {
+  updateNodeConfig();
+};
+
+const getCheckAllState = (param) => {
+  const selectedValues = nodeConfig.value.config[param.name] || [];
+  const allOptions = param.options || [];
+
+  if (selectedValues.length === 0) {
+    return { checkAll: false, indeterminate: false };
+  } else if (selectedValues.length === allOptions.length) {
+    return { checkAll: true, indeterminate: false };
+  } else {
+    return { checkAll: false, indeterminate: true };
+  }
+};
+
+const handleCheckAll = (param, checked) => {
+  if (checked) {
+    // 全选：选择所有选项
+    nodeConfig.value.config[param.name] = param.options.map(option => option.value);
+  } else {
+    // 取消全选：清空选择
+    nodeConfig.value.config[param.name] = [];
+  }
+  updateNodeConfig();
 };
 
 // 拖拽处理方法
@@ -969,6 +1006,21 @@ const removeFile = (param) => {
 .file-details {
   flex: 1;
   min-width: 0;
+}
+
+/* 多选器全选样式 */
+.custom-multiselect-header .el-checkbox {
+  display: flex;
+  height: unset;
+  padding: 8px 12px;
+  margin: 0;
+  border-bottom: 1px solid #333;
+  background: #2a2a2a;
+}
+
+.custom-multiselect-header .el-checkbox__label {
+  color: #ffffff;
+  font-weight: 500;
 }
 
 .file-name {

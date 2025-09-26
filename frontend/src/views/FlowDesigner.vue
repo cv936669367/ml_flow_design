@@ -164,11 +164,18 @@
           <template #default="{ row }">
             <el-tag :type="row.status === 'active' ? 'success' : 'info'">{{
               row.status
-            }}</el-tag>
+              }}</el-tag>
           </template>
         </el-table-column>
         <el-table-column prop="created_at" label="创建时间" width="180" />
         <el-table-column prop="updated_at" label="更新时间" width="180" />
+        <el-table-column label="操作" width="100" fixed="right">
+          <template #default="{ row }">
+            <el-button type="primary" size="small" @click.stop="copyFlow(row)" title="复制流程">
+              复制
+            </el-button>
+          </template>
+        </el-table-column>
       </el-table>
       <template #footer>
         <el-button @click="loadDialogVisible = false">取消</el-button>
@@ -476,6 +483,36 @@ const confirmSaveFlow = async () => {
   );
   if (instanceId) {
     saveDialogVisible.value = false;
+  }
+};
+
+const copyFlow = async (row) => {
+  try {
+    // 加载要复制的流程数据
+    const { data } = await flowApi.getFlowInstance(row.id);
+
+    // 清空当前实例ID，这样保存时会走新增逻辑
+    flowStore.currentInstanceId = null;
+
+    // 设置表单数据，名称后面加 _copy
+    saveForm.name = `${data.name}_copy`;
+    saveForm.description = data.description;
+
+    // 加载流程数据到画布
+    // if (data.flow_data) {
+    //   await flowStore.loadFlowData(data.flow_data);
+    // }
+
+    // 关闭加载对话框
+    loadDialogVisible.value = false;
+
+    // 打开保存对话框
+    saveDialogVisible.value = true;
+
+    ElMessage.success("流程已复制到画布，请修改名称后保存");
+  } catch (error) {
+    console.error("复制流程失败:", error);
+    ElMessage.error("复制流程失败");
   }
 };
 

@@ -4,7 +4,7 @@ import { ElMessage } from "element-plus";
 // 创建axios实例
 const request = axios.create({
   baseURL: "/", // 后端API基础URL
-  timeout: 30000, // 请求超时时间
+  timeout: 60000, // 请求超时时间
   headers: {
     "Content-Type": "application/json",
   },

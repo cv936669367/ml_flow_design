@@ -78,7 +78,7 @@ class DataManager:
         if isinstance(data, (dict, list)):
             try:
                 json_str = json.dumps(data, default=str)
-                if len(json_str.encode("utf-8")) > 1024 * 1024 * 10:  # 10MB
+                if len(json_str.encode("utf-8")) > 1024 * 1024 * 30:  # 10MB
                     return True
             except:
                 pass
@@ -271,7 +271,9 @@ class DataManager:
             return self._save_lightgbm_model(model, object_name, data_name, timestamp)
         elif model_format == "statsmodels":
             object_name = f"{self.execution_id}/{data_name}_{timestamp}.pkl"
-            return self._save_statsmodels_model(model, object_name, data_name, timestamp)
+            return self._save_statsmodels_model(
+                model, object_name, data_name, timestamp
+            )
         else:
             # 默认使用pickle保存（sklearn等）
             object_name = f"{self.execution_id}/{data_name}_{timestamp}.pkl"
@@ -563,6 +565,7 @@ class DataManager:
         try:
             # LightGBM模型可以使用save_model方法
             import lightgbm as lgb
+
             model.save_model(buffer)
         except:
             # 如果失败，使用pickle
@@ -622,6 +625,7 @@ class DataManager:
         """
         try:
             import xgboost as xgb
+
             # 尝试使用XGBoost的load_model方法
             model = xgb.Booster()
             model.load_model(data_stream)
@@ -637,6 +641,7 @@ class DataManager:
         """
         try:
             import lightgbm as lgb
+
             # 尝试使用LightGBM的Booster方法
             return lgb.Booster(model_str=data_stream.read().decode())
         except:
