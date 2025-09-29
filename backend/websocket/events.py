@@ -93,7 +93,7 @@ class WebSocketManager:
             })
         
         @self.socketio.on('disconnect')
-        def handle_disconnect():
+        def handle_disconnect(auth=None):
             """
             处理客户端断开连接
             """
@@ -102,7 +102,9 @@ class WebSocketManager:
             if session_id in self.connections:
                 # 清理订阅
                 client_info = self.connections[session_id]
-                for room in client_info.get('subscriptions', set()):
+                # 创建订阅集合的副本以避免在迭代时修改集合
+                subscriptions = client_info.get('subscriptions', set()).copy()
+                for room in subscriptions:
                     self._leave_room(session_id, room)
                 
                 # 清理系统状态订阅

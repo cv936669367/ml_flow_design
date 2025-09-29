@@ -6,7 +6,7 @@
         <div class="header-actions">
           <el-button type="primary" size="small" :icon="RefreshIcon" @click="refreshChart" :loading="isRefreshing"
             circle title="刷新图表" />
-          <el-button type="primary" size="small" :icon="isFullscreen ? ExitFullscreenIcon : FullscreenIcon" 
+          <el-button type="primary" size="small" :icon="isFullscreen ? ExitFullscreenIcon : FullscreenIcon"
             @click="toggleFullscreen" circle :title="isFullscreen ? '退出全屏' : '全屏显示'" />
         </div>
       </div>
@@ -114,6 +114,17 @@ const initChart = () => {
         const yLabel = yAxisData.value[params.data[1]] || params.data[1]
         const value = params.data[2]
         return `${xLabel} - ${yLabel}<br/>相关性: ${value.toFixed(3)}`
+      }
+    },
+    toolbox: {
+      show: true,
+      feature: {
+        dataZoom: {
+          yAxisIndex: 'none'
+        },
+        dataView: { readOnly: false },
+        restore: {},
+        saveAsImage: {}
       }
     },
     grid: {
@@ -243,7 +254,7 @@ const toggleFullscreen = async () => {
       await document.exitFullscreen()
       isFullscreen.value = false
     }
-    
+
     // 延迟调整图表大小，确保全屏切换完成
     setTimeout(() => {
       if (chartInstance) {
@@ -301,7 +312,7 @@ onMounted(() => {
 
   // 监听窗口大小变化
   window.addEventListener('resize', resizeChart)
-  
+
   // 监听全屏状态变化
   document.addEventListener('fullscreenchange', handleFullscreenChange)
 

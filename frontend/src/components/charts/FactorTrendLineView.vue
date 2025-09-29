@@ -15,7 +15,7 @@
         <span>因子数量: {{ factorColumns.length }}</span>
         <span>数据点数: {{ chartData.time_axis?.length || 0 }}</span>
         <span v-if="viewInfo.start_row && viewInfo.end_row">数据范围: 第{{ viewInfo.start_row }}-{{ viewInfo.end_row
-        }}行</span>
+          }}行</span>
       </div>
     </div>
 
@@ -356,6 +356,17 @@ const initChart = () => {
         bottom: 80,
         width: '90%',
         left: 'center'
+      },
+      toolbox: {
+        show: true,
+        feature: {
+          dataZoom: {
+            yAxisIndex: 'none'
+          },
+          dataView: { readOnly: false },
+          restore: {},
+          saveAsImage: {}
+        }
       },
       tooltip: {
         trigger: 'axis',

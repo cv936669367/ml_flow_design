@@ -180,6 +180,17 @@ const initChart = () => {
         return `${data.name}<br/>重要性分数: ${data.value.toFixed(4)}`
       }
     },
+    toolbox: {
+      show: true,
+      feature: {
+        dataZoom: {
+          yAxisIndex: 'none'
+        },
+        dataView: { readOnly: false },
+        restore: {},
+        saveAsImage: {}
+      }
+    },
     grid: {
       left: '15%',
       right: '10%',

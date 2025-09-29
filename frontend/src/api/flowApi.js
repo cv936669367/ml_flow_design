@@ -90,6 +90,20 @@ export const flowApi = {
     });
   },
 
+  // 执行前置节点
+  executePreviousNodes(instanceId, nodeId) {
+    return request({
+      method: "POST",
+      url: `/api/flow-executions/start`,
+      data: {
+        instance_id: instanceId,
+        variables: {},
+        execution_mode: 'previous_nodes',
+        node_id: nodeId,
+      },
+    });
+  },
+
   // 获取执行状态
   getExecutionStatus(executionId) {
     return request({

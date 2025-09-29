@@ -1822,7 +1822,9 @@ class VisualizationExecutor(BaseNodeExecutor):
             if y_true is None or y_pred is None:
                 return False, "缺少真实值或预测值数据", {}
 
-            if not isinstance(y_true, pd.DataFrame) or not isinstance(y_pred, pd.DataFrame):
+            if not isinstance(y_true, pd.DataFrame) or not isinstance(
+                y_pred, pd.DataFrame
+            ):
                 return False, "输入数据必须是DataFrame", {}
 
             # 获取配置参数
@@ -1833,25 +1835,37 @@ class VisualizationExecutor(BaseNodeExecutor):
             # 处理目标列配置
             if y_true_target_columns:
                 if isinstance(y_true_target_columns, str):
-                    y_true_target_columns = [col.strip() for col in y_true_target_columns.split(",")]
+                    y_true_target_columns = [
+                        col.strip() for col in y_true_target_columns.split(",")
+                    ]
                 elif not isinstance(y_true_target_columns, list):
                     y_true_target_columns = [str(y_true_target_columns)]
             else:
                 # 使用所有数值列
-                y_true_target_columns = y_true.select_dtypes(include=[np.number]).columns.tolist()
+                y_true_target_columns = y_true.select_dtypes(
+                    include=[np.number]
+                ).columns.tolist()
 
             if y_pred_target_columns:
                 if isinstance(y_pred_target_columns, str):
-                    y_pred_target_columns = [col.strip() for col in y_pred_target_columns.split(",")]
+                    y_pred_target_columns = [
+                        col.strip() for col in y_pred_target_columns.split(",")
+                    ]
                 elif not isinstance(y_pred_target_columns, list):
                     y_pred_target_columns = [str(y_pred_target_columns)]
             else:
                 # 使用所有数值列
-                y_pred_target_columns = y_pred.select_dtypes(include=[np.number]).columns.tolist()
-
+                y_pred_target_columns = y_pred.select_dtypes(
+                    include=[np.number]
+                ).columns.tolist()
+            print(y_pred.columns, "y_pred.columnsy_pred.columns")
             # 验证列是否存在
-            valid_true_columns = [col for col in y_true_target_columns if col in y_true.columns]
-            valid_pred_columns = [col for col in y_pred_target_columns if col in y_pred.columns]
+            valid_true_columns = [
+                col for col in y_true_target_columns if col in y_true.columns
+            ]
+            valid_pred_columns = [
+                f"{col}" for col in y_pred_target_columns if f"{col}" in y_pred.columns
+            ]
 
             if not valid_true_columns:
                 return False, "没有找到有效的真实值列", {}
@@ -1859,14 +1873,16 @@ class VisualizationExecutor(BaseNodeExecutor):
             if not valid_pred_columns:
                 return False, "没有找到有效的预测值列", {}
 
-            self.log(f"创建预测折线对比图: 真实值列{valid_true_columns}, 预测值列{valid_pred_columns}")
+            self.log(
+                f"创建预测折线对比图: 真实值列{valid_true_columns}, 预测值列{valid_pred_columns}"
+            )
 
             # 准备图表数据
             chart_data = {
                 "title": title,
                 "series": [],
                 "x_axis": list(range(len(y_true))),  # 使用索引作为X轴
-                "legend": []
+                "legend": [],
             }
 
             # 添加真实值系列
@@ -1878,13 +1894,8 @@ class VisualizationExecutor(BaseNodeExecutor):
                     "smooth": True,
                     "symbol": "circle",
                     "symbolSize": 4,
-                    "lineStyle": {
-                        "width": 2,
-                        "type": "solid"
-                    },
-                    "itemStyle": {
-                        "color": "#1890ff"
-                    }
+                    "lineStyle": {"width": 2, "type": "solid"},
+                    "itemStyle": {"color": "#1890ff"},
                 }
                 chart_data["series"].append(series_data)
                 chart_data["legend"].append(f"真实值-{col}")
@@ -1898,13 +1909,8 @@ class VisualizationExecutor(BaseNodeExecutor):
                     "smooth": True,
                     "symbol": "diamond",
                     "symbolSize": 4,
-                    "lineStyle": {
-                        "width": 2,
-                        "type": "dashed"
-                    },
-                    "itemStyle": {
-                        "color": "#52c41a"
-                    }
+                    "lineStyle": {"width": 2, "type": "dashed"},
+                    "itemStyle": {"color": "#52c41a"},
                 }
                 chart_data["series"].append(series_data)
                 chart_data["legend"].append(f"预测值-{col}")
@@ -1914,33 +1920,33 @@ class VisualizationExecutor(BaseNodeExecutor):
             for i, true_col in enumerate(valid_true_columns):
                 if i < len(valid_pred_columns):
                     pred_col = valid_pred_columns[i]
-                    
+
                     # 获取有效数据（去除NaN）
                     true_values = y_true[true_col].dropna()
                     pred_values = y_pred[pred_col].dropna()
-                    
+
                     # 确保两个序列长度一致
                     min_len = min(len(true_values), len(pred_values))
                     if min_len > 0:
                         true_values = true_values.iloc[:min_len]
                         pred_values = pred_values.iloc[:min_len]
-                        
+
                         # 计算评估指标
                         mae = np.mean(np.abs(true_values - pred_values))
                         mse = np.mean((true_values - pred_values) ** 2)
                         rmse = np.sqrt(mse)
-                        
+
                         # 计算R²
                         ss_res = np.sum((true_values - pred_values) ** 2)
                         ss_tot = np.sum((true_values - np.mean(true_values)) ** 2)
                         r2 = 1 - (ss_res / ss_tot) if ss_tot != 0 else 0
-                        
+
                         metrics[f"{true_col}_vs_{pred_col}"] = {
                             "mae": float(mae),
                             "mse": float(mse),
                             "rmse": float(rmse),
                             "r2": float(r2),
-                            "data_points": int(min_len)
+                            "data_points": int(min_len),
                         }
 
             # 准备输出数据

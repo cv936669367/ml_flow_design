@@ -121,7 +121,8 @@
         v-show="showRightPanel || flowStore.selectedNode">
         <ConfigPanel v-if="flowStore.selectedNode || flowStore.selectedEdge" :selectedNode="flowStore.selectedNode"
           :selectedEdge="flowStore.selectedEdge" @update-node="handleUpdateNode" @delete-node="handleDeleteNode"
-          @delete-edge="handleDeleteEdge" @execute-node="handleExecuteNode" :disabled="flowStore.isExecuting" />
+          @delete-edge="handleDeleteEdge" @execute-node="handleExecuteNode"
+          @execute-previous-nodes="handleExecutePreviousNodes" :disabled="flowStore.isExecuting" />
         <div v-else class="panel-placeholder">
           <p>请选择一个节点来查看配置选项</p>
         </div>
@@ -164,7 +165,7 @@
           <template #default="{ row }">
             <el-tag :type="row.status === 'active' ? 'success' : 'info'">{{
               row.status
-              }}</el-tag>
+            }}</el-tag>
           </template>
         </el-table-column>
         <el-table-column prop="created_at" label="创建时间" width="180" />
@@ -366,6 +367,157 @@ const getNodeInputData = (node) => {
   });
 
   return inputData;
+};
+
+// 执行前置节点
+const handleExecutePreviousNodes = async (targetNode) => {
+  try {
+    // 检查是否有当前流程实例
+    if (!flowStore.currentInstanceId) {
+      ElMessage.warning("请先保存流程实例后再执行节点");
+      return;
+    }
+
+    // 获取前置节点列表
+    const previousNodes = getPreviousNodes(targetNode);
+
+    if (previousNodes.length === 0) {
+      ElMessage.info("当前节点没有前置节点");
+      return;
+    }
+
+    ElMessage.info(`开始执行 ${previousNodes.length} 个前置节点`);
+
+    // 按拓扑顺序执行前置节点
+    const sortedNodes = topologicalSort(previousNodes);
+
+    for (const node of sortedNodes) {
+      // 跳过已经成功执行的节点
+      if (node.data.status === 'success') {
+        continue;
+      }
+
+      await executeNodeWithRetry(node);
+    }
+
+    ElMessage.success("所有前置节点执行完成");
+  } catch (error) {
+    console.error("执行前置节点时发生错误:", error);
+    ElMessage.error(`执行前置节点失败: ${error.message || "未知错误"}`);
+  }
+};
+
+// 获取前置节点（递归获取所有依赖节点）
+const getPreviousNodes = (targetNode) => {
+  const visited = new Set();
+  const previousNodes = [];
+
+  const traverse = (nodeId) => {
+    if (visited.has(nodeId)) return;
+    visited.add(nodeId);
+
+    // 获取连接到当前节点的边
+    const incomingEdges = flowStore.edges.filter(edge => edge.target === nodeId);
+
+    incomingEdges.forEach(edge => {
+      const sourceNode = flowStore.nodes.find(n => n.id === edge.source);
+      if (sourceNode) {
+        previousNodes.push(sourceNode);
+        // 递归获取源节点的前置节点
+        traverse(sourceNode.id);
+      }
+    });
+  };
+
+  traverse(targetNode.id);
+
+  // 去重并返回
+  return [...new Map(previousNodes.map(node => [node.id, node])).values()];
+};
+
+// 拓扑排序，确保按依赖顺序执行
+const topologicalSort = (nodes) => {
+  const nodeMap = new Map(nodes.map(node => [node.id, node]));
+  const visited = new Set();
+  const visiting = new Set();
+  const result = [];
+
+  const visit = (nodeId) => {
+    if (visiting.has(nodeId)) {
+      throw new Error("检测到循环依赖");
+    }
+    if (visited.has(nodeId)) return;
+
+    visiting.add(nodeId);
+
+    // 获取当前节点的依赖节点
+    const incomingEdges = flowStore.edges.filter(edge =>
+      edge.target === nodeId && nodeMap.has(edge.source)
+    );
+
+    incomingEdges.forEach(edge => {
+      visit(edge.source);
+    });
+
+    visiting.delete(nodeId);
+    visited.add(nodeId);
+
+    const node = nodeMap.get(nodeId);
+    if (node) {
+      result.push(node);
+    }
+  };
+
+  nodes.forEach(node => {
+    if (!visited.has(node.id)) {
+      visit(node.id);
+    }
+  });
+
+  return result;
+};
+
+// 执行单个节点（带重试机制）
+const executeNodeWithRetry = async (node, maxRetries = 1) => {
+  for (let attempt = 0; attempt <= maxRetries; attempt++) {
+    try {
+      // 更新节点状态为执行中
+      flowStore.updateNodeStatus(node.id, "running");
+
+      // 获取输入数据
+      const inputData = getNodeInputData(node);
+
+      // 调用后端API执行节点
+      const result = await flowApi.executeNode(
+        flowStore.currentInstanceId,
+        node.id,
+        inputData,
+      );
+
+      if (result.success) {
+        // 执行成功
+        flowStore.updateNodeStatus(node.id, "success", {
+          output_data: result.data?.output_data,
+          execution_time: result.data?.execution_time,
+          metrics: result.data?.metrics,
+          logs: result.data?.logs,
+        });
+        return;
+      } else {
+        throw new Error(result.error || "执行失败");
+      }
+    } catch (error) {
+      if (attempt === maxRetries) {
+        // 最后一次尝试失败
+        flowStore.updateNodeStatus(node.id, "error", {
+          error: error.message || "执行失败",
+        });
+        throw error;
+      }
+      // 等待一段时间后重试
+      await new Promise(resolve => setTimeout(resolve, 1000));
+    }
+  }
 };
 
 const handleDeleteNode = (node) => {

@@ -251,7 +251,7 @@ class PredictionExecutor(BaseNodeExecutor):
 
                 # 如果有y_columns信息，使用第一个目标列名，否则使用默认命名
                 if y_columns and len(y_columns) > 0:
-                    col_name = f"pred_{y_columns[0]}"
+                    col_name = f"{y_columns[0]}"
                     self.log(f"使用目标列名 '{y_columns[0]}' 创建预测列 '{col_name}'")
                 else:
                     col_name = output_column

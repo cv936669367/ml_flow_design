@@ -337,19 +337,6 @@ export const useFlowStore = defineStore("flow", () => {
     isExecuting.value = true;
 
     try {
-
-      // 订阅WebSocket房间（仅使用instance_id）
-      if (wsConnected.value && currentInstanceId.value) {
-        console.log('订阅WebSocket房间，实例ID:', currentInstanceId.value);
-        wsClient.send({
-          type: 'subscribe_flow',
-          payload: {
-            instance_id: currentInstanceId.value
-          }
-        });
-        console.log('订阅消息已发送，房间: instance:' + currentInstanceId.value);
-      }
-
       // 使用流程实例执行
       const result = await flowApi.executeFlowInstance(currentInstanceId.value);
       // 更新执行结果
@@ -386,6 +373,57 @@ export const useFlowStore = defineStore("flow", () => {
     } catch (error) {
       console.error("Flow execution error:", error);
       ElMessage.error("流程执行出错");
+      return false;
+    } finally {
+      isExecuting.value = false;
+    }
+  };
+
+  // 执行前置节点
+  const executePreviousNodes = async (nodeId) => {
+    if (!currentInstanceId.value) {
+      ElMessage.error("没有当前流程实例");
+      return false;
+    }
+
+    if (!nodeId) {
+      ElMessage.error("请指定要执行前置节点的目标节点");
+      return false;
+    }
+
+    isExecuting.value = true;
+
+    try {
+      // 订阅WebSocket房间
+      if (wsConnected.value && currentInstanceId.value) {
+        console.log('订阅WebSocket房间，实例ID:', currentInstanceId.value);
+        wsClient.send({
+          type: 'subscribe_flow',
+          payload: {
+            instance_id: currentInstanceId.value
+          }
+        });
+      }
+
+      // 调用后端API执行前置节点
+      const result = await flowApi.executePreviousNodes(currentInstanceId.value, nodeId);
+
+      if (result.success) {
+        if (result.data?.execution_id) {
+          executionResults.value = result.data;
+          currentExecutionId.value = result.data.execution_id;
+          console.log('前置节点执行开始，执行ID:', result.data.execution_id);
+        }
+
+        ElMessage.success("前置节点执行已开始");
+        return true;
+      } else {
+        ElMessage.error(`前置节点执行失败: ${result.error}`);
+        return false;
+      }
+    } catch (error) {
+      console.error("Previous nodes execution error:", error);
+      ElMessage.error("前置节点执行出错: " + (error.message || '未知错误'));
       return false;
     } finally {
       isExecuting.value = false;
@@ -513,6 +551,16 @@ export const useFlowStore = defineStore("flow", () => {
   // 加载流程实例
   const loadFlowInstance = async (instanceId) => {
     try {
+      // 先取消订阅当前实例
+      if (wsConnected.value && currentInstanceId.value) {
+        wsClient.send({
+          type: "unsubscribe_flow",
+          payload: {
+            instance_id: currentInstanceId.value
+          }
+        });
+      }
+
       console.log("Loading flow instance:", instanceId);
       const result = await flowApi.getFlowInstance(instanceId);
       console.log("API response:", result);
@@ -586,7 +634,17 @@ export const useFlowStore = defineStore("flow", () => {
         console.log("Flow instance loaded successfully");
         console.log("Final nodes:", nodes.value);
         console.log("Final edges:", edges.value);
-
+        // 订阅WebSocket房间（仅使用instance_id）
+        if (wsConnected.value && currentInstanceId.value) {
+          console.log('订阅WebSocket房间，实例ID:', currentInstanceId.value);
+          wsClient.send({
+            type: 'subscribe_flow',
+            payload: {
+              instance_id: currentInstanceId.value
+            }
+          });
+          console.log('订阅消息已发送，房间: instance:' + currentInstanceId.value);
+        }
         return true;
       } else {
         console.error("API returned error:", result.error);
@@ -833,6 +891,7 @@ export const useFlowStore = defineStore("flow", () => {
     saveFlowInstance,
     loadFlowInstance,
     executeFlowInstance,
+    executePreviousNodes,
 
     // WebSocket管理
     initWebSocket,

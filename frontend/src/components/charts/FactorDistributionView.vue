@@ -266,6 +266,17 @@ const initChart = () => {
         width: '90%',
         left: 'center'
       },
+      toolbox: {
+        show: true,
+        feature: {
+          dataZoom: {
+            yAxisIndex: 'none'
+          },
+          dataView: { readOnly: false },
+          restore: {},
+          saveAsImage: {}
+        }
+      },
       tooltip: {
         trigger: 'axis',
         // axisPointer: {

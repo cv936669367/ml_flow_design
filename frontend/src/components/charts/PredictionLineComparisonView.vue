@@ -123,6 +123,17 @@ const chartConfig = computed(() => {
         fontWeight: 'bold'
       }
     },
+    toolbox: {
+      show: true,
+      feature: {
+        dataZoom: {
+          yAxisIndex: 'none'
+        },
+        dataView: { readOnly: false },
+        restore: {},
+        saveAsImage: {}
+      }
+    },
     tooltip: {
       trigger: 'axis',
       backgroundColor: 'rgba(0, 0, 0, 0.8)',
@@ -153,21 +164,21 @@ const chartConfig = computed(() => {
       type: 'scroll'
     },
     dataZoom: [
-        {
-          type: 'slider',
-          xAxisIndex: 'all',
-          left: '10%',
-          right: '10%',
-          bottom: 30,
-          height: 30,
-          throttle: 120
-        },
-        {
-          type: 'inside',
-          xAxisIndex: 'all',
-          throttle: 120
-        }
-      ],
+      {
+        type: 'slider',
+        xAxisIndex: 'all',
+        left: '10%',
+        right: '10%',
+        bottom: 30,
+        height: 30,
+        throttle: 120
+      },
+      {
+        type: 'inside',
+        xAxisIndex: 'all',
+        throttle: 120
+      }
+    ],
     grid: {
       left: '3%',
       right: '4%',

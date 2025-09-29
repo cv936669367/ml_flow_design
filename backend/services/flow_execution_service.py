@@ -641,7 +641,7 @@ class FlowExecutionService:
                 self.execution_futures.pop(execution_id, None)
 
     def _execute_single_node(
-        self, execution_id: str, node_id: str, exec_num: int
+        self, execution_id: str, node_id: str, exec_num: int, is_redo: bool = False
     ) -> Tuple[bool, str]:
         """
         执行单个节点
@@ -651,6 +651,8 @@ class FlowExecutionService:
         Args:
             execution_id: 执行ID
             node_id: 节点ID
+            exec_num: 执行次数
+            is_redo: 是否重新执行
 
         Returns:
             是否执行成功
@@ -679,7 +681,7 @@ class FlowExecutionService:
                     return False, f"节点执行记录不存在: {node_id}"
 
                 # 检查节点是否已经执行过
-                if node_execution.node_status == "success":
+                if node_execution.node_status == "success" and not is_redo:
                     logger.debug(f"节点 {node_id} 已执行成功，跳过重复执行")
                     return True, "节点已执行成功，跳过重复执行"
 
@@ -1175,13 +1177,18 @@ class FlowExecutionService:
             return None
 
     def execute_single_node(
-        self, instance_id: str, node_id: str, validate_inputs: bool = True
+        self,
+        instance_id: str,
+        execution_id: str,
+        node_id: str,
+        validate_inputs: bool = True,
     ) -> Tuple[bool, str, Optional[Dict[str, Any]]]:
         """
         执行单个节点
 
         Args:
             instance_id: 流程实例ID
+            execution_id: 执行ID
             node_id: 节点ID
             validate_inputs: 是否验证输入约束
 
@@ -1189,59 +1196,451 @@ class FlowExecutionService:
             (是否成功, 消息, 输出数据)
         """
         try:
-            # 获取节点
-            instance = FlowInstance.query.get(instance_id)
-            if not instance or not instance.flow_data:
-                return False, "流程实例不存在或无数据", None
+            # 获取执行记录和实例
+            execution = FlowExecution.query.get(execution_id)
+            if not execution:
+                logger.error(f"执行记录不存在: {execution_id}")
+                return False, "执行记录不存在", None
+
+            instance = self.instance_service.get_instance(execution.instance_id)
+            if not instance:
+                logger.error(f"流程实例不存在: {execution.instance_id}")
+                return False, "流程实例不存在", None
 
             # 从flow_data中查找节点
             nodes = instance.flow_data.get("nodes", [])
             node = next((n for n in nodes if n["id"] == node_id), None)
             if not node:
+                logger.error(f"节点不存在: {node_id}")
                 return False, "节点不存在", None
 
-            # 验证输入约束
+            # 验证输入约束（如果需要）
             if validate_inputs:
-                # 检查必需输入是否已连接（从flow_data获取边信息）
+                # 检查必需的输入是否已连接
                 edges = instance.flow_data.get("edges", [])
-                incoming_edges = [edge for edge in edges if edge.get("to") == node_id]
+                node_inputs = node.get("data", {}).get("inputs", [])
 
-                required_inputs = []
-                # 注意：flow_data中的节点结构可能不包含input_schema，需要根据实际结构调整
-                node_data = node.get("data", {})
-                if node_data.get("input_schema"):
-                    for port, config in node_data["input_schema"].items():
-                        if config.get("required", False):
-                            required_inputs.append(port)
+                for input_param in node_inputs:
+                    if input_param.get("required", False):
+                        # 检查是否有连线连接到这个输入
+                        has_connection = any(
+                            edge.get("to") == node_id
+                            and edge.get("toPort") == input_param.get("name")
+                            for edge in edges
+                        )
+                        if not has_connection:
+                            error_msg = (
+                                f"必需输入参数 '{input_param.get('name')}' 未连接"
+                            )
+                            logger.warning(error_msg)
+                            return False, error_msg, None
 
-                # 检查连接
-                # incoming_edges 已在上面获取
-                connected_ports = {
-                    edge.get("toPort") for edge in incoming_edges if edge.get("toPort")
+            # 检查是否被取消
+            current_status = self.redis_manager.get_execution_status(execution_id)
+            if current_status and current_status.get("status") == "cancelled":
+                execution.cancel_execution()
+                db.session.commit()
+                return False, "执行已被取消", None
+
+            # 确保节点执行记录存在
+            node_execution = NodeExecution.query.filter_by(
+                execution_id=execution_id, node_canvas_id=node_id
+            ).first()
+            
+            if not node_execution:
+                # 创建节点执行记录
+                node_execution = NodeExecution(
+                    execution_id=execution_id,
+                    node_canvas_id=node_id,
+                    node_status="pending",
+                )
+                db.session.add(node_execution)
+                db.session.commit()
+                
+                # 初始化Redis状态
+                node_pending_data = {
+                    "status": "pending",
+                    "node_type": node["data"]["type"],
+                    "label": node.get("data", {}).get("label", node["data"]["type"]),
+                    "category": node["data"].get("category", "unknown"),
                 }
+                self.redis_manager.set_node_status(node_id, execution_id, node_pending_data)
 
-                missing_inputs = set(required_inputs) - connected_ports
-                if missing_inputs:
-                    return False, f"缺少必需输入: {', '.join(missing_inputs)}", None
+            # 执行节点（调用实际的节点执行逻辑）
+            try:
+                # 调用_execute_single_node方法执行节点
+                success, message = self._execute_single_node(
+                    execution_id=execution_id, node_id=node_id, exec_num=0
+                )
+                
+                if success:
+                    # 从Redis获取节点的输出数据
+                    node_variables = self.redis_manager.get_node_variables(execution_id, node_id)
+                    
+                    output_data = {
+                        "result": message,
+                        "timestamp": datetime.utcnow().isoformat(),
+                        "node_type": node["data"]["type"],
+                        "label": node.get("data", {}).get("label", node["data"]["type"]),
+                        "execution_type": "single",
+                        "node_id": node_id,
+                        "variables": node_variables or {}
+                    }
 
-            # 创建临时执行记录
-            temp_execution_id = f"single_{self._generate_execution_id()}"
+                    logger.info(f"单节点执行成功: {node_id}")
+                    return True, message, output_data
+                else:
+                    logger.error(f"单节点执行失败: {node_id}, 错误: {message}")
+                    return False, message, None
 
-            # 模拟执行（实际项目中这里会调用具体的节点执行逻辑）
-            output_data = {
-                "result": f"单节点执行结果: {node.label}",
-                "timestamp": datetime.utcnow().isoformat(),
-                "node_type": node["data"]["type"],
-                "label": node.get("text", node["data"]["type"]),
-                "execution_type": "single",
-            }
-
-            logger.info(f"单节点执行成功: {node_id}")
-            return True, "执行成功", output_data
+            except Exception as node_exec_error:
+                logger.error(f"节点执行失败: {node_id}, 错误: {str(node_exec_error)}")
+                return False, f"节点执行失败: {str(node_exec_error)}", None
 
         except Exception as e:
             logger.error(f"单节点执行失败: {str(e)}")
             return False, f"执行失败: {str(e)}", None
+
+    def execute_previous_nodes(
+        self, instance_id: str, node_id: str, validate_inputs: bool = True
+    ) -> str:
+        """
+        执行指定节点的所有前置节点
+
+        Args:
+            instance_id: 流程实例ID
+            node_id: 目标节点ID
+            validate_inputs: 是否验证输入约束
+
+        Returns:
+            执行ID
+        """
+        try:
+            # 获取流程实例
+            instance = FlowInstance.query.get(instance_id)
+            if not instance or not instance.flow_data:
+                raise ValueError("流程实例不存在或无数据")
+
+            # 获取前置节点
+            previous_nodes = self._get_previous_nodes(instance.flow_data, node_id)
+            if not previous_nodes:
+                raise ValueError("没有找到前置节点")
+
+            # 创建执行记录
+            execution_id = self._generate_execution_id()
+            execution = FlowExecution(
+                id=execution_id,
+                instance_id=instance_id,
+                execution_status="running",
+                start_time=datetime.utcnow(),
+                current_node_id=node_id,  # 使用current_node_id存储目标节点
+            )
+            db.session.add(execution)
+            db.session.commit()
+
+            # 设置Redis状态
+            self.redis_manager.set_execution_status(
+                execution_id,
+                {
+                    "status": "running",
+                    "progress": 0,
+                    "instance_id": instance_id,
+                    "instance_name": instance.name,
+                    "start_time": datetime.utcnow().isoformat(),
+                    "execution_mode": "previous_nodes",
+                    "target_node_id": node_id,
+                    "previous_nodes": previous_nodes,
+                },
+            )
+
+            # 确保Flask应用实例可用
+            app = self._get_app_instance()
+            if app is None:
+                logger.error("无法获取Flask应用实例")
+                raise RuntimeError("Flask应用实例不可用，无法执行异步任务")
+
+            # 提交异步执行任务
+            future = self.executor.submit(
+                self._execute_previous_nodes_async, execution_id, previous_nodes
+            )
+
+            with self._execution_lock:
+                self.execution_futures[execution_id] = future
+
+            logger.info(
+                f"开始执行前置节点: {execution_id}, 目标节点: {node_id}, 前置节点: {previous_nodes}"
+            )
+            return execution_id
+
+        except Exception as e:
+            logger.error(f"执行前置节点失败: {str(e)}")
+            raise
+
+    def _get_previous_nodes(self, flow_data: Dict[str, Any], node_id: str) -> List[str]:
+        """
+        获取指定节点的所有前置节点（按拓扑顺序）
+
+        Args:
+            flow_data: 流程数据
+            node_id: 目标节点ID
+
+        Returns:
+            前置节点ID列表（按拓扑顺序）
+        """
+        try:
+            nodes = flow_data.get("nodes", [])
+            edges = flow_data.get("edges", [])
+
+            # 构建邻接表
+            graph = {}
+            for node in nodes:
+                graph[node["id"]] = []
+
+            for edge in edges:
+                from_node = edge.get("from")
+                to_node = edge.get("to")
+                if from_node and to_node:
+                    graph[from_node].append(to_node)
+
+            # 使用DFS找到所有前置节点
+            visited = set()
+            previous_nodes = []
+
+            def dfs(current_node):
+                if current_node in visited:
+                    return
+                visited.add(current_node)
+
+                # 找到所有指向当前节点的边
+                for edge in edges:
+                    if edge.get("to") == current_node:
+                        from_node = edge.get("from")
+                        if from_node and from_node not in visited:
+                            dfs(from_node)
+                            if from_node not in previous_nodes:
+                                previous_nodes.append(from_node)
+
+            # 从目标节点开始，找到所有前置节点
+            for edge in edges:
+                if edge.get("to") == node_id:
+                    from_node = edge.get("from")
+                    if from_node:
+                        dfs(from_node)
+
+            # 按拓扑顺序排序
+            return self._topological_sort(flow_data, previous_nodes)
+
+        except Exception as e:
+            logger.error(f"获取前置节点失败: {str(e)}")
+            return []
+
+    def _topological_sort(
+        self, flow_data: Dict[str, Any], node_ids: List[str]
+    ) -> List[str]:
+        """
+        对指定节点进行拓扑排序
+
+        Args:
+            flow_data: 流程数据
+            node_ids: 需要排序的节点ID列表
+
+        Returns:
+            排序后的节点ID列表
+        """
+        try:
+            edges = flow_data.get("edges", [])
+
+            # 构建子图的邻接表和入度表
+            graph = {node_id: [] for node_id in node_ids}
+            in_degree = {node_id: 0 for node_id in node_ids}
+
+            for edge in edges:
+                from_node = edge.get("from")
+                to_node = edge.get("to")
+                if from_node in node_ids and to_node in node_ids:
+                    graph[from_node].append(to_node)
+                    in_degree[to_node] += 1
+
+            # Kahn算法进行拓扑排序
+            queue = [node_id for node_id in node_ids if in_degree[node_id] == 0]
+            result = []
+
+            while queue:
+                current = queue.pop(0)
+                result.append(current)
+
+                for neighbor in graph[current]:
+                    in_degree[neighbor] -= 1
+                    if in_degree[neighbor] == 0:
+                        queue.append(neighbor)
+
+            return result
+
+        except Exception as e:
+            logger.error(f"拓扑排序失败: {str(e)}")
+            return node_ids
+
+    def _execute_previous_nodes_async(
+        self, execution_id: str, previous_nodes: List[str]
+    ):
+        """
+        异步执行前置节点
+
+        Args:
+            execution_id: 执行ID
+            previous_nodes: 前置节点列表
+        """
+        try:
+            app = self._get_app_instance()
+            with app.app_context():
+                execution = FlowExecution.query.get(execution_id)
+                if not execution:
+                    logger.error(f"执行记录不存在: {execution_id}")
+                    return
+
+                instance = FlowInstance.query.get(execution.instance_id)
+                if not instance:
+                    logger.error(f"流程实例不存在: {execution.instance_id}")
+                    return
+
+                total_nodes = len(previous_nodes)
+                completed_nodes = 0
+
+                # 逐个执行前置节点
+                for i, node_id in enumerate(previous_nodes):
+                    try:
+                        # 更新进度
+                        progress = int((i / total_nodes) * 100)
+                        self.redis_manager.set_execution_status(
+                            execution_id,
+                            {
+                                "status": "running",
+                                "progress": progress,
+                                "current_node": node_id,
+                                "completed_nodes": completed_nodes,
+                                "total_nodes": total_nodes,
+                            },
+                        )
+
+                        # 发送WebSocket更新
+                        self.websocket_manager.emit_to_room(
+                            f"flow_{execution.instance_id}",
+                            "node_status_update",
+                            {
+                                "execution_id": execution_id,
+                                "node_id": node_id,
+                                "status": "running",
+                                "progress": progress,
+                            },
+                        )
+
+                        # 执行节点（这里应该调用实际的节点执行逻辑）
+                        success, message, output_data = self.execute_single_node(
+                            execution.instance_id, node_id, validate_inputs=True
+                        )
+
+                        if success:
+                            completed_nodes += 1
+                            # 发送成功状态
+                            self.websocket_manager.emit_to_room(
+                                f"flow_{execution.instance_id}",
+                                "node_status_update",
+                                {
+                                    "execution_id": execution_id,
+                                    "node_id": node_id,
+                                    "status": "completed",
+                                    "output_data": output_data,
+                                },
+                            )
+                        else:
+                            # 执行失败，停止执行
+                            logger.error(f"节点执行失败: {node_id}, 错误: {message}")
+                            self._handle_execution_error(
+                                execution_id, f"节点 {node_id} 执行失败: {message}"
+                            )
+                            return
+
+                    except Exception as e:
+                        logger.error(f"执行节点 {node_id} 时发生异常: {str(e)}")
+                        self._handle_execution_error(
+                            execution_id, f"节点 {node_id} 执行异常: {str(e)}"
+                        )
+                        return
+
+                # 所有前置节点执行完成
+                execution.execution_status = "completed"
+                execution.end_time = datetime.utcnow()
+                db.session.commit()
+
+                # 更新Redis状态
+                self.redis_manager.set_execution_status(
+                    execution_id,
+                    {
+                        "status": "completed",
+                        "progress": 100,
+                        "completed_nodes": completed_nodes,
+                        "total_nodes": total_nodes,
+                        "end_time": datetime.utcnow().isoformat(),
+                    },
+                )
+
+                # 发送完成通知
+                self.websocket_manager.emit_to_room(
+                    f"flow_{execution.instance_id}",
+                    "execution_complete",
+                    {
+                        "execution_id": execution_id,
+                        "status": "completed",
+                        "message": f"成功执行了 {completed_nodes} 个前置节点",
+                    },
+                )
+
+                logger.info(f"前置节点执行完成: {execution_id}")
+
+        except Exception as e:
+            logger.error(f"异步执行前置节点失败: {str(e)}")
+            self._handle_execution_error(execution_id, f"执行失败: {str(e)}")
+
+    def _handle_execution_error(self, execution_id: str, error_message: str):
+        """
+        处理执行错误
+
+        Args:
+            execution_id: 执行ID
+            error_message: 错误消息
+        """
+        try:
+            app = self._get_app_instance()
+            with app.app_context():
+                execution = FlowExecution.query.get(execution_id)
+                if execution:
+                    execution.execution_status = "failed"
+                    execution.end_time = datetime.utcnow()
+                    execution.error_message = error_message
+                    db.session.commit()
+
+                    # 更新Redis状态
+                    self.redis_manager.set_execution_status(
+                        execution_id,
+                        {
+                            "status": "failed",
+                            "error_message": error_message,
+                            "end_time": datetime.utcnow().isoformat(),
+                        },
+                    )
+
+                    # 发送错误通知
+                    self.websocket_manager.emit_to_room(
+                        f"flow_{execution.instance_id}",
+                        "execution_error",
+                        {
+                            "execution_id": execution_id,
+                            "error_message": error_message,
+                        },
+                    )
+
+        except Exception as e:
+            logger.error(f"处理执行错误失败: {str(e)}")
 
     def get_execution_logs(self, execution_id: str) -> List[str]:
         """

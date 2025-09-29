@@ -174,6 +174,10 @@
                 :loading="selectedNode.data.status === 'running'" :disabled="!canExecuteNode">
                 执行节点
               </el-button>
+              <el-button type="success" size="small" @click="executePreviousNodes" :loading="isExecutingPrevious"
+                :disabled="!canExecutePreviousNodes">
+                执行前置节点
+              </el-button>
               <el-button size="small" @click="resetNode" :disabled="selectedNode.data.status === 'running'">
                 重置状态
               </el-button>
@@ -245,6 +249,7 @@ const emit = defineEmits([
   "delete-node",
   "delete-edge",
   "execute-node",
+  "execute-previous-nodes",
 ]);
 
 // 状态管理
@@ -264,6 +269,9 @@ const dragOver = ref(false);
 
 // 刷新按钮loading状态
 const refreshLoading = ref({});
+
+// 执行前置节点loading状态
+const isExecutingPrevious = ref(false);
 
 // 存储动态获取的参数选项
 const parameterOptions = ref({});
@@ -293,6 +301,16 @@ const canExecuteNode = computed(() => {
     const value = nodeConfig.value.config[param.name];
     return value !== undefined && value !== null && value !== "";
   });
+});
+
+const canExecutePreviousNodes = computed(() => {
+  if (!props.selectedNode) return false;
+
+  // 检查是否有前置节点
+  const edges = flowStore.edges || [];
+  const hasIncomingEdges = edges.some(edge => edge.to === props.selectedNode.id);
+
+  return hasIncomingEdges && !isExecutingPrevious.value;
 });
 
 // 监听选中节点变化
@@ -384,6 +402,22 @@ const executeNode = () => {
   if (!props.selectedNode) return;
 
   emit("execute-node", props.selectedNode);
+};
+
+// 执行前置节点
+const executePreviousNodes = async () => {
+  if (!props.selectedNode || !flowStore.currentFlowData) return;
+
+  try {
+    isExecutingPrevious.value = true;
+    await flowStore.executePreviousNodes(props.selectedNode.id);
+    ElMessage.success('前置节点执行完成');
+  } catch (error) {
+    console.error('执行前置节点失败:', error);
+    ElMessage.error('执行前置节点失败: ' + (error.message || '未知错误'));
+  } finally {
+    isExecutingPrevious.value = false;
+  }
 };
 
 // 重置节点状态

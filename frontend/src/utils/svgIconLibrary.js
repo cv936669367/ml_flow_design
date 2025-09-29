@@ -620,6 +620,108 @@ export const SVG_ICON_LIBRARY = {
         <rect x="15" y="15" width="2.8" height="1" fill="#fa8c16" opacity="0.4" rx="0.5"/>
         
       </svg>
+    `,
+
+    // 因子趋势折线图 (DataLine)
+    factor_trend_line: `
+      <svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <!-- 主容器框架 -->
+        <rect x="3" y="3" width="18" height="18" rx="2" stroke="currentColor" stroke-width="2" fill="none"/>
+        
+        <!-- 坐标轴 -->
+        <line x1="5" y1="19" x2="19" y2="19" stroke="currentColor" stroke-width="1.5" opacity="0.6"/>
+        <line x1="5" y1="5" x2="5" y2="19" stroke="currentColor" stroke-width="1.5" opacity="0.6"/>
+        
+        <!-- 因子趋势线 - 主要趋势 -->
+        <path d="M6 16l2-3 2 1 2-4 2 2 2-5 2 3" stroke="#1890ff" stroke-width="1.8" fill="none"/>
+        
+        <!-- 数据点 -->
+        <circle cx="6" cy="16" r="1.2" fill="#1890ff"/>
+        <circle cx="8" cy="13" r="1.2" fill="#1890ff"/>
+        <circle cx="10" cy="14" r="1.2" fill="#1890ff"/>
+        <circle cx="12" cy="10" r="1.2" fill="#1890ff"/>
+        <circle cx="14" cy="12" r="1.2" fill="#1890ff"/>
+        <circle cx="16" cy="7" r="1.2" fill="#1890ff"/>
+        <circle cx="18" cy="10" r="1.2" fill="#1890ff"/>
+        
+        <!-- 趋势指示器 -->
+        <path d="M16 6l2 1-1 2" stroke="#52c41a" stroke-width="2" fill="none"/>
+        
+        <!-- 因子标识 -->
+        <text x="8" y="17.5" font-size="3" fill="currentColor" font-weight="bold">Factor</text>
+      </svg>
+    `,
+
+    // 因子分布直方图 (BarChart)
+    factor_distribution: `
+      <svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <!-- 主容器框架 -->
+        <rect x="3" y="3" width="18" height="18" rx="2" stroke="currentColor" stroke-width="2" fill="none"/>
+        
+        <!-- 坐标轴 -->
+        <line x1="5" y1="19" x2="19" y2="19" stroke="currentColor" stroke-width="1.5" opacity="0.6"/>
+        <line x1="5" y1="5" x2="5" y2="19" stroke="currentColor" stroke-width="1.5" opacity="0.6"/>
+        
+        <!-- 分布直方图柱状图 -->
+        <rect x="6" y="17" width="1.5" height="2" fill="#1890ff" opacity="0.7" rx="0.2"/>
+        <rect x="8" y="14" width="1.5" height="5" fill="#1890ff" opacity="0.8" rx="0.2"/>
+        <rect x="10" y="11" width="1.5" height="8" fill="#1890ff" opacity="0.9" rx="0.2"/>
+        <rect x="12" y="8" width="1.5" height="11" fill="#52c41a" opacity="0.9" rx="0.2"/>
+        <rect x="14" y="10" width="1.5" height="9" fill="#1890ff" opacity="0.9" rx="0.2"/>
+        <rect x="16" y="13" width="1.5" height="6" fill="#1890ff" opacity="0.8" rx="0.2"/>
+        <rect x="18" y="16" width="1.5" height="3" fill="#1890ff" opacity="0.7" rx="0.2"/>
+        
+        <!-- 正态分布曲线覆盖 -->
+        <path d="M6 17c2-1 4-3 6-5s4-2 6 0" stroke="#fa8c16" stroke-width="2" fill="none" opacity="0.8"/>
+        
+        <!-- 分布标识 -->
+        <text x="7" y="4.5" font-size="3" fill="currentColor" font-weight="bold">Dist</text>
+        
+        <!-- 峰值指示器 -->
+        <circle cx="12.75" cy="7" r="0.8" fill="#52c41a" opacity="0.6"/>
+      </svg>
+    `,
+
+    // 预测折线对比图 (TrendCharts)
+    prediction_line_comparison: `
+      <svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <!-- 主容器框架 -->
+        <rect x="3" y="3" width="18" height="18" rx="2" stroke="currentColor" stroke-width="2" fill="none"/>
+        
+        <!-- 坐标轴 -->
+        <line x1="5" y1="19" x2="19" y2="19" stroke="currentColor" stroke-width="1.5" opacity="0.6"/>
+        <line x1="5" y1="5" x2="5" y2="19" stroke="currentColor" stroke-width="1.5" opacity="0.6"/>
+        
+        <!-- 真实值折线 (实线) -->
+        <path d="M6 15l2-2 2 1 2-3 2 2 2-4 2 3" stroke="#52c41a" stroke-width="1.8" fill="none"/>
+        
+        <!-- 预测值折线 (虚线) -->
+        <path d="M6 16l2-1 2-1 2-2 2 1 2-3 2 2" stroke="#1890ff" stroke-width="1.8" fill="none" stroke-dasharray="4,2"/>
+        
+        <!-- 真实值数据点 -->
+        <circle cx="6" cy="15" r="1" fill="#52c41a"/>
+        <circle cx="8" cy="13" r="1" fill="#52c41a"/>
+        <circle cx="10" cy="14" r="1" fill="#52c41a"/>
+        <circle cx="12" cy="11" r="1" fill="#52c41a"/>
+        <circle cx="14" cy="13" r="1" fill="#52c41a"/>
+        <circle cx="16" cy="9" r="1" fill="#52c41a"/>
+        <circle cx="18" cy="12" r="1" fill="#52c41a"/>
+        
+        <!-- 预测值数据点 -->
+        <circle cx="6" cy="16" r="1" fill="#1890ff" opacity="0.8"/>
+        <circle cx="8" cy="15" r="1" fill="#1890ff" opacity="0.8"/>
+        <circle cx="10" cy="14" r="1" fill="#1890ff" opacity="0.8"/>
+        <circle cx="12" cy="12" r="1" fill="#1890ff" opacity="0.8"/>
+        <circle cx="14" cy="13" r="1" fill="#1890ff" opacity="0.8"/>
+        <circle cx="16" cy="10" r="1" fill="#1890ff" opacity="0.8"/>
+        <circle cx="18" cy="12" r="1" fill="#1890ff" opacity="0.8"/>
+        
+        <!-- 图例标识 -->
+        <line x1="6.5" y1="6" x2="8.5" y2="6" stroke="#52c41a" stroke-width="2"/>
+        <text x="9" y="6.5" font-size="2.5" fill="currentColor">Real</text>
+        <line x1="13" y1="6" x2="15" y2="6" stroke="#1890ff" stroke-width="2" stroke-dasharray="2,1"/>
+        <text x="15.5" y="6.5" font-size="2.5" fill="currentColor">Pred</text>
+      </svg>
     `
   },
 
@@ -813,13 +915,16 @@ export const NODE_TYPE_TO_SVG_ICON = {
   "differential_evolution": SVG_ICON_LIBRARY.OPTIMIZATION.differential_evolution,
   "simulated_annealing": SVG_ICON_LIBRARY.OPTIMIZATION.simulated_annealing,
 
-  // 可视化
+  // 可视化节点
   "data_analysis": SVG_ICON_LIBRARY.VISUALIZATION.data_analysis,
   "trend_chart": SVG_ICON_LIBRARY.VISUALIZATION.trend_chart,
   "switch_chart": SVG_ICON_LIBRARY.VISUALIZATION.switch_chart,
   "relationship_heatmap": SVG_ICON_LIBRARY.VISUALIZATION.relationship_heatmap,
   "table_view": SVG_ICON_LIBRARY.VISUALIZATION.table_view,
   "feature_importance_score": SVG_ICON_LIBRARY.VISUALIZATION.feature_importance,
+  "factor_trend_line": SVG_ICON_LIBRARY.VISUALIZATION.factor_trend_line,
+  "factor_distribution": SVG_ICON_LIBRARY.VISUALIZATION.factor_distribution,
+  "prediction_line_comparison": SVG_ICON_LIBRARY.VISUALIZATION.prediction_line_comparison,
   // 预测
   "predict_data": SVG_ICON_LIBRARY.PREDICTION.predict_data,
 

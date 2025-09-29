@@ -34,7 +34,8 @@ class StartExecutionSchema(Schema):
     instance_id = fields.Str(required=True)
     variables = fields.Dict(missing={})
     execution_mode = fields.Str(
-        missing="full", validate=lambda x: x in ["full", "single_node"]
+        missing="full",
+        validate=lambda x: x in ["full", "single_node", "previous_nodes"],
     )
     node_id = fields.Str(missing=None, allow_none=True)  # 单节点执行时需要
 
@@ -74,6 +75,7 @@ def start_execution():
         data = schema.load(request.get_json() or {})
 
         instance_id = data["instance_id"]
+        execution_id = data.get("execution_id", None)
         variables = data["variables"]
         execution_mode = data["execution_mode"]
         node_id = data["node_id"]
@@ -83,10 +85,10 @@ def start_execution():
         if not instance:
             return error_response(message="流程实例不存在", status_code=404)
 
-        # 单节点执行模式需要指定节点ID
-        if execution_mode == "single_node" and not node_id:
+        # 单节点执行模式和前置节点执行模式需要指定节点ID
+        if execution_mode in ["single_node", "previous_nodes"] and not node_id:
             return error_response(
-                message="单节点执行模式需要指定node_id", status_code=400
+                message=f"{execution_mode}执行模式需要指定node_id", status_code=400
             )
 
         # 开始执行
@@ -96,17 +98,27 @@ def start_execution():
             )
             if not success:
                 return error_response(message=message, status_code=400)
-        else:
-            execution_id = flow_execution_service.execute_single_node(
-                instance_id=instance_id, node_id=node_id, validate_inputs=variables
+        elif execution_mode == "single_node":
+            flow_execution_service.execute_single_node(
+                instance_id=instance_id,
+                execution_id=execution_id,
+                node_id=node_id,
+                validate_inputs=variables,
+            )
+        elif execution_mode == "previous_nodes":
+            flow_execution_service.execute_previous_nodes(
+                instance_id=instance_id,
+                execution_id=execution_id,
+                node_id=node_id,
+                validate_inputs=variables,
             )
 
         logger.info(f"开始执行流程: {execution_id} (模式: {execution_mode})")
 
         return success_response(
             data={
-                "execution_id": execution_id,
                 "instance_id": instance_id,
+                "execution_id": execution_id,
                 "execution_mode": execution_mode,
                 "node_id": node_id,
             },

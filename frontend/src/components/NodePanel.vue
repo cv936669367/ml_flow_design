@@ -202,8 +202,8 @@ const handleDragStart = (event, nodeType) => {
 }
 
 .svg-icon {
-  width: 28px;
-  height: 28px;
+  width: 30px;
+  height: 30px;
   display: flex;
   align-items: center;
   justify-content: center;
