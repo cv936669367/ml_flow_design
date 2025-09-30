@@ -78,7 +78,7 @@ class BaseModel(db.Model):
         for key, value in data.items():
             if hasattr(self, key) and key not in ["id", "create_time", "create_by"]:
                 setattr(self, key, value)
-        self.update_time = datetime.utcnow()
+        self.update_time = datetime.now()
 
     def __repr__(self):
         return f"<{self.__class__.__name__}(id='{self.id}')>"
@@ -103,7 +103,7 @@ class BaseModel(db.Model):
         """
         try:
             self.status = 0
-            self.update_time = datetime.utcnow()
+            self.update_time = datetime.now()
             db.session.commit()
             return True
         except Exception as e:
@@ -268,7 +268,7 @@ class BaseModel(db.Model):
                     continue
 
                 record_id = data.pop("id")
-                data["update_time"] = datetime.utcnow()
+                data["update_time"] = datetime.now()
 
                 result = cls.query.filter_by(id=record_id).update(data)
                 updated_count += result
@@ -286,7 +286,7 @@ class BaseModel(db.Model):
         """
         try:
             result = cls.query.filter_by(id=id).update(
-                {"status": 0, "update_time": datetime.utcnow()}
+                {"status": 0, "update_time": datetime.now()}
             )
             db.session.commit()
             return result > 0
@@ -301,7 +301,7 @@ class BaseModel(db.Model):
         """
         try:
             result = cls.query.filter(cls.id.in_(ids)).update(
-                {"status": 0, "update_time": datetime.utcnow()},
+                {"status": 0, "update_time": datetime.now()},
                 synchronize_session=False,
             )
             db.session.commit()

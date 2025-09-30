@@ -391,19 +391,15 @@ export const useFlowStore = defineStore("flow", () => {
       return false;
     }
 
+    const errors = validateFlow();
+    if (errors.length > 0) {
+      ElMessage.error(`流程验证失败: ${errors.join(", ")}`);
+      return false;
+    }
+
     isExecuting.value = true;
 
     try {
-      // 订阅WebSocket房间
-      if (wsConnected.value && currentInstanceId.value) {
-        console.log('订阅WebSocket房间，实例ID:', currentInstanceId.value);
-        wsClient.send({
-          type: 'subscribe_flow',
-          payload: {
-            instance_id: currentInstanceId.value
-          }
-        });
-      }
 
       // 调用后端API执行前置节点
       const result = await flowApi.executePreviousNodes(currentInstanceId.value, nodeId);

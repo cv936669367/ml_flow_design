@@ -106,9 +106,8 @@ def start_execution():
                 validate_inputs=variables,
             )
         elif execution_mode == "previous_nodes":
-            flow_execution_service.execute_previous_nodes(
+            execution_id = flow_execution_service.execute_previous_nodes(
                 instance_id=instance_id,
-                execution_id=execution_id,
                 node_id=node_id,
                 validate_inputs=variables,
             )

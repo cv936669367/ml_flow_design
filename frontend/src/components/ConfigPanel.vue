@@ -170,20 +170,37 @@
           <div class="config-section">
             <h4>操作</h4>
             <div class="action-buttons">
-              <el-button type="primary" size="small" @click="executeNode"
-                :loading="selectedNode.data.status === 'running'" :disabled="!canExecuteNode">
-                执行节点
-              </el-button>
-              <el-button type="success" size="small" @click="executePreviousNodes" :loading="isExecutingPrevious"
-                :disabled="!canExecutePreviousNodes">
-                执行前置节点
-              </el-button>
-              <el-button size="small" @click="resetNode" :disabled="selectedNode.data.status === 'running'">
-                重置状态
-              </el-button>
-              <el-button size="small" @click="duplicateNode">
-                复制节点
-              </el-button>
+              <div class="button-row">
+                <el-button type="success" size="small" @click="executePreviousNodes" :loading="isExecutingPrevious"
+                  :disabled="!canExecutePreviousNodes" class="action-btn">
+                  <el-icon>
+                    <CaretRight />
+                  </el-icon>
+                  执行前置节点
+                </el-button>
+                <el-button type="primary" size="small" @click="executeNode"
+                  :loading="selectedNode.data.status === 'running'" :disabled="!canExecuteNode" class="action-btn">
+                  <el-icon>
+                    <VideoPlay />
+                  </el-icon>
+                  执行节点
+                </el-button>
+              </div>
+              <div class="button-row">
+                <el-button type="warning" size="small" @click="duplicateNode" class="action-btn">
+                  <el-icon>
+                    <CopyDocument />
+                  </el-icon>
+                  复制节点
+                </el-button>
+                <el-button type="danger" size="small" @click="resetNode"
+                  :disabled="selectedNode.data.status === 'running'" class="action-btn">
+                  <el-icon>
+                    <RefreshLeft />
+                  </el-icon>
+                  重置状态
+                </el-button>
+              </div>
             </div>
           </div>
         </template>
@@ -227,7 +244,7 @@
 <script setup>
 import { ref, computed, watch } from "vue";
 import { ElMessage, ElMessageBox } from "element-plus";
-import { Upload, Document, Delete, Refresh } from "@element-plus/icons-vue";
+import { Upload, Document, Delete, Refresh, VideoPlay, CaretRight, RefreshLeft, CopyDocument } from "@element-plus/icons-vue";
 import { useFlowStore } from "@/stores/flowStore";
 import { getNodeDefinition } from "@/utils/nodeTypes";
 import { uploadFileToMinio, delFileFromMinio } from "@/api/uploadApi";
@@ -406,7 +423,7 @@ const executeNode = () => {
 
 // 执行前置节点
 const executePreviousNodes = async () => {
-  if (!props.selectedNode || !flowStore.currentFlowData) return;
+  if (!props.selectedNode) return;
 
   try {
     isExecutingPrevious.value = true;
@@ -762,8 +779,91 @@ const removeFile = (param) => {
 
 .action-buttons {
   display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.button-row {
+  display: flex;
   gap: 8px;
-  flex-wrap: wrap;
+  width: 100%;
+}
+
+.action-btn {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 32px;
+  font-size: 12px;
+  font-weight: 500;
+  border-radius: 6px;
+  transition: all 0.3s ease;
+  border: 1px solid transparent;
+}
+
+.action-btn:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+}
+
+.action-btn .el-icon {
+  font-size: 14px;
+}
+
+/* 按钮类型特定样式 */
+.action-btn.el-button--primary {
+  background: linear-gradient(135deg, #409eff 0%, #337ecc 100%);
+  border-color: #409eff;
+}
+
+.action-btn.el-button--primary:hover {
+  background: linear-gradient(135deg, #66b1ff 0%, #409eff 100%);
+  box-shadow: 0 4px 12px rgba(64, 158, 255, 0.3);
+}
+
+.action-btn.el-button--success {
+  background: linear-gradient(135deg, #67c23a 0%, #5daf34 100%);
+  border-color: #67c23a;
+}
+
+.action-btn.el-button--success:hover {
+  background: linear-gradient(135deg, #85ce61 0%, #67c23a 100%);
+  box-shadow: 0 4px 12px rgba(103, 194, 58, 0.3);
+}
+
+.action-btn.el-button--danger {
+  background: linear-gradient(135deg, #f56c6c 0%, #f04747 100%);
+  border-color: #f56c6c;
+}
+
+.action-btn.el-button--danger:hover {
+  background: linear-gradient(135deg, #f78989 0%, #f56c6c 100%);
+  box-shadow: 0 4px 12px rgba(245, 108, 108, 0.3);
+}
+
+.action-btn.el-button--warning {
+  background: linear-gradient(135deg, #e6a23c 0%, #d4922a 100%);
+  border-color: #e6a23c;
+}
+
+.action-btn.el-button--warning:hover {
+  background: linear-gradient(135deg, #ebb563 0%, #e6a23c 100%);
+  box-shadow: 0 4px 12px rgba(230, 162, 60, 0.3);
+}
+
+/* 禁用状态 */
+.action-btn.is-disabled {
+  opacity: 0.5;
+  transform: none !important;
+  box-shadow: none !important;
+  cursor: not-allowed;
+}
+
+/* 加载状态 */
+.action-btn.is-loading {
+  pointer-events: none;
 }
 
 .empty-state {

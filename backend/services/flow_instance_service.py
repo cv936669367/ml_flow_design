@@ -271,13 +271,13 @@ class FlowInstanceService:
             logger.error(f"锁定流程实例失败: {str(e)}")
             return False, f"锁定失败: {str(e)}"
 
-    def unlock_instance(self, instance_id: str, execution_id: str) -> Tuple[bool, str]:
+    def unlock_instance(self, instance_id: str, execution_id: str = None) -> Tuple[bool, str]:
         """
         解锁流程实例
 
         Args:
             instance_id: 流程实例ID
-            execution_id: 执行ID
+            execution_id: 执行ID（可选，用于释放分布式锁）
 
         Returns:
             (是否成功, 消息)
@@ -291,8 +291,9 @@ class FlowInstanceService:
             instance.unlock()
             db.session.commit()
 
-            # 释放分布式锁
-            self.redis_manager.release_lock(f"flow:{instance_id}", execution_id)
+            # 释放分布式锁（如果提供了execution_id）
+            if execution_id:
+                self.redis_manager.release_lock(f"flow:{instance_id}", execution_id)
 
             logger.info(f"解锁流程实例成功: {instance_id}")
             return True, "解锁成功"
