@@ -8,7 +8,7 @@
 
 import pandas as pd
 import numpy as np
-from sklearn.preprocessing import StandardScaler, MinMaxScaler, RobustScaler
+from sklearn.preprocessing import StandardScaler, MinMaxScaler
 from sklearn.model_selection import train_test_split
 from sklearn.impute import SimpleImputer, KNNImputer
 import logging
@@ -65,6 +65,8 @@ class DataProcessingExecutor(BaseNodeExecutor):
                 return self._execute_feature_engineering(prepared_input)
             elif self.node_type == "data_normalization":
                 return self._execute_data_normalization(prepared_input)
+            elif self.node_type == "apply_scaler":
+                return self._execute_apply_scaler(prepared_input)
             elif self.node_type == "train_test_split":
                 return self._execute_train_test_split(prepared_input)
             elif self.node_type == "xy_split":
@@ -385,26 +387,7 @@ class DataProcessingExecutor(BaseNodeExecutor):
             if method == "zscore":
                 scaler = StandardScaler()
             elif method == "minmax":
-                feature_range_config = self.get_config_value("feature_range", "0,1")
-                try:
-                    if (
-                        isinstance(feature_range_config, list)
-                        and len(feature_range_config) == 2
-                    ):
-                        min_val, max_val = float(feature_range_config[0]), float(
-                            feature_range_config[1]
-                        )
-                    elif isinstance(feature_range_config, str):
-                        min_val, max_val = map(float, feature_range_config.split(","))
-                    else:
-                        min_val, max_val = map(
-                            float, str(feature_range_config).split(",")
-                        )
-                    scaler = MinMaxScaler(feature_range=(min_val, max_val))
-                except:
-                    scaler = MinMaxScaler(feature_range=(0, 1))
-            elif method == "robust":
-                scaler = RobustScaler()
+                scaler = MinMaxScaler(feature_range=(0, 1))
             else:
                 return False, f"不支持的标准化方法: {method}", {}
 
@@ -413,11 +396,14 @@ class DataProcessingExecutor(BaseNodeExecutor):
 
             self.log(f"数据标准化完成，处理了{len(columns)}列")
 
+            # 创建标准化器字典并保存到MinIO
+            scaler_dict = {"scaler": scaler, "target_col": columns, "method": method}
+            scaler_ref = self.data_manager.save_data(scaler_dict, f"scaler_{method}")
+
             # 准备输出数据
             output_data = {
                 "data": result_df,
-                "scaler": scaler,  # 保存标准化器供后续使用
-                "columns": list(result_df.columns),
+                "scaler": scaler_ref,  # 保存标准化器的MinIO引用
                 "shape": list(result_df.shape),
                 "dtypes": {col: str(dtype) for col, dtype in result_df.dtypes.items()},
                 "normalization_info": {
@@ -435,6 +421,81 @@ class DataProcessingExecutor(BaseNodeExecutor):
 
         except Exception as e:
             error_msg = f"数据标准化失败: {str(e)}"
+            self.log(error_msg, "error")
+            return False, error_msg, {}
+
+    def _execute_apply_scaler(
+        self, input_data: Dict[str, Any]
+    ) -> Tuple[bool, str, Dict[str, Any]]:
+        try:
+            # 检查是否有scaler数据
+            scaler_data = input_data.get("scaler")
+            data = input_data.get("data")
+
+            if data is None:
+                return False, "缺少输入数据", {}
+            if not isinstance(data, pd.DataFrame):
+                return False, "输入数据必须是DataFrame", {}
+
+            if scaler_data is None:
+                return False, "缺少标准化器数据", {}
+            
+            if not isinstance(scaler_data, dict):
+                return False, f"标准化器数据格式错误，期望dict，得到{type(scaler_data)}", {}
+
+            # 检查是否是MinIO引用（包含bucket和object_name）还是已加载的scaler_dict
+            if "bucket" in scaler_data and "object_name" in scaler_data:
+                # 这是MinIO引用，需要加载
+                self.log(f"从MinIO引用加载标准化器: {scaler_data}")
+                scaler_dict = self.data_manager.load_data(scaler_data)
+                
+                if not isinstance(scaler_dict, dict):
+                    return False, f"加载的标准化器数据格式错误，期望dict，得到{type(scaler_dict)}", {}
+            else:
+                # 这已经是加载后的scaler_dict（通过prepare_inputs自动加载）
+                self.log("使用已加载的标准化器数据")
+                scaler_dict = scaler_data
+
+            # 从scaler_dict中提取必要信息
+            scaler = scaler_dict.get("scaler")
+            target_col = scaler_dict.get("target_col")
+            method = scaler_dict.get("method")
+
+            if scaler is None:
+                return False, "标准化器对象缺失", {}
+            if target_col is None:
+                return False, "目标列信息缺失", {}
+
+            if not all(col in data.columns for col in target_col):
+                return False, f"目标列 {target_col} 不存在于输入数据中", {}
+
+            # 创建数据副本
+            result_df = data.copy()
+
+            # 执行标准化
+            result_df[target_col] = scaler.transform(result_df[target_col])
+            self.log(f"数据标准化完成，处理了{len(target_col)}列")
+
+            # 准备输出数据
+            output_data = {
+                "data": result_df,
+                "shape": list(result_df.shape),
+                "dtypes": {col: str(dtype) for col, dtype in result_df.dtypes.items()},
+                "normalization_info": {
+                    "method": method,
+                    "target_col": target_col,
+                    "all_columns": result_df.columns.tolist(),
+                    "scaler_type": type(scaler).__name__,
+                    "process_time": datetime.now().isoformat(),
+                },
+            }
+
+            # 保存输出数据
+            saved_output = self.save_outputs(output_data)
+            return True, f"数据标准化成功，处理了{len(target_col)}列", saved_output
+
+        except Exception as e:
+            error_msg = f"应用标准化器失败: {str(e)}"
             self.log(error_msg, "error")
             return False, error_msg, {}
 

@@ -1,7 +1,7 @@
 /*
  * @Author: H_x
  * @Date: 2025-09-03 13:14:44
- * @LastEditTime: 2025-10-01 01:35:09
+ * @LastEditTime: 2025-10-01 19:45:28
  * @LastEditors: H_x
  * @Description: 
  * @FilePath: /ai_flow_design/frontend/src/utils/nodeTypes.js
@@ -447,35 +447,24 @@ export const DATA_PROCESS_NODES = [
         options: [
           { label: "Z-score标准化", value: "zscore" },
           { label: "Min-Max标准化", value: "minmax" },
-          { label: "单位向量标准化", value: "unit_vector" },
-          { label: "鲁棒标准化", value: "robust" },
         ],
         default: "zscore",
         description: "选择数据标准化的方法"
       },
       columns: {
         type: "multiselect",
-        label: "标准化列",
-        description: "选择需要标准化的列，留空则处理所有数值列"
+        label: "目标列",
+        required: true,
+        description: "选择目标列",
+        refresh_button: true,
+        input_param_name: "data"
       },
-      feature_range: {
-        type: "string",
-        label: "特征范围",
-        default: "0,1",
-        description: "Min-Max标准化的目标范围，格式：min,max"
-      },
-      with_mean: {
-        type: "boolean",
-        label: "中心化",
-        default: true,
-        description: "是否减去均值（适用于鲁棒标准化）"
-      },
-      with_std: {
-        type: "boolean",
-        label: "缩放",
-        default: true,
-        description: "是否除以标准差（适用于鲁棒标准化）"
-      }
+      // feature_range: {
+      //   type: "string",
+      //   label: "特征范围",
+      //   default: "0,1",
+      //   description: "Min-Max标准化的目标范围，格式：min,max"
+      // },
     },
   },
   {
@@ -490,18 +479,18 @@ export const DATA_PROCESS_NODES = [
     ],
     outputs: [{ name: "data", label: "标准化数据", type: "dataframe" }],
     config: {
-      fit_transform: {
-        type: "boolean",
-        label: "拟合并转换",
-        default: true,
-        description: "是否先拟合标准化器再转换数据（训练时使用）"
-      },
-      transform_only: {
-        type: "boolean",
-        label: "仅转换",
-        default: false,
-        description: "仅使用已拟合的标准化器转换数据（测试时使用）"
-      }
+      // fit_transform: {
+      //   type: "boolean",
+      //   label: "拟合并转换",
+      //   default: true,
+      //   description: "是否先拟合标准化器再转换数据（训练时使用）"
+      // },
+      // transform_only: {
+      //   type: "boolean",
+      //   label: "仅转换",
+      //   default: false,
+      //   description: "仅使用已拟合的标准化器转换数据（测试时使用）"
+      // }
     },
   },
 ];

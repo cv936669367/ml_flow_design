@@ -44,6 +44,7 @@ class NodeExecutionEngine:
             "data_cleaning": DataProcessingExecutor,
             "feature_engineering": DataProcessingExecutor,
             "data_normalization": DataProcessingExecutor,
+            "apply_scaler": DataProcessingExecutor,
             "train_test_split": DataProcessingExecutor,
             "xy_split": DataProcessingExecutor,
             "data_sampling": DataProcessingExecutor,

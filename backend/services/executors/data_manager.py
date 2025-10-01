@@ -58,6 +58,10 @@ class DataManager:
         if isinstance(data, np.ndarray):
             return True
 
+        # 检查是否是标准化器对象
+        if hasattr(data, "scaler") and hasattr(data.scaler, "transform"):
+            return True
+
         # 检查是否是模型对象（通过常见的模型属性判断）
         if hasattr(data, "fit") and hasattr(data, "predict"):
             return True
@@ -116,6 +120,13 @@ class DataManager:
                 logger.info(f"保存numpy数组: shape={data.shape}, dtype={data.dtype}")
                 result = self._save_numpy_array(data, data_name, timestamp)
                 logger.info(f"numpy数组保存成功: {result['object_name']}")
+                return result
+
+            # 标准化器
+            elif hasattr(data, "scaler"):
+                logger.info(f"保存标准化器: scaler_type={type(data.scaler)}")
+                result = self._save_pickle_object(data, data_name, timestamp)
+                logger.info(f"标准化器保存成功: {result['object_name']}")
                 return result
 
             # 模型对象

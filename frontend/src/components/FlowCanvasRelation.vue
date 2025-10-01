@@ -53,17 +53,35 @@ const flowStore = useFlowStore();
 
 // 数据类型颜色映射（与demo保持一致，使用数字索引）
 const dataTypeColorMap = {
-  0: "#4CAF50", // MODEL/string/object/any
-  1: "#9C27B0", // LATENT/array
-  2: "#2196F3", // INT/number/boolean
-  3: "#FF9800", // CLIP
-  4: "#F44336", // CONTROL_NET
-  5: "#8BC34A", // CONDITIONING/text
-  6: "#795548", // VAE
+  0: "#4CAF50", // dataframe/string/any
+  1: "#9C27B0", // array
+  2: "#2196F3", // model
+  3: "#FF9800", // int/number
+  4: "#F44336", // boolean
+  5: "#ed7334", // scaler
+  6: "#795548", // object
   7: "#00BCD4", // IMAGE/image/file
   8: "#607D8B", // CONTEXT_OPTIONS
   9: "#E91E63", // MOTION_LORA
+  10: "#f2ff50",
   default: "#9E9E9E",
+};
+// 数据类型到数字的映射（与demo保持一致）
+const dataTypeToNumber = {
+  dataframe: 0,
+  string: 10,
+  text: 10,
+  array: 1,
+  model: 2,
+  int: 3,
+  number: 3,
+  boolean: 4,
+  scaler: 5,
+
+  object: 6,
+  file: 7,
+  any: 0,
+  default: 0,
 };
 
 // relation-graph配置
@@ -112,23 +130,7 @@ const connectionState = reactive({
   startY: 0, // 拖拽起始Y坐标
 });
 
-// 数据类型到数字的映射（与demo保持一致）
-const dataTypeToNumber = {
-  dataframe: 0,
-  array: 1,
-  model: 2,
 
-  int: 2,
-  string: 0,
-  number: 2,
-  boolean: 2,
-
-  object: 0,
-  text: 5,
-  file: 7,
-  any: 0,
-  default: 0,
-};
 
 const onNodeDragEnd = (node) => {
   flowStore.nodes.find((n) => n.id === node.id).x = node.x;
