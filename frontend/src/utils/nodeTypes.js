@@ -1,7 +1,7 @@
 /*
  * @Author: H_x
  * @Date: 2025-09-03 13:14:44
- * @LastEditTime: 2025-09-28 19:17:43
+ * @LastEditTime: 2025-10-01 01:35:09
  * @LastEditors: H_x
  * @Description: 
  * @FilePath: /ai_flow_design/frontend/src/utils/nodeTypes.js
@@ -11,6 +11,7 @@ export const NODE_CATEGORIES = {
   DATA_IMPORT: "data_import",
   DATA_PROCESS: "data_process",
   MODEL: "model",
+  DEEP_LEARNING: "deep_learning",
   OPTIMIZE: "optimize",
   VISUALIZATION: "visualization",
   PREDICTION: "prediction",
@@ -37,6 +38,12 @@ export const CATEGORY_CONFIG = {
     label: "传统模型",
     icon: "🧠",
     nodeIcon: "🧠",
+    expanded: true
+  },
+  [NODE_CATEGORIES.DEEP_LEARNING]: {
+    label: "深度学习模型",
+    icon: "🤖",
+    nodeIcon: "🤖",
     expanded: true
   },
   [NODE_CATEGORIES.OPTIMIZE]: {
@@ -137,25 +144,40 @@ export const DATA_IMPORT_NODES = [
         required: true,
         default: "Sheet1",
       },
+      time_col: {
+        type: "excelSelectColRow",
+        label: "时间列",
+        required: false,
+        default: 1,
+        selectionType: "column",
+      },
       data_start_col: {
-        type: "number",
+        type: "excelSelectColRow",
         label: "数据起始列",
         required: true,
         default: 2,
+        selectionType: "column",
       },
       data_start_row: {
-        type: "number",
+        type: "excelSelectColRow",
         label: "数据起始行",
         required: true,
         default: 3,
+        selectionType: "row",
       },
       column_row: {
-        type: "number",
+        type: "excelSelectColRow",
         label: "标题行",
         required: true,
         default: 1,
+        selectionType: "row",
       },
-      column_name_row: { type: "number", label: "标题名称行", default: 2 },
+      column_name_row: {
+        type: "excelSelectColRow",
+        label: "标题名称行",
+        default: 2,
+        selectionType: "row",
+      },
     },
   },
   {
@@ -756,6 +778,195 @@ export const MODEL_NODES = [
         step: 0.1,
         connectable: true,
         acceptedTypes: ["number", "optimization_result"],
+      },
+      random_state: { type: "number", label: "随机种子", default: 42 },
+    },
+  },
+];
+
+// 深度学习模型节点
+export const DEEP_LEARNING_NODES = [
+  {
+    type: "bp_neural_network",
+    label: "BP神经网络",
+    icon: "Brain",
+    category: NODE_CATEGORIES.DEEP_LEARNING,
+    color: "#6b0cf0",
+    description: "反向传播神经网络，适用于分类和回归任务",
+    inputs: [
+      { name: "X", label: "特征数据(X)", type: "dataframe" },
+      { name: "y", label: "目标数据(y)", type: "dataframe" }
+    ],
+    outputs: [{ name: "model", label: "BP神经网络模型", type: "model" }],
+    config: {
+      task_type: {
+        type: "select",
+        label: "任务类型",
+        options: [
+          { label: "回归", value: "regression" },
+          { label: "二分类", value: "binary_classification" },
+          { label: "多分类", value: "multiclass_classification" },
+        ],
+        default: "regression",
+      },
+      hidden_layers: {
+        type: "string",
+        label: "隐藏层结构",
+        default: "100,50",
+        placeholder: "100,50,25",
+        description: "用逗号分隔的隐藏层神经元数量，如：100,50,25",
+      },
+      activation: {
+        type: "select",
+        label: "激活函数",
+        options: [
+          { label: "ReLU", value: "relu" },
+          { label: "Tanh", value: "tanh" },
+          { label: "Sigmoid", value: "logistic" },
+        ],
+        default: "relu",
+      },
+      learning_rate: {
+        type: "number",
+        label: "学习率",
+        default: 0.001,
+        min: 0.0001,
+        max: 1.0,
+        step: 0.0001,
+        connectable: true,
+        acceptedTypes: ["number", "optimization_result"],
+      },
+      max_iter: {
+        type: "number",
+        label: "最大迭代次数",
+        default: 200,
+        min: 1,
+        connectable: true,
+        acceptedTypes: ["number", "optimization_result"],
+      },
+      batch_size: {
+        type: "number",
+        label: "批次大小",
+        default: 32,
+        min: 1,
+        connectable: true,
+        acceptedTypes: ["number", "optimization_result"],
+      },
+      early_stopping: {
+        type: "boolean",
+        label: "早停",
+        default: true,
+        description: "是否启用早停机制",
+      },
+      validation_fraction: {
+        type: "number",
+        label: "验证集比例",
+        default: 0.1,
+        min: 0.0,
+        max: 0.5,
+        step: 0.01,
+        description: "用于早停的验证集比例",
+      },
+      random_state: { type: "number", label: "随机种子", default: 42 },
+    },
+  },
+  {
+    type: "lstm_neural_network",
+    label: "LSTM神经网络",
+    icon: "Timeline",
+    category: NODE_CATEGORIES.DEEP_LEARNING,
+    color: "#6b0cf0",
+    description: "长短期记忆网络，适用于时间序列预测和序列建模",
+    inputs: [
+      { name: "X", label: "特征数据(X)", type: "dataframe" },
+      { name: "y", label: "目标数据(y)", type: "dataframe" }
+    ],
+    outputs: [{ name: "model", label: "LSTM模型", type: "model" }],
+    config: {
+      task_type: {
+        type: "select",
+        label: "任务类型",
+        options: [
+          { label: "回归", value: "regression" },
+          { label: "二分类", value: "binary_classification" },
+          { label: "多分类", value: "multiclass_classification" },
+        ],
+        default: "regression",
+      },
+      sequence_length: {
+        type: "number",
+        label: "序列长度",
+        default: 10,
+        min: 1,
+        description: "输入序列的时间步长度",
+      },
+      lstm_units: {
+        type: "string",
+        label: "LSTM层结构",
+        default: "50,25",
+        placeholder: "50,25",
+        description: "用逗号分隔的LSTM层单元数量，如：50,25",
+      },
+      dropout_rate: {
+        type: "number",
+        label: "Dropout率",
+        default: 0.2,
+        min: 0.0,
+        max: 0.8,
+        step: 0.01,
+        description: "防止过拟合的Dropout比例",
+      },
+      learning_rate: {
+        type: "number",
+        label: "学习率",
+        default: 0.001,
+        min: 0.0001,
+        max: 1.0,
+        step: 0.0001,
+        connectable: true,
+        acceptedTypes: ["number", "optimization_result"],
+      },
+      epochs: {
+        type: "number",
+        label: "训练轮数",
+        default: 100,
+        min: 1,
+        connectable: true,
+        acceptedTypes: ["number", "optimization_result"],
+      },
+      batch_size: {
+        type: "number",
+        label: "批次大小",
+        default: 32,
+        min: 1,
+        connectable: true,
+        acceptedTypes: ["number", "optimization_result"],
+      },
+      validation_split: {
+        type: "number",
+        label: "验证集比例",
+        default: 0.2,
+        min: 0.0,
+        max: 0.5,
+        step: 0.01,
+        description: "用于验证的数据比例",
+      },
+      early_stopping_patience: {
+        type: "number",
+        label: "早停耐心值",
+        default: 10,
+        min: 1,
+        description: "验证损失不改善的最大轮数",
+      },
+      optimizer: {
+        type: "select",
+        label: "优化器",
+        options: [
+          { label: "Adam", value: "adam" },
+          { label: "RMSprop", value: "rmsprop" },
+          { label: "SGD", value: "sgd" },
+        ],
+        default: "adam",
       },
       random_state: { type: "number", label: "随机种子", default: 42 },
     },
@@ -1524,6 +1735,7 @@ export const ALL_NODE_TYPES = [
   ...DATA_IMPORT_NODES,
   ...DATA_PROCESS_NODES,
   ...MODEL_NODES,
+  ...DEEP_LEARNING_NODES,
   ...OPTIMIZE_NODES,
   ...VISUALIZATION_NODES,
   ...PREDICTION_NODES,
@@ -1537,6 +1749,7 @@ export const NODES_BY_CATEGORY = {
   [NODE_CATEGORIES.DATA_IMPORT]: DATA_IMPORT_NODES,
   [NODE_CATEGORIES.DATA_PROCESS]: DATA_PROCESS_NODES,
   [NODE_CATEGORIES.MODEL]: MODEL_NODES,
+  [NODE_CATEGORIES.DEEP_LEARNING]: DEEP_LEARNING_NODES,
   [NODE_CATEGORIES.OPTIMIZE]: OPTIMIZE_NODES,
   [NODE_CATEGORIES.VISUALIZATION]: VISUALIZATION_NODES,
   [NODE_CATEGORIES.PREDICTION]: PREDICTION_NODES,

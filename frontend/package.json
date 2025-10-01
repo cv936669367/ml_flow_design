@@ -10,6 +10,9 @@
   },
   "dependencies": {
     "@element-plus/icons-vue": "^2.1.0",
+    "@grapecity/spread-excelio": "^18.2.3",
+    "@grapecity/spread-sheets": "^18.2.3",
+    "@grapecity/spread-sheets-vue": "^18.2.3",
     "axios": "^1.5.0",
     "echarts": "^6.0.0",
     "element-plus": "^2.3.9",
@@ -18,7 +21,9 @@
     "sharp": "^0.34.4",
     "socket.io-client": "^4.8.1",
     "vue": "^3.3.4",
-    "vue-router": "^4.2.4"
+    "vue-router": "^4.2.4",
+    "vue3-table-lite": "^1.4.3",
+    "xlsx": "^0.18.5"
   },
   "devDependencies": {
     "@vitejs/plugin-vue": "^4.3.4",

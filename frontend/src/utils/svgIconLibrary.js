@@ -743,6 +743,68 @@ export const SVG_ICON_LIBRARY = {
     `
   },
 
+  // ==================== 深度学习模型节点图标 ====================
+  DEEP_LEARNING: {
+    // BP神经网络
+    bp_neural_network: `
+      <svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <!-- 输入层 -->
+        <circle cx="5" cy="10" r="1.8" stroke="#40a9ff" stroke-width="2" fill="#40a9ff" opacity="0.6"/>
+        <circle cx="5" cy="14" r="1.8" stroke="#40a9ff" stroke-width="2" fill="#40a9ff" opacity="0.6"/>
+        
+        <!-- 隐藏层 -->
+        <circle cx="12" cy="8" r="1.8" stroke="#73d13d" stroke-width="2" fill="#73d13d" opacity="0.6"/>
+        <circle cx="12" cy="12" r="1.8" stroke="#73d13d" stroke-width="2" fill="#73d13d" opacity="0.6"/>
+        <circle cx="12" cy="16" r="1.8" stroke="#73d13d" stroke-width="2" fill="#73d13d" opacity="0.6"/>
+        
+        <!-- 输出层 -->
+        <circle cx="19" cy="12" r="1.8" stroke="#ffb347" stroke-width="2" fill="#ffb347" opacity="0.6"/>
+        
+        <!-- 连接线 -->
+        <g stroke="#9254de" stroke-width="1.8" opacity="0.8">
+          <!-- 输入层到隐藏层 -->
+          <line x1="6.8" y1="10" x2="10.2" y2="8"/>
+          <line x1="6.8" y1="10" x2="10.2" y2="12"/>
+          <line x1="6.8" y1="14" x2="10.2" y2="12"/>
+          <line x1="6.8" y1="14" x2="10.2" y2="16"/>
+          
+          <!-- 隐藏层到输出层 -->
+          <line x1="13.8" y1="8" x2="17.2" y2="12"/>
+          <line x1="13.8" y1="12" x2="17.2" y2="12"/>
+          <line x1="13.8" y1="16" x2="17.2" y2="12"/>
+        </g>
+        
+        <!-- BP标识 -->
+        <text x="12" y="23" text-anchor="middle" font-size="7" font-weight="bold" fill="#9254de">BP</text>
+      </svg>
+    `,
+
+    // LSTM神经网络
+    lstm_neural_network: `
+      <svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <!-- 主要单元框 -->
+        <!-- 内部记忆单元（细胞状态） -->
+        <rect x="9" y="10" width="6" height="4" rx="1" stroke="#ffffff" stroke-width="2" fill="#40a9ff" opacity="0.8"/>
+        <text x="12" y="13" text-anchor="middle" font-size="7" font-weight="bold" fill="#ffffff">C</text>
+        
+        <!-- 输入箭头 -->
+        <path d="M4 12h4" stroke="#40a9ff" stroke-width="2.5"/>
+        <path d="M6 10l2 2-2 2" stroke="#40a9ff" stroke-width="2" fill="none"/>
+        
+        <!-- 输出箭头 -->
+        <path d="M16 12h4" stroke="#40a9ff" stroke-width="2.5"/>
+        <path d="M18 10l2 2-2 2" stroke="#40a9ff" stroke-width="2" fill="none"/>
+        
+        <!-- 循环箭头（简化的弧线） -->
+        <path d="M12 8 Q12 5 16 5 Q19 5 19 8" stroke="#9254de" stroke-width="2.5" fill="none"/>
+        <path d="M17 6l2 2-2 2" stroke="#9254de" stroke-width="2" fill="none"/>
+        
+        <!-- LSTM标识 -->
+        <text x="12" y="22" text-anchor="middle" font-size="7" font-weight="bold" fill="#9254de">LSTM</text>
+      </svg>
+    `
+  },
+
   // ==================== 加载节点图标 ====================
   LOADING: {
     // 加载模型
@@ -907,7 +969,11 @@ export const NODE_TYPE_TO_SVG_ICON = {
   "xgboost": SVG_ICON_LIBRARY.MODEL.xgboost,
   "lightgbm": SVG_ICON_LIBRARY.MODEL.lightgbm,
 
-  // 优化算法
+  // 深度学习模型节点图标映射
+  "bp_neural_network": SVG_ICON_LIBRARY.DEEP_LEARNING.bp_neural_network,
+  "lstm_neural_network": SVG_ICON_LIBRARY.DEEP_LEARNING.lstm_neural_network,
+
+  // 优化算法节点图标映射
   "grid_search": SVG_ICON_LIBRARY.OPTIMIZATION.grid_search,
   "bayesian_optimization": SVG_ICON_LIBRARY.OPTIMIZATION.bayesian_optimization,
   "genetic_algorithm": SVG_ICON_LIBRARY.OPTIMIZATION.genetic_algorithm,
@@ -973,6 +1039,7 @@ export function getSvgIconsByCategory(category) {
     "data_import": SVG_ICON_LIBRARY.DATA_IMPORT,
     "data_process": SVG_ICON_LIBRARY.DATA_PROCESS,
     "model": SVG_ICON_LIBRARY.MODEL,
+    "deep_learning": SVG_ICON_LIBRARY.DEEP_LEARNING,
     "optimization": SVG_ICON_LIBRARY.OPTIMIZATION,
     "visualization": SVG_ICON_LIBRARY.VISUALIZATION,
     "prediction": SVG_ICON_LIBRARY.PREDICTION,

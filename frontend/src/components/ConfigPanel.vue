@@ -129,6 +129,14 @@
                     type="textarea" :rows="param.rows || 3" :placeholder="param.placeholder"
                     @input="updateNodeConfig" />
 
+                  <!-- Excel行列选择器 -->
+                  <ExcelSelectColRow v-else-if="param.type === 'excelSelectColRow'" 
+                    v-model="nodeConfig.config[param.name]"
+                    :excel-config="getExcelConfig()"
+                    :selection-type="param.selectionType || 'row'"
+                    @update:modelValue="updateExcelSelection(param.name, $event)"
+                    @selection-change="updateNodeConfig" />
+
                   <!-- 默认文本输入 -->
                   <el-input v-else v-model="nodeConfig.config[param.name]"
                     :placeholder="param.placeholder || param.default" @input="updateNodeConfig" />
@@ -249,6 +257,7 @@ import { useFlowStore } from "@/stores/flowStore";
 import { getNodeDefinition } from "@/utils/nodeTypes";
 import { uploadFileToMinio, delFileFromMinio } from "@/api/uploadApi";
 import { nodeUtilsApi } from "@/api/nodeUtilsApi";
+import ExcelSelectColRow from "@/components/excel/ExcelSelectColRow.vue";
 
 const props = defineProps({
   selectedNode: {
@@ -693,6 +702,26 @@ const removeFile = (param) => {
   }).catch(() => {
     // 用户取消删除
   });
+};
+
+// 获取Excel配置对象
+const getExcelConfig = () => {
+  return {
+    bucket: nodeConfig.value.config.bucket || "ai-instance-files",
+    column_name_row: nodeConfig.value.config.column_name_row || 2,
+    column_row: nodeConfig.value.config.column_row || 1,
+    data_start_col: nodeConfig.value.config.data_start_col || 2,
+    data_start_row: nodeConfig.value.config.data_start_row || 3,
+    file_name: nodeConfig.value.config.file_name || "训练数据.xlsx",
+    object_name: nodeConfig.value.config.object_name || "",
+    sheet_name: nodeConfig.value.config.sheet_name || "Sheet1"
+  };
+};
+
+// 更新Excel选择的值
+const updateExcelSelection = (paramName, value) => {
+  nodeConfig.value.config[paramName] = value;
+  updateNodeConfig();
 };
 </script>
 

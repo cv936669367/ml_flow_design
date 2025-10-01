@@ -1,7 +1,7 @@
 /*
  * @Author: H_x
  * @Date: 2025-05-05 13:16:50
- * @LastEditTime: 2025-09-16 21:46:06
+ * @LastEditTime: 2025-09-30 15:34:17
  * @LastEditors: H_x
  * @Description: 
  * @FilePath: /ai_flow_design/frontend/vite.config.js
@@ -40,6 +40,11 @@ export default defineConfig(({ mode }) => {
       proxy: {
         '/api': {
           target: env.VITE_API_BASE_URL,
+          changeOrigin: true,
+          rewrite: (path) => path,
+        },
+        '/minio': {
+          target: env.VITE_API_MINIO_URL,
           changeOrigin: true,
           rewrite: (path) => path,
         },
