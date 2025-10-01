@@ -675,7 +675,7 @@ export const SVG_ICON_LIBRARY = {
         <path d="M6 17c2-1 4-3 6-5s4-2 6 0" stroke="#fa8c16" stroke-width="2" fill="none" opacity="0.8"/>
         
         <!-- 分布标识 -->
-        <text x="7" y="4.5" font-size="3" fill="currentColor" font-weight="bold">Dist</text>
+        <text x="7" y="6.5" font-size="3" fill="currentColor" font-weight="bold">Dist</text>
         
         <!-- 峰值指示器 -->
         <circle cx="12.75" cy="7" r="0.8" fill="#52c41a" opacity="0.6"/>
@@ -721,6 +721,35 @@ export const SVG_ICON_LIBRARY = {
         <text x="9" y="6.5" font-size="2.5" fill="currentColor">Real</text>
         <line x1="13" y1="6" x2="15" y2="6" stroke="#1890ff" stroke-width="2" stroke-dasharray="2,1"/>
         <text x="15.5" y="6.5" font-size="2.5" fill="currentColor">Pred</text>
+      </svg>
+    `,
+
+    // 预测散点交叉图 (ScatterChart)
+    prediction_scatter_cross: `
+      <svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <!-- 主容器框架 -->
+        <rect x="3" y="3" width="18" height="18" rx="2" stroke="currentColor" stroke-width="2" fill="none"/>
+        
+        <!-- 坐标轴 -->
+        <line x1="5" y1="19" x2="19" y2="19" stroke="currentColor" stroke-width="1.5" opacity="0.6"/>
+        <line x1="5" y1="5" x2="5" y2="19" stroke="currentColor" stroke-width="1.5" opacity="0.6"/>
+        
+        <!-- 理想预测对角线 (y=x) -->
+        <line x1="5" y1="19" x2="19" y2="5" stroke="red" stroke-width="1.5" stroke-dasharray="3,2" opacity="0.8"/>
+        
+        <!-- 散点数据 - 真实值 vs 预测值 -->
+        <!-- 接近对角线的点（预测较准确） -->
+        <circle cx="7" cy="17" r="1.2" fill="#61dd12" opacity="0.8"/>
+        <circle cx="11" cy="13" r="1.2" fill="#52c41a" opacity="0.8"/>
+        <circle cx="15" cy="9" r="1.2" fill="#52c41a" opacity="0.8"/>
+        
+        <!-- 偏离对角线的点（预测误差较大） -->
+        <circle cx="8" cy="12" r="1.2" fill="#1890ff" opacity="0.7"/>
+        <circle cx="10" cy="16" r="1.2" fill="#1890ff" opacity="0.7"/>
+        <circle cx="12" cy="8" r="1.2" fill="#1890ff" opacity="0.7"/>
+        <circle cx="14" cy="14" r="1.2" fill="#1890ff" opacity="0.7"/>
+        <circle cx="16" cy="12" r="1.2" fill="#1890ff" opacity="0.7"/>
+        
       </svg>
     `
   },
@@ -991,6 +1020,7 @@ export const NODE_TYPE_TO_SVG_ICON = {
   "factor_trend_line": SVG_ICON_LIBRARY.VISUALIZATION.factor_trend_line,
   "factor_distribution": SVG_ICON_LIBRARY.VISUALIZATION.factor_distribution,
   "prediction_line_comparison": SVG_ICON_LIBRARY.VISUALIZATION.prediction_line_comparison,
+  "prediction_scatter_cross": SVG_ICON_LIBRARY.VISUALIZATION.prediction_scatter_cross,
   // 预测
   "predict_data": SVG_ICON_LIBRARY.PREDICTION.predict_data,
 

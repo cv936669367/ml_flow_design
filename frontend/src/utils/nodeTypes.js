@@ -1311,6 +1311,59 @@ export const VISUALIZATION_NODES = [
     },
   },
   {
+    type: "prediction_scatter_cross",
+    label: "预测散点交叉图",
+    icon: "ScatterChart",
+    category: NODE_CATEGORIES.VISUALIZATION,
+    color: "#eb2f96",
+    description: "展示真实值与预测值的散点交叉图",
+    inputs: [
+      { name: "y_true_columns", label: "真实列名称", type: "array" },
+      { name: "y_true", label: "真实值", type: "dataframe" },
+      { name: "y_pred_columns", label: "预测列名称", type: "array" },
+      { name: "y_pred", label: "预测值", type: "dataframe" },
+    ],
+    outputs: [],
+    config: {
+      y_true_target_columns: {
+        type: "select",
+        label: "真实目标列",
+        required: true,
+        description: "选择真实目标列",
+        refresh_button: true,
+        input_param_name: "y_true_columns"
+      },
+      y_pred_target_columns: {
+        type: "select",
+        label: "预测目标列",
+        required: true,
+        description: "选择预测目标列",
+        refresh_button: true,
+        input_param_name: "y_pred_columns"
+      },
+      title: {
+        type: "string",
+        label: "图表标题",
+        default: "预测值与真实值散点交叉图",
+        description: "图表的标题"
+      },
+      show_diagonal: {
+        type: "boolean",
+        label: "显示对角线",
+        default: true,
+        description: "是否显示理想预测对角线"
+      },
+      point_size: {
+        type: "number",
+        label: "点大小",
+        default: 6,
+        min: 1,
+        max: 20,
+        description: "散点的大小"
+      }
+    },
+  },
+  {
     type: "chart_view",
     label: "图表展示",
     icon: "DataAnalysis",

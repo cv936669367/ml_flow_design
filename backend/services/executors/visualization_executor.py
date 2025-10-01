@@ -129,6 +129,8 @@ class VisualizationExecutor(BaseNodeExecutor):
                 return self._create_factor_distribution(prepared_input)
             elif self.node_type == "prediction_line_comparison":
                 return self._create_prediction_line_comparison(prepared_input)
+            elif self.node_type == "prediction_scatter_cross":
+                return self._create_prediction_scatter_cross(prepared_input)
             else:
                 return False, f"不支持的可视化类型: {self.node_type}", {}
 
@@ -1987,5 +1989,216 @@ class VisualizationExecutor(BaseNodeExecutor):
 
         except Exception as e:
             error_msg = f"预测折线对比图数据创建失败: {str(e)}"
+            self.log(error_msg, "error")
+            return False, error_msg, {}
+
+    def _create_prediction_scatter_cross(
+        self, input_data: Dict[str, Any]
+    ) -> Tuple[bool, str, Dict[str, Any]]:
+        """
+        创建预测散点交叉图数据
+        """
+        try:
+            # 获取输入数据
+            y_true = input_data.get("y_true")
+            y_pred = input_data.get("y_pred")
+
+            if y_true is None or y_pred is None:
+                return False, "缺少必要的输入数据: y_true 或 y_pred", {}
+
+            # 转换为DataFrame
+            if not isinstance(y_true, pd.DataFrame):
+                y_true = pd.DataFrame(y_true)
+            if not isinstance(y_pred, pd.DataFrame):
+                y_pred = pd.DataFrame(y_pred)
+
+            # 获取配置参数
+            config = input_data.get("config", {})
+            y_true_target_columns = config.get("y_true_target_columns", [])
+            y_pred_target_columns = config.get("y_pred_target_columns", [])
+            title = config.get("title", "预测散点交叉图")
+            show_diagonal = config.get("show_diagonal", True)
+            point_size = config.get("point_size", 6)
+
+            # 验证目标列
+            if not y_true_target_columns:
+                y_true_target_columns = y_true.select_dtypes(include=[np.number]).columns.tolist()
+            if not y_pred_target_columns:
+                y_pred_target_columns = y_pred.select_dtypes(include=[np.number]).columns.tolist()
+
+            # 过滤存在的列
+            valid_true_columns = [col for col in y_true_target_columns if col in y_true.columns]
+            valid_pred_columns = [col for col in y_pred_target_columns if col in y_pred.columns]
+
+            if not valid_true_columns or not valid_pred_columns:
+                return False, "没有找到有效的数值列", {}
+
+            # 准备图表数据
+            chart_data = {
+                "title": title,
+                "xAxis": {"name": "真实值", "type": "value"},
+                "yAxis": {"name": "预测值", "type": "value"},
+                "series": [],
+                "legend": [],
+                "tooltip": {
+                    "trigger": "item",
+                    "formatter": "{a}<br/>{b}: ({c})"
+                },
+                "grid": {"left": "10%", "right": "10%", "bottom": "10%", "top": "15%"},
+                "toolbox": {
+                    "feature": {
+                        "dataZoom": {"yAxisIndex": "none"},
+                        "restore": {},
+                        "saveAsImage": {}
+                    }
+                }
+            }
+
+            # 计算数据范围用于对角线
+            all_true_values = []
+            all_pred_values = []
+
+            # 为每对真实值-预测值列创建散点系列
+            for i, true_col in enumerate(valid_true_columns):
+                if i < len(valid_pred_columns):
+                    pred_col = valid_pred_columns[i]
+
+                    # 获取有效数据（去除NaN）
+                    true_values = y_true[true_col].dropna()
+                    pred_values = y_pred[pred_col].dropna()
+
+                    # 确保两个序列长度一致
+                    min_len = min(len(true_values), len(pred_values))
+                    if min_len > 0:
+                        true_values = true_values.iloc[:min_len]
+                        pred_values = pred_values.iloc[:min_len]
+
+                        # 准备散点数据
+                        scatter_data = []
+                        for j in range(len(true_values)):
+                            scatter_data.append([float(true_values.iloc[j]), float(pred_values.iloc[j])])
+
+                        # 添加散点系列
+                        series_data = {
+                            "name": f"{true_col} vs {pred_col}",
+                            "type": "scatter",
+                            "data": scatter_data,
+                            "symbolSize": point_size,
+                            "itemStyle": {
+                                "color": f"rgba({50 + i * 50}, {100 + i * 30}, {200 - i * 20}, 0.7)"
+                            },
+                            "emphasis": {
+                                "itemStyle": {
+                                    "borderColor": "#333",
+                                    "borderWidth": 2
+                                }
+                            }
+                        }
+                        chart_data["series"].append(series_data)
+                        chart_data["legend"].append(f"{true_col} vs {pred_col}")
+
+                        # 收集所有值用于计算范围
+                        all_true_values.extend(true_values.tolist())
+                        all_pred_values.extend(pred_values.tolist())
+
+            # 添加对角线（理想预测线）
+            if show_diagonal and all_true_values and all_pred_values:
+                min_val = min(min(all_true_values), min(all_pred_values))
+                max_val = max(max(all_true_values), max(all_pred_values))
+                
+                diagonal_series = {
+                    "name": "理想预测线",
+                    "type": "line",
+                    "data": [[min_val, min_val], [max_val, max_val]],
+                    "lineStyle": {
+                        "color": "#ff4d4f",
+                        "type": "dashed",
+                        "width": 2
+                    },
+                    "symbol": "none",
+                    "silent": True
+                }
+                chart_data["series"].append(diagonal_series)
+                chart_data["legend"].append("理想预测线")
+
+            # 计算评估指标
+            metrics = {}
+            for i, true_col in enumerate(valid_true_columns):
+                if i < len(valid_pred_columns):
+                    pred_col = valid_pred_columns[i]
+
+                    # 获取有效数据（去除NaN）
+                    true_values = y_true[true_col].dropna()
+                    pred_values = y_pred[pred_col].dropna()
+
+                    # 确保两个序列长度一致
+                    min_len = min(len(true_values), len(pred_values))
+                    if min_len > 0:
+                        true_values = true_values.iloc[:min_len]
+                        pred_values = pred_values.iloc[:min_len]
+
+                        # 计算评估指标
+                        mae = np.mean(np.abs(true_values - pred_values))
+                        mse = np.mean((true_values - pred_values) ** 2)
+                        rmse = np.sqrt(mse)
+
+                        # 计算R²
+                        ss_res = np.sum((true_values - pred_values) ** 2)
+                        ss_tot = np.sum((true_values - np.mean(true_values)) ** 2)
+                        r2 = 1 - (ss_res / ss_tot) if ss_tot != 0 else 0
+
+                        # 计算相关系数
+                        correlation = np.corrcoef(true_values, pred_values)[0, 1] if len(true_values) > 1 else 0
+
+                        metrics[f"{true_col}_vs_{pred_col}"] = {
+                            "mae": float(mae),
+                            "mse": float(mse),
+                            "rmse": float(rmse),
+                            "r2": float(r2),
+                            "correlation": float(correlation),
+                            "data_points": int(min_len),
+                        }
+
+            # 准备输出数据
+            output_data = {
+                "chart_type": "prediction_scatter_cross",
+                "chart_data": chart_data,
+                "metrics": metrics,
+                "chart_info": {
+                    "type": "prediction_scatter_cross",
+                    "title": title,
+                    "y_true_columns": valid_true_columns,
+                    "y_pred_columns": valid_pred_columns,
+                    "show_diagonal": show_diagonal,
+                    "point_size": point_size,
+                    "true_data_points": len(y_true),
+                    "pred_data_points": len(y_pred),
+                    "create_time": datetime.now().isoformat(),
+                },
+                "view_info": {
+                    "type": "prediction_scatter_cross",
+                    "title": title,
+                    "true_columns": valid_true_columns,
+                    "pred_columns": valid_pred_columns,
+                    "total_series": len(valid_true_columns),
+                    "show_diagonal": show_diagonal,
+                    "create_time": datetime.now().isoformat(),
+                },
+            }
+
+            # 确保所有数据都可以JSON序列化
+            output_data = ensure_json_serializable(output_data)
+
+            # 保存输出数据
+            saved_output = self.save_outputs(output_data)
+
+            return (
+                True,
+                f"预测散点交叉图数据创建成功: {len(valid_true_columns)}个真实值列, {len(valid_pred_columns)}个预测值列",
+                saved_output,
+            )
+
+        except Exception as e:
+            error_msg = f"预测散点交叉图数据创建失败: {str(e)}"
             self.log(error_msg, "error")
             return False, error_msg, {}

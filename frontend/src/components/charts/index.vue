@@ -26,8 +26,11 @@
     <!-- 预测折线对比图视图 -->
     <PredictionLineComparisonView v-if="shouldShowPredictionLineComparison" :execution-data="executionData" />
 
+    <!-- 预测散点交叉图视图 -->
+    <PredictionScatterCrossView v-if="shouldShowPredictionScatterCross" :execution-data="executionData" />
+
     <!-- 暂无数据提示 -->
-    <div v-if="!shouldShowTable && !shouldShowHeatmap && !shouldShowFeatureImportance && !shouldShowFactorTrendLine && !shouldShowFactorDistribution && !shouldShowPredictionLineComparison" class="no-data">
+    <div v-if="!shouldShowTable && !shouldShowHeatmap && !shouldShowFeatureImportance && !shouldShowFactorTrendLine && !shouldShowFactorDistribution && !shouldShowPredictionLineComparison && !shouldShowPredictionScatterCross" class="no-data">
       <p>暂无可视化数据</p>
     </div>
   </div>
@@ -41,6 +44,7 @@ import FeatureImportanceView from './FeatureImportanceView.vue'
 import FactorTrendLineView from './FactorTrendLineView.vue'
 import FactorDistributionView from './FactorDistributionView.vue'
 import PredictionLineComparisonView from './PredictionLineComparisonView.vue'
+import PredictionScatterCrossView from './PredictionScatterCrossView.vue'
 
 const props = defineProps({
   executionData: {
@@ -91,6 +95,13 @@ const shouldShowFactorDistribution = computed(() => {
 const shouldShowPredictionLineComparison = computed(() => {
   return props.executionData &&
     props.executionData.chart_type === 'prediction_line_comparison' &&
+    props.executionData.chart_data
+})
+
+// 判断是否显示预测散点交叉图
+const shouldShowPredictionScatterCross = computed(() => {
+  return props.executionData &&
+    props.executionData.chart_type === 'prediction_scatter_cross' &&
     props.executionData.chart_data
 })
 </script>
