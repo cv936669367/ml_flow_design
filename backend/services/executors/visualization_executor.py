@@ -1818,8 +1818,6 @@ class VisualizationExecutor(BaseNodeExecutor):
             # 获取输入数据
             y_true = input_data.get("y_true")
             y_pred = input_data.get("y_pred")
-            y_true_columns = input_data.get("y_true_columns", [])
-            y_pred_columns = input_data.get("y_pred_columns", [])
 
             if y_true is None or y_pred is None:
                 return False, "缺少真实值或预测值数据", {}
@@ -1830,43 +1828,49 @@ class VisualizationExecutor(BaseNodeExecutor):
                 return False, "输入数据必须是DataFrame", {}
 
             # 获取配置参数
-            y_true_target_columns = self.get_config_value("y_true_target_columns", "")
-            y_pred_target_columns = self.get_config_value("y_pred_target_columns", "")
+            y_true_target_column = self.get_config_value("y_true_target_column", "")
+            y_pred_target_column = self.get_config_value("y_pred_target_column", "")
             title = self.get_config_value("title", "预测值与真实值对比")
 
             # 处理目标列配置
-            if y_true_target_columns:
-                if isinstance(y_true_target_columns, str):
-                    y_true_target_columns = [
-                        col.strip() for col in y_true_target_columns.split(",")
+            if y_true_target_column:
+                if isinstance(y_true_target_column, str):
+                    y_true_target_column = [
+                        col.strip() for col in y_true_target_column.split(",")
                     ]
-                elif not isinstance(y_true_target_columns, list):
-                    y_true_target_columns = [str(y_true_target_columns)]
+                elif not isinstance(y_true_target_column, list):
+                    y_true_target_column = [str(y_true_target_column)]
             else:
-                # 使用所有数值列
-                y_true_target_columns = y_true.select_dtypes(
+                # 使用第一个数值列（通常真实值应该是单列）
+                numeric_columns = y_true.select_dtypes(
                     include=[np.number]
                 ).columns.tolist()
+                y_true_target_column = [numeric_columns[0]] if numeric_columns else []
 
-            if y_pred_target_columns:
-                if isinstance(y_pred_target_columns, str):
-                    y_pred_target_columns = [
-                        col.strip() for col in y_pred_target_columns.split(",")
+            if y_pred_target_column:
+                if isinstance(y_pred_target_column, str):
+                    y_pred_target_column = [
+                        col.strip() for col in y_pred_target_column.split(",")
                     ]
-                elif not isinstance(y_pred_target_columns, list):
-                    y_pred_target_columns = [str(y_pred_target_columns)]
+                elif not isinstance(y_pred_target_column, list):
+                    y_pred_target_column = [str(y_pred_target_column)]
             else:
-                # 使用所有数值列
-                y_pred_target_columns = y_pred.select_dtypes(
+                # 使用第一个数值列（通常预测结果应该是单列）
+                numeric_columns = y_pred.select_dtypes(
                     include=[np.number]
                 ).columns.tolist()
-            print(y_pred.columns, "y_pred.columnsy_pred.columns")
+                y_pred_target_column = [numeric_columns[0]] if numeric_columns else []
+
+            self.log(f"y_pred数据列: {list(y_pred.columns)}")
+            self.log(f"选择的y_true目标列: {y_true_target_column}")
+            self.log(f"选择的y_pred目标列: {y_pred_target_column}")
+
             # 验证列是否存在
             valid_true_columns = [
-                col for col in y_true_target_columns if col in y_true.columns
+                col for col in y_true_target_column if col in y_true.columns
             ]
             valid_pred_columns = [
-                f"{col}" for col in y_pred_target_columns if f"{col}" in y_pred.columns
+                col for col in y_pred_target_column if col in y_pred.columns
             ]
 
             if not valid_true_columns:
@@ -2013,25 +2017,46 @@ class VisualizationExecutor(BaseNodeExecutor):
                 y_pred = pd.DataFrame(y_pred)
 
             # 获取配置参数
-            config = input_data.get("config", {})
-            y_true_target_columns = config.get("y_true_target_columns", [])
-            y_pred_target_columns = config.get("y_pred_target_columns", [])
-            title = config.get("title", "预测散点交叉图")
-            show_diagonal = config.get("show_diagonal", True)
-            point_size = config.get("point_size", 6)
+            y_true_target_column = self.get_config_value("y_true_target_column", "")
+            y_pred_target_column = self.get_config_value("y_pred_target_column", "")
+            title = self.get_config_value("title", "预测散点交叉图")
+            show_diagonal = self.get_config_value("show_diagonal", True)
+            point_size = self.get_config_value("point_size", 6)
 
             # 验证目标列
-            if not y_true_target_columns:
-                y_true_target_columns = y_true.select_dtypes(include=[np.number]).columns.tolist()
-            if not y_pred_target_columns:
-                y_pred_target_columns = y_pred.select_dtypes(include=[np.number]).columns.tolist()
+            if not y_true_target_column:
+                y_true_target_column = y_true.select_dtypes(
+                    include=[np.number]
+                ).columns.tolist()
+            if not y_pred_target_column:
+                y_pred_target_column = y_pred.select_dtypes(
+                    include=[np.number]
+                ).columns.tolist()
 
-            # 过滤存在的列
-            valid_true_columns = [col for col in y_true_target_columns if col in y_true.columns]
-            valid_pred_columns = [col for col in y_pred_target_columns if col in y_pred.columns]
+            # 验证列是否存在
+            valid_true_columns = [
+                col for col in y_true.columns if col in y_true_target_column
+            ]
+            valid_pred_columns = [
+                col for col in y_pred.columns if col in y_pred_target_column
+            ]
+            print(
+                y_true,
+                y_pred,
+                valid_true_columns,
+                valid_pred_columns,
+                "12313123131321321312312",
+            )
 
-            if not valid_true_columns or not valid_pred_columns:
-                return False, "没有找到有效的数值列", {}
+            if not valid_true_columns:
+                return False, "没有找到有效的真实值列", {}
+
+            if not valid_pred_columns:
+                return False, "没有找到有效的预测值列", {}
+
+            self.log(
+                f"创建预测散点交叉图: 真实值列{valid_true_columns}, 预测值列{valid_pred_columns}"
+            )
 
             # 准备图表数据
             chart_data = {
@@ -2040,18 +2065,15 @@ class VisualizationExecutor(BaseNodeExecutor):
                 "yAxis": {"name": "预测值", "type": "value"},
                 "series": [],
                 "legend": [],
-                "tooltip": {
-                    "trigger": "item",
-                    "formatter": "{a}<br/>{b}: ({c})"
-                },
+                "tooltip": {"trigger": "item", "formatter": "{a}<br/>{b}: ({c})"},
                 "grid": {"left": "10%", "right": "10%", "bottom": "10%", "top": "15%"},
                 "toolbox": {
                     "feature": {
                         "dataZoom": {"yAxisIndex": "none"},
                         "restore": {},
-                        "saveAsImage": {}
+                        "saveAsImage": {},
                     }
-                }
+                },
             }
 
             # 计算数据范围用于对角线
@@ -2076,7 +2098,9 @@ class VisualizationExecutor(BaseNodeExecutor):
                         # 准备散点数据
                         scatter_data = []
                         for j in range(len(true_values)):
-                            scatter_data.append([float(true_values.iloc[j]), float(pred_values.iloc[j])])
+                            scatter_data.append(
+                                [float(true_values.iloc[j]), float(pred_values.iloc[j])]
+                            )
 
                         # 添加散点系列
                         series_data = {
@@ -2088,11 +2112,8 @@ class VisualizationExecutor(BaseNodeExecutor):
                                 "color": f"rgba({50 + i * 50}, {100 + i * 30}, {200 - i * 20}, 0.7)"
                             },
                             "emphasis": {
-                                "itemStyle": {
-                                    "borderColor": "#333",
-                                    "borderWidth": 2
-                                }
-                            }
+                                "itemStyle": {"borderColor": "#333", "borderWidth": 2}
+                            },
                         }
                         chart_data["series"].append(series_data)
                         chart_data["legend"].append(f"{true_col} vs {pred_col}")
@@ -2105,18 +2126,14 @@ class VisualizationExecutor(BaseNodeExecutor):
             if show_diagonal and all_true_values and all_pred_values:
                 min_val = min(min(all_true_values), min(all_pred_values))
                 max_val = max(max(all_true_values), max(all_pred_values))
-                
+
                 diagonal_series = {
                     "name": "理想预测线",
                     "type": "line",
                     "data": [[min_val, min_val], [max_val, max_val]],
-                    "lineStyle": {
-                        "color": "#ff4d4f",
-                        "type": "dashed",
-                        "width": 2
-                    },
+                    "lineStyle": {"color": "#ff4d4f", "type": "dashed", "width": 2},
                     "symbol": "none",
-                    "silent": True
+                    "silent": True,
                 }
                 chart_data["series"].append(diagonal_series)
                 chart_data["legend"].append("理想预测线")
@@ -2148,7 +2165,11 @@ class VisualizationExecutor(BaseNodeExecutor):
                         r2 = 1 - (ss_res / ss_tot) if ss_tot != 0 else 0
 
                         # 计算相关系数
-                        correlation = np.corrcoef(true_values, pred_values)[0, 1] if len(true_values) > 1 else 0
+                        correlation = (
+                            np.corrcoef(true_values, pred_values)[0, 1]
+                            if len(true_values) > 1
+                            else 0
+                        )
 
                         metrics[f"{true_col}_vs_{pred_col}"] = {
                             "mae": float(mae),

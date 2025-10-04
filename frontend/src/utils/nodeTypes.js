@@ -1,7 +1,7 @@
 /*
  * @Author: H_x
  * @Date: 2025-09-03 13:14:44
- * @LastEditTime: 2025-10-01 19:45:28
+ * @LastEditTime: 2025-10-03 23:27:06
  * @LastEditors: H_x
  * @Description: 
  * @FilePath: /ai_flow_design/frontend/src/utils/nodeTypes.js
@@ -786,7 +786,11 @@ export const DEEP_LEARNING_NODES = [
       { name: "X", label: "特征数据(X)", type: "dataframe" },
       { name: "y", label: "目标数据(y)", type: "dataframe" }
     ],
-    outputs: [{ name: "model", label: "BP神经网络模型", type: "model" }],
+    outputs: [
+      { name: "model", label: "BP神经网络模型", type: "model" },
+      { name: "loss_curve", label: "损失曲线数据", type: "dataframe" },
+      { name: "execution_log", label: "执行日志", type: "string" }
+    ],
     config: {
       task_type: {
         type: "select",
@@ -804,16 +808,6 @@ export const DEEP_LEARNING_NODES = [
         default: "100,50",
         placeholder: "100,50,25",
         description: "用逗号分隔的隐藏层神经元数量，如：100,50,25",
-      },
-      activation: {
-        type: "select",
-        label: "激活函数",
-        options: [
-          { label: "ReLU", value: "relu" },
-          { label: "Tanh", value: "tanh" },
-          { label: "Sigmoid", value: "logistic" },
-        ],
-        default: "relu",
       },
       learning_rate: {
         type: "number",
@@ -847,16 +841,6 @@ export const DEEP_LEARNING_NODES = [
         default: true,
         description: "是否启用早停机制",
       },
-      validation_fraction: {
-        type: "number",
-        label: "验证集比例",
-        default: 0.1,
-        min: 0.0,
-        max: 0.5,
-        step: 0.01,
-        description: "用于早停的验证集比例",
-      },
-      random_state: { type: "number", label: "随机种子", default: 42 },
     },
   },
   {
@@ -870,7 +854,11 @@ export const DEEP_LEARNING_NODES = [
       { name: "X", label: "特征数据(X)", type: "dataframe" },
       { name: "y", label: "目标数据(y)", type: "dataframe" }
     ],
-    outputs: [{ name: "model", label: "LSTM模型", type: "model" }],
+    outputs: [
+      { name: "model", label: "LSTM模型", type: "model" },
+      { name: "loss_curve", label: "损失曲线数据", type: "dataframe" },
+      { name: "execution_log", label: "执行日志", type: "string" }
+    ],
     config: {
       task_type: {
         type: "select",
@@ -931,15 +919,6 @@ export const DEEP_LEARNING_NODES = [
         connectable: true,
         acceptedTypes: ["number", "optimization_result"],
       },
-      validation_split: {
-        type: "number",
-        label: "验证集比例",
-        default: 0.2,
-        min: 0.0,
-        max: 0.5,
-        step: 0.01,
-        description: "用于验证的数据比例",
-      },
       early_stopping_patience: {
         type: "number",
         label: "早停耐心值",
@@ -957,7 +936,6 @@ export const DEEP_LEARNING_NODES = [
         ],
         default: "adam",
       },
-      random_state: { type: "number", label: "随机种子", default: 42 },
     },
   },
 ];
@@ -1279,28 +1257,28 @@ export const VISUALIZATION_NODES = [
     color: "#eb2f96",
     description: "展示真实值与预测值的折线对比图",
     inputs: [
-      { name: "y_true_columns", label: "真实列名称", type: "array" },
+      { name: "y_true_column", label: "真实列名称", type: "array" },
       { name: "y_true", label: "真实值", type: "dataframe" },
-      { name: "y_pred_columns", label: "预测列名称", type: "array" },
+      { name: "y_pred_column", label: "预测列名称", type: "array" },
       { name: "y_pred", label: "预测值", type: "dataframe" },
     ],
     outputs: [],
     config: {
-      y_true_target_columns: {
+      y_true_target_column: {
         type: "select",
         label: "真实目标列",
         required: true,
         description: "选择真实目标列",
         refresh_button: true,
-        input_param_name: "y_true_columns"
+        input_param_name: "y_true_column"
       },
-      y_pred_target_columns: {
+      y_pred_target_column: {
         type: "select",
         label: "预测目标列",
         required: true,
         description: "选择预测目标列",
         refresh_button: true,
-        input_param_name: "y_pred_columns"
+        input_param_name: "y_pred_column"
       },
       title: {
         type: "string",
@@ -1318,28 +1296,28 @@ export const VISUALIZATION_NODES = [
     color: "#eb2f96",
     description: "展示真实值与预测值的散点交叉图",
     inputs: [
-      { name: "y_true_columns", label: "真实列名称", type: "array" },
+      { name: "y_true_column", label: "真实列名称", type: "array" },
       { name: "y_true", label: "真实值", type: "dataframe" },
-      { name: "y_pred_columns", label: "预测列名称", type: "array" },
+      { name: "y_pred_column", label: "预测列名称", type: "array" },
       { name: "y_pred", label: "预测值", type: "dataframe" },
     ],
     outputs: [],
     config: {
-      y_true_target_columns: {
+      y_true_target_column: {
         type: "select",
         label: "真实目标列",
         required: true,
         description: "选择真实目标列",
         refresh_button: true,
-        input_param_name: "y_true_columns"
+        input_param_name: "y_true_column"
       },
-      y_pred_target_columns: {
+      y_pred_target_column: {
         type: "select",
         label: "预测目标列",
         required: true,
         description: "选择预测目标列",
         refresh_button: true,
-        input_param_name: "y_pred_columns"
+        input_param_name: "y_pred_column"
       },
       title: {
         type: "string",

@@ -396,6 +396,14 @@ class DataManager:
         """
         model_type = str(type(model))
 
+        # 首先检查是否是PyTorch模型（包括继承自nn.Module的自定义模型）
+        try:
+            import torch.nn as nn
+            if isinstance(model, nn.Module):
+                return "torch"
+        except ImportError:
+            pass
+
         if "tensorflow" in model_type or "keras" in model_type:
             return "tensorflow"
         elif "torch" in model_type or "pytorch" in model_type:

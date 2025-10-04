@@ -13,6 +13,7 @@ from .machine_learning_executor import MachineLearningExecutor
 from .model_evaluation_executor import ModelEvaluationExecutor
 from .visualization_executor import VisualizationExecutor
 from .prediction_executor import PredictionExecutor
+from .deep_learning_executor import DeepLearningExecutor
 from .data_manager import DataManager
 
 __all__ = [
@@ -23,5 +24,6 @@ __all__ = [
     'ModelEvaluationExecutor',
     'VisualizationExecutor',
     'PredictionExecutor',
+    'DeepLearningExecutor',
     'DataManager'
 ]

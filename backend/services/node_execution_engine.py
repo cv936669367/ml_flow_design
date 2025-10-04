@@ -18,6 +18,7 @@ from .executors.machine_learning_executor import MachineLearningExecutor
 from .executors.model_evaluation_executor import ModelEvaluationExecutor
 from .executors.visualization_executor import VisualizationExecutor
 from .executors.prediction_executor import PredictionExecutor
+from .executors.deep_learning_executor import DeepLearningExecutor
 
 logger = logging.getLogger(__name__)
 
@@ -56,6 +57,9 @@ class NodeExecutionEngine:
             "sarima": MachineLearningExecutor,
             "xgboost": MachineLearningExecutor,
             "lightgbm": MachineLearningExecutor,
+            # 深度学习类型
+            "bp_neural_network": DeepLearningExecutor,
+            "lstm_neural_network": DeepLearningExecutor,
             # 模型评估类型
             "model_evaluation": ModelEvaluationExecutor,
             "confusion_matrix": ModelEvaluationExecutor,
