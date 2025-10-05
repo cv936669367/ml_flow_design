@@ -165,7 +165,7 @@
           <template #default="{ row }">
             <el-tag :type="row.status === 'active' ? 'success' : 'info'">{{
               row.status
-            }}</el-tag>
+              }}</el-tag>
           </template>
         </el-table-column>
         <el-table-column prop="created_at" label="创建时间" width="180" />
@@ -598,10 +598,7 @@ const handleExecuteFlow = async () => {
     await flowApi.updateFlowData(flowStore.currentInstanceId, {
       flow_data: flowData,
     });
-    const success = await flowStore.executeFlowInstance();
-    if (success) {
-      ElMessage.success("流程执行完成");
-    }
+    await flowStore.executeFlowInstance();
   } catch (error) {
     console.error("执行流程时发生错误:", error);
     // ElMessage.error(`执行流程失败: ${error.message || "网络错误"}`);

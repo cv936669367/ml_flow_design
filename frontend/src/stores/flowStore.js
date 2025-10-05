@@ -744,6 +744,9 @@ export const useFlowStore = defineStore("flow", () => {
         "category": data.category,
         "output": data.output,
       });
+      if (data.status === "error") {
+        ElMessage.error(`流程执行失败: ${data.error || "未知错误"}`);
+      }
     });
 
     // 监听流程执行状态更新

@@ -445,7 +445,7 @@ class FlowExecutionService:
                         websocket_manager = self._get_websocket_manager()
                         if websocket_manager:
                             websocket_manager.broadcast_flow_status_update(
-                                execution_id,
+                                execution.instance_id,
                                 {
                                     "status": "running",
                                     "message": "流程开始执行",
@@ -503,7 +503,7 @@ class FlowExecutionService:
                                 websocket_manager = self._get_websocket_manager()
                                 if websocket_manager:
                                     websocket_manager.broadcast_flow_status_update(
-                                        execution_id, progress_data
+                                        execution.instance_id, progress_data
                                     )
 
                                 execution.add_log(
@@ -533,7 +533,7 @@ class FlowExecutionService:
                                 websocket_manager = self._get_websocket_manager()
                                 if websocket_manager:
                                     websocket_manager.broadcast_flow_status_update(
-                                        execution_id, error_data
+                                        execution.instance_id, error_data
                                     )
                                 return
 
@@ -559,7 +559,7 @@ class FlowExecutionService:
                             websocket_manager = self._get_websocket_manager()
                             if websocket_manager:
                                 websocket_manager.broadcast_flow_status_update(
-                                    execution_id, exception_data
+                                    execution.instance_id, exception_data
                                 )
                             return
 
@@ -581,7 +581,7 @@ class FlowExecutionService:
                     websocket_manager = self._get_websocket_manager()
                     if websocket_manager:
                         websocket_manager.broadcast_flow_status_update(
-                            execution_id, completed_data
+                            execution.instance_id, completed_data
                         )
 
                     execution.add_log("流程执行完成")
@@ -608,7 +608,7 @@ class FlowExecutionService:
                             websocket_manager = self._get_websocket_manager()
                             if websocket_manager:
                                 websocket_manager.broadcast_flow_status_update(
-                                    execution_id, flow_error_data
+                                    execution.instance_id, flow_error_data
                                 )
                     except Exception:
                         pass
@@ -1483,7 +1483,7 @@ class FlowExecutionService:
                     websocket_manager = self._get_websocket_manager()
                     if websocket_manager:
                         websocket_manager.broadcast_flow_status_update(
-                            execution_id,
+                            execution.instance_id,
                             {
                                 "status": "running",
                                 "message": "前置节点开始执行",
@@ -1546,7 +1546,7 @@ class FlowExecutionService:
                                 # WebSocket广播：进度更新
                                 if websocket_manager:
                                     websocket_manager.broadcast_flow_status_update(
-                                        execution_id, progress_data
+                                        execution.instance_id, progress_data
                                     )
 
                                 execution.add_log(
@@ -1574,7 +1574,7 @@ class FlowExecutionService:
                                 # WebSocket广播：执行失败
                                 if websocket_manager:
                                     websocket_manager.broadcast_flow_status_update(
-                                        execution_id, error_data
+                                        execution.instance_id, error_data
                                     )
 
                                 # 解锁流程实例
@@ -1612,7 +1612,7 @@ class FlowExecutionService:
                             # WebSocket广播：执行异常
                             if websocket_manager:
                                 websocket_manager.broadcast_flow_status_update(
-                                    execution_id, exception_data
+                                    execution.instance_id, exception_data
                                 )
 
                             # 解锁流程实例
@@ -1646,7 +1646,7 @@ class FlowExecutionService:
                     # WebSocket广播：执行完成
                     if websocket_manager:
                         websocket_manager.broadcast_flow_status_update(
-                            execution_id,
+                            execution.instance_id,
                             {
                                 "status": "completed",
                                 "message": f"成功执行了 {completed_nodes} 个节点",
@@ -1681,7 +1681,7 @@ class FlowExecutionService:
                             websocket_manager = self._get_websocket_manager()
                             if websocket_manager:
                                 websocket_manager.broadcast_flow_status_update(
-                                    execution_id, flow_error_data
+                                    execution.instance_id, flow_error_data
                                 )
                     except Exception:
                         pass

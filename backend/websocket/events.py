@@ -476,21 +476,21 @@ class WebSocketManager:
     # ==================== 消息推送方法 ====================
 
     def broadcast_flow_status_update(
-        self, execution_id: str, status_data: Dict[str, Any]
+        self, instance_id: str, status_data: Dict[str, Any]
     ):
         """
         广播流程状态更新
 
         Args:
-            execution_id: 执行ID
+            instance_id: 实例ID
             status_data: 状态数据
         """
         try:
-            room = f"execution:{execution_id}"
+            room = f"instance:{instance_id}"
 
             # 添加时间戳
             message = {
-                "execution_id": execution_id,
+                "instance_id": instance_id,
                 "timestamp": self._get_current_time(),
                 **status_data,
             }
@@ -498,7 +498,7 @@ class WebSocketManager:
             self.socketio.emit("flow_status_update", message, room=room)
 
             logger.info(
-                f"广播流程状态更新: {execution_id} -> {status_data.get('status')}, room: {room}, message: {message}"
+                f"广播流程状态更新: {instance_id} -> {status_data.get('status')}, room: {room}, message: {message}"
             )
 
         except Exception as e:
