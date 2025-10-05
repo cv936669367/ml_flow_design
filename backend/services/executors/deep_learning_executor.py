@@ -21,6 +21,7 @@ try:
     import torch.nn as nn
     import torch.optim as optim
     from torch.utils.data import DataLoader, TensorDataset
+
     PYTORCH_AVAILABLE = True
 except ImportError:
     PYTORCH_AVAILABLE = False
@@ -31,6 +32,118 @@ from .machine_learning_executor import MachineLearningExecutor
 from .data_manager import DataManager
 
 logger = logging.getLogger(__name__)
+
+
+class BPNeuralNetwork(nn.Module):
+    """BP神经网络模型"""
+
+    def __init__(self, input_size, hidden_layers, output_size, task_type="regression"):
+        super(BPNeuralNetwork, self).__init__()
+        self.task_type = task_type
+        self.input_size = input_size
+        self.output_size = output_size
+        self.hidden_layers = hidden_layers
+
+        # 构建网络层
+        layers = []
+        prev_size = input_size
+
+        # 隐藏层
+        for hidden_size in hidden_layers:
+            linear_layer = nn.Linear(prev_size, hidden_size)
+            layers.append(linear_layer)
+            layers.append(nn.ReLU())
+            layers.append(nn.Dropout(0.2))
+            prev_size = hidden_size
+
+        # 输出层
+        output_layer = nn.Linear(prev_size, output_size)
+        layers.append(output_layer)
+
+        # 根据任务类型添加激活函数
+        if task_type == "binary_classification":
+            layers.append(nn.Sigmoid())
+        elif task_type == "multiclass_classification":
+            layers.append(nn.Softmax(dim=1))
+        # 回归任务不需要激活函数
+
+        self.network = nn.Sequential(*layers)
+
+        # 初始化权重
+        self._initialize_weights()
+
+    def _initialize_weights(self):
+        """初始化网络权重"""
+        for module in self.modules():
+            if isinstance(module, nn.Linear):
+                # 使用Xavier/Glorot初始化
+                nn.init.xavier_uniform_(module.weight)
+                if module.bias is not None:
+                    nn.init.constant_(module.bias, 0.0)
+
+    def forward(self, x):
+        return self.network(x)
+
+
+class LSTMNeuralNetwork(nn.Module):
+    """LSTM神经网络模型"""
+
+    def __init__(
+        self,
+        input_size,
+        lstm_units,
+        output_size,
+        dropout_rate=0.2,
+        task_type="regression",
+    ):
+        super(LSTMNeuralNetwork, self).__init__()
+        self.task_type = task_type
+        self.input_size = input_size
+        self.output_size = output_size
+        self.lstm_units = lstm_units
+        self.dropout_rate = dropout_rate
+
+        # LSTM层
+        self.lstm_layers = nn.ModuleList()
+        prev_size = input_size
+
+        for i, units in enumerate(lstm_units):
+            self.lstm_layers.append(
+                nn.LSTM(
+                    prev_size,
+                    units,
+                    batch_first=True,
+                    dropout=dropout_rate if i < len(lstm_units) - 1 else 0,
+                )
+            )
+            prev_size = units
+
+        # 输出层
+        self.fc = nn.Linear(lstm_units[-1], output_size)
+        self.dropout = nn.Dropout(dropout_rate)
+
+        # 根据任务类型添加激活函数
+        if task_type == "binary_classification":
+            self.activation = nn.Sigmoid()
+        elif task_type == "multiclass_classification":
+            self.activation = nn.Softmax(dim=1)
+        else:
+            self.activation = None
+
+    def forward(self, x):
+        # x shape: (batch_size, sequence_length, input_size)
+        for lstm in self.lstm_layers:
+            x, _ = lstm(x)
+
+        # 取最后一个时间步的输出
+        x = x[:, -1, :]  # (batch_size, hidden_size)
+        x = self.dropout(x)
+        x = self.fc(x)
+
+        if self.activation:
+            x = self.activation(x)
+
+        return x
 
 
 class DeepLearningExecutor(MachineLearningExecutor):
@@ -113,23 +226,53 @@ class DeepLearningExecutor(MachineLearningExecutor):
     def _prepare_data(self, X, y, task_type):
         """准备数据"""
         try:
-            # 数据准备开始
-
             # 转换为numpy数组
             if isinstance(X, pd.DataFrame):
-                self.log(f"🔍 DEBUG: X 是 DataFrame，转换为 numpy", "info")
                 X = X.values
             if isinstance(y, pd.DataFrame):
-                self.log(f"🔍 DEBUG: y 是 DataFrame，转换为 numpy", "info")
                 y = y.values
             if isinstance(y, pd.Series):
-                self.log(f"🔍 DEBUG: y 是 Series，转换为 numpy", "info")
                 y = y.values
 
             X = np.array(X, dtype=np.float32)
             y = np.array(y)
 
-            # 转换后的数据信息
+            # 检查和处理 NaN 值
+            nan_count_X = np.isnan(X).sum()
+            nan_count_y = np.isnan(y).sum() if y.dtype.kind == "f" else 0
+
+            if nan_count_X > 0 or nan_count_y > 0:
+                self.log(
+                    f"⚠️  发现NaN值: X中{nan_count_X}个, y中{nan_count_y}个，正在清理...",
+                    "warning",
+                )
+
+                # 删除包含 NaN 的行
+                if nan_count_X > 0:
+                    nan_rows = np.isnan(X).any(axis=1)
+                    valid_rows = ~nan_rows
+                    X = X[valid_rows]
+                    y = y[valid_rows]
+
+                if nan_count_y > 0:
+                    valid_y = (
+                        ~np.isnan(y)
+                        if y.dtype.kind == "f"
+                        else np.ones(len(y), dtype=bool)
+                    )
+                    X = X[valid_y]
+                    y = y[valid_y]
+
+                # 验证清理结果
+                final_nan_X = np.isnan(X).sum()
+                final_nan_y = np.isnan(y).sum() if y.dtype.kind == "f" else 0
+
+                if final_nan_X > 0 or final_nan_y > 0:
+                    raise ValueError(
+                        f"数据清理后仍有 NaN 值: X={final_nan_X}, y={final_nan_y}"
+                    )
+
+                self.log(f"✅ NaN清理完成，剩余数据: {X.shape[0]}行", "info")
 
             # 处理目标变量
             if task_type in [
@@ -137,432 +280,44 @@ class DeepLearningExecutor(MachineLearningExecutor):
                 "multiclass_classification",
                 "classification",
             ]:
-                # 假设分类标签已经是数值型或已经过预处理
-                # 数据预处理应该由专门的预处理节点处理
                 y = y.astype(np.int64)
             else:
                 y = y.astype(np.float32)
 
-            # 最终数据信息
-
-            # 直接返回处理后的数据，不进行内部分割
-            # 数据分割应该由专门的train_test_split节点处理
             return X, y
 
         except Exception as e:
             self.log(f"数据准备失败: {str(e)}", "error")
             raise
 
-    def _train_model_simple(
-        self, model, X_train, y_train, learning_rate, max_iter, batch_size, task_type
-    ):
-        """简化的模型训练方法，不使用验证集"""
+    def _debug_data_info(self, X_processed, y_processed):
+        """简化的数据质量检查，只显示关键警告信息"""
         try:
-            # 训练模型开始
-
-            # 准备数据
-            X_train_tensor = torch.FloatTensor(X_train).to(self.device)
-            y_train_tensor = (
-                torch.FloatTensor(y_train).to(self.device)
-                if task_type == "regression"
-                else torch.LongTensor(y_train).to(self.device)
-            )
-
-            train_dataset = TensorDataset(X_train_tensor, y_train_tensor)
-            train_loader = DataLoader(
-                train_dataset, batch_size=batch_size, shuffle=True
-            )
-
-            # 优化器和损失函数
-            optimizer = optim.Adam(model.parameters(), lr=learning_rate)
-            if task_type in [
-                "binary_classification",
-                "multiclass_classification",
-                "classification",
-            ]:
-                criterion = nn.CrossEntropyLoss()
-                criterion_name = "CrossEntropyLoss"
+            # 计算NaN数量
+            if isinstance(X_processed, pd.DataFrame):
+                total_nan_X = X_processed.isna().sum().sum()
             else:
-                criterion = nn.MSELoss()
-                criterion_name = "MSELoss"
+                total_nan_X = np.isnan(X_processed).sum()
 
-            # 训练循环
-            loss_history = []
-            training_logs = []
+            if isinstance(y_processed, pd.Series):
+                total_nan_y = y_processed.isna().sum()
+            else:
+                total_nan_y = np.isnan(y_processed).sum()
 
-            # 记录训练开始信息
-            training_logs.append(f"开始训练BP神经网络")
-            training_logs.append(f"训练数据形状: {X_train.shape}")
-            training_logs.append(
-                f"批次大小: {batch_size}, 总批次数: {len(train_loader)}"
-            )
-            training_logs.append(f"优化器: Adam, 学习率: {learning_rate}")
-            training_logs.append(f"损失函数: {criterion_name}")
-            training_logs.append(f"设备: {self.device}")
-            training_logs.append("=" * 50)
-
-            training_logs.append("=" * 50)
-
-            for epoch in range(max_iter):
-                model.train()
-                epoch_loss = 0.0
-                batch_count = 0
-
-                for batch_X, batch_y in train_loader:
-                    optimizer.zero_grad()
-                    outputs = model(batch_X)
-
-                    if task_type == "regression":
-                        loss = criterion(outputs.squeeze(), batch_y)
-                    else:
-                        loss = criterion(outputs, batch_y)
-
-                    loss.backward()
-                    optimizer.step()
-                    epoch_loss += loss.item()
-                    batch_count += 1
-
-                avg_loss = epoch_loss / len(train_loader)
-                loss_history.append(avg_loss)
-
-                # 记录每个epoch的详细信息
-                if epoch == 0 or (epoch + 1) % 10 == 0 or epoch == max_iter - 1:
-                    log_msg = f"Epoch {epoch + 1:4d}/{max_iter}: Loss = {avg_loss:.6f}, 处理批次: {batch_count}"
-                    training_logs.append(log_msg)
-                    self.log(log_msg, "info")
-
-                # 记录损失变化趋势
-                if epoch > 0:
-                    loss_change = avg_loss - loss_history[-2]
-                    if epoch == 1 or (epoch + 1) % 20 == 0:
-                        trend = "下降" if loss_change < 0 else "上升"
-                        training_logs.append(
-                            f"  损失变化: {loss_change:+.6f} ({trend})"
-                        )
-
-            # 记录训练完成信息
-            training_logs.append("=" * 50)
-            training_logs.append(f"训练完成! 总轮次: {max_iter}")
-            training_logs.append(f"初始损失: {loss_history[0]:.6f}")
-            training_logs.append(f"最终损失: {loss_history[-1]:.6f}")
-            training_logs.append(f"损失降幅: {loss_history[0] - loss_history[-1]:.6f}")
-            training_logs.append(
-                f"损失降幅比例: {((loss_history[0] - loss_history[-1]) / loss_history[0] * 100):.2f}%"
-            )
-
-            return loss_history, training_logs
+            # 只在有问题时输出警告
+            if total_nan_X > 0 or total_nan_y > 0:
+                self.log(
+                    f"⚠️  数据质量警告: X中有{total_nan_X}个NaN, y中有{total_nan_y}个NaN",
+                    "warning",
+                )
+                self.log("⚠️  这可能导致训练过程中出现NaN权重!", "warning")
 
         except Exception as e:
-            error_msg = f"模型训练失败: {str(e)}"
-            self.log(error_msg, "error")
-            raise
+            self.log(f"❌ 数据检查失败: {str(e)}", "error")
 
-    def _execute_bp_neural_network(
-        self, input_data: Dict[str, Any]
-    ) -> Tuple[bool, str, Dict[str, Any]]:
-        """执行BP神经网络"""
+    def _create_sequences(self, X, y, sequence_length):
+        """为LSTM创建序列数据"""
         try:
-            # BP神经网络执行开始
-
-            # 获取配置
-            task_type = self.get_config_value("task_type", "regression")
-            hidden_layers = self.get_config_value("hidden_layers", "100,50")
-            learning_rate = self.get_config_value("learning_rate", 0.001)
-            max_iter = self.get_config_value("max_iter", 200)
-            batch_size = self.get_config_value("batch_size", 32)
-            early_stopping = self.get_config_value("early_stopping", True)
-
-            # 配置信息
-
-            # 获取数据
-            X = input_data.get("X")
-            y = input_data.get("y")
-
-            # 输入数据信息
-
-            if X is None or y is None:
-                return False, "缺少训练数据X或目标变量y", {}
-
-            # 准备数据
-            X_processed, y_processed = self._prepare_data(X, y, task_type)
-
-            # 解析隐藏层结构
-            hidden_sizes = [int(x.strip()) for x in hidden_layers.split(",")]
-
-            # 创建模型
-            # 修复output_size计算逻辑，确保与CrossEntropyLoss兼容
-            if task_type in [
-                "binary_classification",
-                "multiclass_classification",
-                "classification",
-            ]:
-                num_classes = len(np.unique(y_processed))
-                # 对于分类任务，输出维度必须等于类别数，且至少为2
-                # 这确保了与CrossEntropyLoss的兼容性
-                if (
-                    task_type in ["binary_classification", "classification"]
-                    and num_classes == 2
-                ):
-                    output_size = 2  # 二分类固定使用2个输出节点
-                else:
-                    output_size = max(num_classes, 2)  # 多分类至少2个输出节点
-            else:
-                # 回归任务 - 根据目标变量的列数确定输出维度
-                if len(y_processed.shape) > 1:
-                    output_size = y_processed.shape[1]  # 多输出回归
-                else:
-                    output_size = 1  # 单输出回归
-
-            model = BPNeuralNetwork(
-                input_size=X_processed.shape[1],
-                hidden_sizes=hidden_sizes,
-                output_size=output_size,
-                task_type=task_type,
-            ).to(self.device)
-
-            # 模型创建成功
-
-            # 训练模型 - 使用全部数据进行训练
-            loss_history, training_logs = self._train_model_simple(
-                model,
-                X_processed,
-                y_processed,
-                learning_rate,
-                max_iter,
-                batch_size,
-                task_type,
-            )
-
-            # 记录执行日志 - 整合训练过程日志
-            execution_log = [
-                f"BP神经网络执行开始",
-                f"任务类型: {task_type}",
-                f"隐藏层结构: {hidden_layers}",
-                f"学习率: {learning_rate}",
-                f"最大迭代次数: {max_iter}",
-                f"批次大小: {batch_size}",
-                f"早停: {'启用' if early_stopping else '禁用'}",
-                f"设备: {self.device}",
-                f"训练样本数: {len(X_processed)}",
-                "",
-                "=== 训练过程详情 ===",
-            ]
-
-            # 添加训练过程日志
-            execution_log.extend(training_logs)
-
-            # 添加最终总结
-            execution_log.extend(
-                [
-                    "",
-                    "=== 执行完成 ===",
-                    f"BP神经网络训练完成",
-                    f"最终损失: {loss_history[-1]:.6f}",
-                    f"模型已保存到内存",
-                ]
-            )
-
-            # 准备损失曲线数据
-            loss_df = pd.DataFrame(
-                {"epoch": list(range(1, len(loss_history) + 1)), "loss": loss_history}
-            )
-
-            output_data = {
-                "model": self._save_model_to_minio(model, "bp_neural_network_model"),
-                "loss_curve": loss_df,
-                "execution_log": "\n".join(execution_log),
-                "model_info": {
-                    "model_type": "BP神经网络",
-                    "task_type": task_type,
-                    "hidden_layers": hidden_layers,
-                    "learning_rate": learning_rate,
-                    "max_iter": max_iter,
-                    "batch_size": batch_size,
-                    "early_stopping": early_stopping,
-                    "n_features": X_processed.shape[1],
-                    "n_samples": len(X_processed),
-                    "device": str(self.device),
-                },
-            }
-
-            # 保存输出数据
-            saved_output = self.save_outputs(output_data)
-            return (
-                True,
-                f"BP神经网络训练完成，最终损失: {loss_history[-1]:.6f}",
-                saved_output,
-            )
-
-        except Exception as e:
-            self.log(f"BP神经网络执行失败: {str(e)}", level="error")
-            return False, f"BP神经网络执行失败: {str(e)}", {}
-
-    def _execute_lstm_neural_network(
-        self, input_data: Dict[str, Any]
-    ) -> Tuple[bool, str, Dict[str, Any]]:
-        """执行LSTM神经网络"""
-        try:
-            # 获取配置
-            task_type = self.get_config_value("task_type", "regression")
-            sequence_length = self.get_config_value("sequence_length", 10)
-            lstm_units = self.get_config_value("lstm_units", "50,25")
-            dropout_rate = self.get_config_value("dropout_rate", 0.2)
-            learning_rate = self.get_config_value("learning_rate", 0.001)
-            epochs = self.get_config_value("epochs", 100)
-            batch_size = self.get_config_value("batch_size", 32)
-            early_stopping_patience = self.get_config_value(
-                "early_stopping_patience", 10
-            )
-
-            # 获取数据
-            X = input_data.get("X")
-            y = input_data.get("y")
-
-            if X is None or y is None:
-                return False, "缺少训练数据X或目标变量y", {}
-
-            # 准备序列数据
-            X_data, y_data = self._prepare_sequence_data(X, y, sequence_length, task_type)
-
-            # 解析LSTM层结构
-            lstm_sizes = [int(x.strip()) for x in lstm_units.split(",")]
-
-            # 创建模型
-            # 修复output_size计算逻辑，确保与CrossEntropyLoss兼容
-            if task_type in [
-                "binary_classification",
-                "multiclass_classification",
-                "classification",
-            ]:
-                num_classes = len(np.unique(y_data))
-                # 对于分类任务，输出维度必须等于类别数，且至少为2
-                # 这确保了与CrossEntropyLoss的兼容性
-                if (
-                    task_type in ["binary_classification", "classification"]
-                    and num_classes == 2
-                ):
-                    output_size = 2  # 二分类固定使用2个输出节点
-                else:
-                    output_size = max(num_classes, 2)  # 多分类至少2个输出节点
-            else:
-                # 回归任务 - 根据目标变量的列数确定输出维度
-                if len(y_data.shape) > 1:
-                    output_size = y_data.shape[1]  # 多输出回归
-                else:
-                    output_size = 1  # 单输出回归
-
-            model = LSTMNeuralNetwork(
-                input_size=X_data.shape[2],
-                lstm_sizes=lstm_sizes,
-                output_size=output_size,
-                dropout_rate=dropout_rate,
-                task_type=task_type,
-            ).to(self.device)
-
-            # 训练模型
-            loss_history, training_logs = self._train_lstm_model(
-                model,
-                X_data,
-                y_data,
-                learning_rate,
-                epochs,
-                batch_size,
-                early_stopping_patience,
-                task_type,
-            )
-
-            # 记录执行日志 - 整合训练过程日志
-            execution_log = [
-                f"LSTM神经网络执行开始",
-                f"任务类型: {task_type}",
-                f"序列长度: {sequence_length}",
-                f"LSTM层结构: {lstm_units}",
-                f"学习率: {learning_rate}",
-                f"训练轮数: {epochs}",
-                f"批次大小: {batch_size}",
-                f"设备: {self.device}",
-                f"训练样本数: {len(X_data)}",
-                "",
-                "=== 训练过程详情 ===",
-            ]
-
-            # 添加训练过程日志
-            execution_log.extend(training_logs)
-
-            # 添加最终总结
-            execution_log.extend(
-                [
-                    "",
-                    "=== 执行完成 ===",
-                    f"LSTM神经网络训练完成",
-                    f"最终损失: {loss_history[-1]:.6f}",
-                    f"模型已保存到内存",
-                ]
-            )
-
-            # 准备损失曲线数据
-            loss_df = pd.DataFrame(
-                {"epoch": list(range(1, len(loss_history) + 1)), "loss": loss_history}
-            )
-
-            output_data = {
-                "model": self._save_model_to_minio(model, "lstm_neural_network_model"),
-                "loss_curve": loss_df,
-                "execution_log": "\n".join(execution_log),
-                "model_info": {
-                    "model_type": "LSTM神经网络",
-                    "task_type": task_type,
-                    "sequence_length": sequence_length,
-                    "lstm_units": lstm_units,
-                    "dropout_rate": dropout_rate,
-                    "learning_rate": learning_rate,
-                    "epochs": epochs,
-                    "batch_size": batch_size,
-                    "n_features": X_data.shape[2],
-                    "n_samples": len(X_data),
-                    "device": str(self.device),
-                },
-            }
-
-            # 保存输出数据
-            saved_output = self.save_outputs(output_data)
-            return (
-                True,
-                f"LSTM神经网络训练完成，最终损失: {loss_history[-1]:.6f}",
-                saved_output,
-            )
-
-        except Exception as e:
-            self.log(f"LSTM神经网络执行失败: {str(e)}", level="error")
-            return False, f"LSTM神经网络执行失败: {str(e)}", {}
-
-    def _prepare_sequence_data(self, X, y, sequence_length, task_type):
-        """准备LSTM序列数据"""
-        try:
-            # 转换为numpy数组
-            if isinstance(X, pd.DataFrame):
-                X = X.values
-            if isinstance(y, pd.DataFrame):
-                y = y.values
-            if isinstance(y, pd.Series):
-                y = y.values
-
-            X = np.array(X, dtype=np.float32)
-            y = np.array(y)
-
-            # 处理目标变量类型转换
-            if task_type in [
-                "binary_classification",
-                "multiclass_classification",
-                "classification",
-            ]:
-                # 假设分类标签已经是数值型或已经过预处理
-                # 数据预处理应该由专门的预处理节点处理
-                y = y.astype(np.int64)
-            else:
-                y = y.astype(np.float32)
-
-            # 创建序列数据
             X_sequences = []
             y_sequences = []
 
@@ -570,322 +325,353 @@ class DeepLearningExecutor(MachineLearningExecutor):
                 X_sequences.append(X[i : i + sequence_length])
                 y_sequences.append(y[i + sequence_length - 1])
 
-            X_sequences = np.array(X_sequences)
-            y_sequences = np.array(y_sequences)
-
-            return X_sequences, y_sequences
-
+            return np.array(X_sequences), np.array(y_sequences)
         except Exception as e:
-            self.log(f"序列数据准备失败: {str(e)}", "error")
+            self.log(f"序列创建失败: {str(e)}", "error")
             raise
 
-    def _train_model(
-        self,
-        model,
-        X_train,
-        y_train,
-        X_val,
-        y_val,
-        learning_rate,
-        max_iter,
-        batch_size,
-        early_stopping,
-        task_type,
-    ):
-        """训练BP神经网络模型"""
-        # 创建数据加载器
-        train_dataset = TensorDataset(
-            torch.FloatTensor(X_train).to(self.device),
-            (
-                torch.FloatTensor(y_train).to(self.device)
-                if task_type == "regression"
-                else torch.LongTensor(y_train).to(self.device)
-            ),
-        )
-        train_loader = DataLoader(train_dataset, batch_size=batch_size, shuffle=True)
+    def _execute_bp_neural_network(
+        self, input_data: Dict[str, Any]
+    ) -> Tuple[bool, str, Dict[str, Any]]:
+        """执行BP神经网络训练"""
+        try:
+            # 获取输入数据
+            X = input_data.get("X")
+            y = input_data.get("y")
 
-        # 定义优化器和损失函数
-        optimizer = optim.Adam(model.parameters(), lr=learning_rate)
-        if task_type in [
-            "binary_classification",
-            "multiclass_classification",
-            "classification",
-        ]:
-            criterion = nn.CrossEntropyLoss()
-        else:
-            criterion = nn.MSELoss()
+            if X is None or y is None:
+                return False, "缺少输入数据X或y", {}
 
-        # 训练循环
-        loss_history = []
-        best_val_loss = float("inf")
-        patience_counter = 0
+            # 获取配置参数
+            task_type = self.get_config_value("task_type", "regression")
+            hidden_layers_str = self.get_config_value("hidden_layers", "100,50")
+            learning_rate = self.get_config_value("learning_rate", 0.001)
+            max_iter = self.get_config_value("max_iter", 200)
+            batch_size = self.get_config_value("batch_size", 32)
+            early_stopping = self.get_config_value("early_stopping", True)
 
-        for epoch in range(max_iter):
-            model.train()
-            epoch_loss = 0.0
+            self.log(
+                f"BP神经网络配置: task_type={task_type}, hidden_layers={hidden_layers_str}, lr={learning_rate}"
+            )
 
-            for batch_X, batch_y in train_loader:
-                optimizer.zero_grad()
-                outputs = model(batch_X)
+            # 解析隐藏层结构
+            try:
+                hidden_layers = [
+                    int(x.strip()) for x in hidden_layers_str.split(",") if x.strip()
+                ]
+            except ValueError:
+                return False, f"隐藏层结构格式错误: {hidden_layers_str}", {}
 
-                if task_type == "regression":
-                    loss = criterion(outputs.squeeze(), batch_y)
+            # 准备数据
+            X_processed, y_processed = self._prepare_data(X, y, task_type)
+
+            # 详细的数据检查和调试信息
+            self._debug_data_info(X_processed, y_processed)
+
+            # 确定输出维度
+            if task_type == "regression":
+                if len(y_processed.shape) == 1:
+                    output_size = 1
+                    y_processed = y_processed.reshape(-1, 1)
                 else:
-                    loss = criterion(outputs, batch_y)
+                    output_size = y_processed.shape[1]
+            elif task_type == "binary_classification":
+                output_size = 1
+                y_processed = y_processed.reshape(-1, 1).astype(np.float32)
+            else:  # multiclass_classification
+                output_size = len(np.unique(y_processed))
 
-                loss.backward()
-                optimizer.step()
-                epoch_loss += loss.item()
+            # 创建模型
+            input_size = X_processed.shape[1]
+            model = BPNeuralNetwork(input_size, hidden_layers, output_size, task_type)
+            model = model.to(self.device)
 
-            avg_loss = epoch_loss / len(train_loader)
-            loss_history.append(avg_loss)
+            # 创建数据加载器
+            X_tensor = torch.FloatTensor(X_processed).to(self.device)
+            y_tensor = torch.FloatTensor(y_processed).to(self.device)
 
-            # 验证
-            if early_stopping:
-                model.eval()
-                with torch.no_grad():
-                    X_val_tensor = torch.FloatTensor(X_val).to(self.device)
-                    y_val_tensor = (
-                        torch.FloatTensor(y_val).to(self.device)
-                        if task_type == "regression"
-                        else torch.LongTensor(y_val).to(self.device)
-                    )
-                    val_outputs = model(X_val_tensor)
+            if task_type == "multiclass_classification":
+                y_tensor = torch.LongTensor(y_processed.flatten()).to(self.device)
 
-                    if task_type == "regression":
-                        val_loss = criterion(val_outputs.squeeze(), y_val_tensor).item()
+            dataset = TensorDataset(X_tensor, y_tensor)
+            dataloader = DataLoader(dataset, batch_size=batch_size, shuffle=True)
+
+            # 定义损失函数和优化器
+            if task_type == "regression":
+                criterion = nn.MSELoss()
+            elif task_type == "binary_classification":
+                criterion = nn.BCELoss()
+            else:  # multiclass_classification
+                criterion = nn.CrossEntropyLoss()
+
+            optimizer = optim.Adam(model.parameters(), lr=learning_rate)
+
+            # 训练模型
+            loss_history = []
+            best_loss = float("inf")
+            patience_counter = 0
+            patience = 10
+
+            self.log(f"开始训练BP神经网络，最大迭代次数: {max_iter}")
+
+            for epoch in range(max_iter):
+                model.train()
+                epoch_loss = 0.0
+
+                for batch_X, batch_y in dataloader:
+                    optimizer.zero_grad()
+                    outputs = model(batch_X)
+
+                    if task_type == "multiclass_classification":
+                        loss = criterion(outputs, batch_y)
                     else:
-                        val_loss = criterion(val_outputs, y_val_tensor).item()
+                        loss = criterion(outputs, batch_y)
 
-                    if val_loss < best_val_loss:
-                        best_val_loss = val_loss
+                    loss.backward()
+                    optimizer.step()
+                    epoch_loss += loss.item()
+
+                avg_loss = epoch_loss / len(dataloader)
+                loss_history.append(avg_loss)
+
+                if (epoch + 1) % 10 == 0:
+                    self.log(f"Epoch {epoch + 1}/{max_iter}, Loss: {avg_loss:.6f}")
+
+                # 早停检查
+                if early_stopping:
+                    if avg_loss < best_loss:
+                        best_loss = avg_loss
                         patience_counter = 0
                     else:
                         patience_counter += 1
+                        if patience_counter >= patience:
+                            self.log(f"早停触发，在第 {epoch + 1} 轮停止训练")
+                            break
 
-                    if patience_counter >= 10:  # 早停耐心值
-                        self.log(f"早停触发，在第{epoch+1}轮停止训练")
-                        break
+            # 保存模型并设置评估模式
+            model.eval()
+            model.task_type = task_type
+            model.feature_names = list(X.columns) if hasattr(X, "columns") else None
 
-            if (epoch + 1) % 20 == 0:
-                self.log(f"Epoch {epoch+1}/{max_iter}, Loss: {avg_loss:.6f}")
+            # 创建损失曲线数据
+            loss_df = pd.DataFrame(
+                {"epoch": range(1, len(loss_history) + 1), "loss": loss_history}
+            )
 
-        return loss_history
+            # 准备输出数据
+            output_data = {
+                "model": model,
+                "loss_curve": loss_df,
+                "execution_log": f"BP神经网络训练完成，共训练 {len(loss_history)} 轮，最终损失: {loss_history[-1]:.6f}",
+                "model_info": {
+                    "model_type": "BPNeuralNetwork",
+                    "task_type": task_type,
+                    "input_size": input_size,
+                    "hidden_layers": hidden_layers,
+                    "output_size": output_size,
+                    "final_loss": loss_history[-1],
+                    "epochs_trained": len(loss_history),
+                    "device": str(self.device),
+                },
+            }
 
-    def _train_lstm_model(
-        self,
-        model,
-        X_train,
-        y_train,
-        learning_rate,
-        epochs,
-        batch_size,
-        early_stopping,
-        task_type,
-    ):
-        """训练LSTM神经网络模型"""
-        # 创建数据加载器
-        train_dataset = TensorDataset(
-            torch.FloatTensor(X_train).to(self.device),
-            (
-                torch.FloatTensor(y_train).to(self.device)
-                if task_type == "regression"
-                else torch.LongTensor(y_train).to(self.device)
-            ),
-        )
-        train_loader = DataLoader(train_dataset, batch_size=batch_size, shuffle=True)
+            # 保存输出数据
+            saved_output = self.save_outputs(output_data)
 
-        # 定义优化器和损失函数
-        optimizer = optim.Adam(model.parameters(), lr=learning_rate)
+            self.log(f"BP神经网络训练完成，最终损失: {loss_history[-1]:.6f}")
+            return (
+                True,
+                f"BP神经网络训练成功，训练 {len(loss_history)} 轮",
+                saved_output,
+            )
 
-        if task_type in [
-            "binary_classification",
-            "multiclass_classification",
-            "classification",
-        ]:
-            criterion = nn.CrossEntropyLoss()
-        else:
-            criterion = nn.MSELoss()
+        except Exception as e:
+            error_msg = f"BP神经网络训练失败: {str(e)}"
+            self.log(error_msg, "error")
+            return False, error_msg, {}
 
-        # 训练循环
-        loss_history = []
-        training_logs = []
-        best_loss = float("inf")
-        patience_counter = 0
-        patience = 10  # 早停耐心值
+    def _execute_lstm_neural_network(
+        self, input_data: Dict[str, Any]
+    ) -> Tuple[bool, str, Dict[str, Any]]:
+        """执行LSTM神经网络训练"""
+        try:
+            # 获取输入数据
+            X = input_data.get("X")
+            y = input_data.get("y")
 
-        # 记录训练开始信息
-        training_logs.append(f"开始训练LSTM神经网络")
-        training_logs.append(f"训练数据形状: {X_train.shape}")
-        training_logs.append(
-            f"序列长度: {X_train.shape[1]}, 特征数: {X_train.shape[2]}"
-        )
-        training_logs.append(f"批次大小: {batch_size}, 总批次数: {len(train_loader)}")
-        training_logs.append(f"优化器: Adam, 学习率: {learning_rate}")
-        training_logs.append(
-            f"损失函数: {'CrossEntropyLoss' if task_type in ['binary_classification', 'multiclass_classification', 'classification'] else 'MSELoss'}"
-        )
-        training_logs.append(f"早停: {'启用' if early_stopping else '禁用'}")
-        training_logs.append(f"设备: {self.device}")
-        training_logs.append("=" * 50)
+            if X is None or y is None:
+                return False, "缺少输入数据X或y", {}
 
-        for epoch in range(epochs):
-            model.train()
-            epoch_loss = 0.0
-            batch_count = 0
+            # 获取配置参数
+            task_type = self.get_config_value("task_type", "regression")
+            sequence_length = self.get_config_value("sequence_length", 10)
+            lstm_units_str = self.get_config_value("lstm_units", "50,25")
+            dropout_rate = self.get_config_value("dropout_rate", 0.2)
+            learning_rate = self.get_config_value("learning_rate", 0.001)
+            epochs = self.get_config_value("epochs", 100)
+            batch_size = self.get_config_value("batch_size", 32)
+            early_stopping_patience = self.get_config_value(
+                "early_stopping_patience", 10
+            )
+            optimizer_name = self.get_config_value("optimizer", "adam")
 
-            for batch_X, batch_y in train_loader:
-                optimizer.zero_grad()
-                outputs = model(batch_X)
+            self.log(
+                f"LSTM配置: task_type={task_type}, sequence_length={sequence_length}, lstm_units={lstm_units_str}"
+            )
 
-                if task_type == "regression":
-                    loss = criterion(outputs.squeeze(), batch_y)
+            # 解析LSTM层结构
+            try:
+                lstm_units = [
+                    int(x.strip()) for x in lstm_units_str.split(",") if x.strip()
+                ]
+            except ValueError:
+                return False, f"LSTM层结构格式错误: {lstm_units_str}", {}
+
+            # 准备数据
+            X_processed, y_processed = self._prepare_data(X, y, task_type)
+
+            # 创建序列数据
+            X_sequences, y_sequences = self._create_sequences(
+                X_processed, y_processed, sequence_length
+            )
+
+            if len(X_sequences) == 0:
+                return False, f"序列长度 {sequence_length} 太大，无法创建有效序列", {}
+
+            self.log(
+                f"创建序列数据: {X_sequences.shape}, 目标数据: {y_sequences.shape}"
+            )
+
+            # 确定输出维度
+            if task_type == "regression":
+                if len(y_sequences.shape) == 1:
+                    output_size = 1
+                    y_sequences = y_sequences.reshape(-1, 1)
                 else:
-                    loss = criterion(outputs, batch_y)
+                    output_size = y_sequences.shape[1]
+            elif task_type == "binary_classification":
+                output_size = 1
+                y_sequences = y_sequences.reshape(-1, 1).astype(np.float32)
+            else:  # multiclass_classification
+                output_size = len(np.unique(y_sequences))
 
-                loss.backward()
-                optimizer.step()
-                epoch_loss += loss.item()
-                batch_count += 1
+            # 创建模型
+            input_size = X_sequences.shape[2]  # 特征维度
+            model = LSTMNeuralNetwork(
+                input_size, lstm_units, output_size, dropout_rate, task_type
+            )
+            model = model.to(self.device)
 
-            avg_loss = epoch_loss / len(train_loader)
-            loss_history.append(avg_loss)
+            # 创建数据加载器
+            X_tensor = torch.FloatTensor(X_sequences).to(self.device)
+            y_tensor = torch.FloatTensor(y_sequences).to(self.device)
 
-            # 记录每个epoch的详细信息
-            if epoch == 0 or (epoch + 1) % 10 == 0 or epoch == epochs - 1:
-                log_msg = f"Epoch {epoch + 1:4d}/{epochs}: Loss = {avg_loss:.6f}, 处理批次: {batch_count}"
-                if early_stopping:
-                    log_msg += f", 耐心计数: {patience_counter}/{patience}"
-                training_logs.append(log_msg)
-                self.log(log_msg, "info")
+            if task_type == "multiclass_classification":
+                y_tensor = torch.LongTensor(y_sequences.flatten()).to(self.device)
 
-            # 早停检查
-            if early_stopping:
+            dataset = TensorDataset(X_tensor, y_tensor)
+            dataloader = DataLoader(dataset, batch_size=batch_size, shuffle=True)
+
+            # 定义损失函数和优化器
+            if task_type == "regression":
+                criterion = nn.MSELoss()
+            elif task_type == "binary_classification":
+                criterion = nn.BCELoss()
+            else:  # multiclass_classification
+                criterion = nn.CrossEntropyLoss()
+
+            # 选择优化器
+            if optimizer_name == "adam":
+                optimizer = optim.Adam(model.parameters(), lr=learning_rate)
+            elif optimizer_name == "rmsprop":
+                optimizer = optim.RMSprop(model.parameters(), lr=learning_rate)
+            elif optimizer_name == "sgd":
+                optimizer = optim.SGD(model.parameters(), lr=learning_rate)
+            else:
+                optimizer = optim.Adam(model.parameters(), lr=learning_rate)
+
+            # 训练模型
+            loss_history = []
+            best_loss = float("inf")
+            patience_counter = 0
+
+            self.log(f"开始训练LSTM神经网络，最大轮数: {epochs}")
+
+            for epoch in range(epochs):
+                model.train()
+                epoch_loss = 0.0
+
+                for batch_X, batch_y in dataloader:
+                    optimizer.zero_grad()
+                    outputs = model(batch_X)
+
+                    if task_type == "multiclass_classification":
+                        loss = criterion(outputs, batch_y)
+                    else:
+                        loss = criterion(outputs, batch_y)
+
+                    loss.backward()
+                    optimizer.step()
+                    epoch_loss += loss.item()
+
+                avg_loss = epoch_loss / len(dataloader)
+                loss_history.append(avg_loss)
+
+                if (epoch + 1) % 10 == 0:
+                    self.log(f"Epoch {epoch + 1}/{epochs}, Loss: {avg_loss:.6f}")
+
+                # 早停检查
                 if avg_loss < best_loss:
                     best_loss = avg_loss
                     patience_counter = 0
-                    if epoch > 0 and (epoch + 1) % 20 == 0:
-                        training_logs.append(f"  新的最佳损失: {best_loss:.6f}")
                 else:
                     patience_counter += 1
+                    if patience_counter >= early_stopping_patience:
+                        self.log(f"早停触发，在第 {epoch + 1} 轮停止训练")
+                        break
 
-                if patience_counter >= patience:
-                    early_stop_msg = f"早停触发，在第{epoch+1}轮停止训练"
-                    training_logs.append(early_stop_msg)
-                    self.log(early_stop_msg, "info")
-                    break
+            # 保存LSTM模型并设置评估模式
+            model.eval()
+            model.sequence_length = sequence_length
+            model.task_type = task_type
+            model.feature_names = list(X.columns) if hasattr(X, "columns") else None
+            model.input_size = X_processed.shape[1]
+            model.output_size = output_size
 
-            # 记录损失变化趋势
-            if epoch > 0:
-                loss_change = avg_loss - loss_history[-2]
-                if epoch == 1 or (epoch + 1) % 20 == 0:
-                    trend = "下降" if loss_change < 0 else "上升"
-                    training_logs.append(f"  损失变化: {loss_change:+.6f} ({trend})")
-
-        # 记录训练完成信息
-        training_logs.append("=" * 50)
-        training_logs.append(f"训练完成! 实际轮次: {len(loss_history)}")
-        training_logs.append(f"初始损失: {loss_history[0]:.6f}")
-        training_logs.append(f"最终损失: {loss_history[-1]:.6f}")
-        training_logs.append(f"损失降幅: {loss_history[0] - loss_history[-1]:.6f}")
-        training_logs.append(
-            f"损失降幅比例: {((loss_history[0] - loss_history[-1]) / loss_history[0] * 100):.2f}%"
-        )
-        if early_stopping:
-            training_logs.append(f"最佳损失: {best_loss:.6f}")
-
-        return loss_history, training_logs
-
-
-class BPNeuralNetwork(nn.Module):
-    """BP神经网络模型"""
-
-    def __init__(self, input_size, hidden_sizes, output_size, task_type="regression"):
-        super(BPNeuralNetwork, self).__init__()
-        self.task_type = task_type
-
-        layers = []
-        prev_size = input_size
-
-        # 根据任务类型选择激活函数
-        activation_fn = self._get_activation_function(task_type)
-
-        # 添加隐藏层
-        for hidden_size in hidden_sizes:
-            layers.append(nn.Linear(prev_size, hidden_size))
-            layers.append(activation_fn)
-            layers.append(nn.Dropout(0.2))
-            prev_size = hidden_size
-
-        # 添加输出层
-        layers.append(nn.Linear(prev_size, output_size))
-
-        self.network = nn.Sequential(*layers)
-
-    def _get_activation_function(self, task_type):
-        """根据任务类型选择隐藏层激活函数"""
-        # 统一使用ReLU作为隐藏层激活函数，避免梯度消失问题
-        # ReLU在大多数情况下都表现良好，计算效率高
-        return nn.ReLU()
-
-    def forward(self, x):
-        x = self.network(x)
-        return x
-
-
-class LSTMNeuralNetwork(nn.Module):
-    """LSTM神经网络模型"""
-
-    def __init__(
-        self,
-        input_size,
-        lstm_sizes,
-        output_size,
-        dropout_rate=0.2,
-        task_type="regression",
-    ):
-        super(LSTMNeuralNetwork, self).__init__()
-        self.task_type = task_type
-
-        # 根据任务类型调整dropout率
-        if task_type == "regression":
-            dropout_rate = min(dropout_rate, 0.1)  # 回归任务使用较低的dropout
-        elif task_type == "binary_classification":
-            dropout_rate = min(dropout_rate, 0.2)  # 二分类使用中等dropout
-        else:  # multiclass_classification
-            dropout_rate = min(dropout_rate, 0.3)  # 多分类可以使用较高dropout
-
-        # LSTM层
-        self.lstm_layers = nn.ModuleList()
-        prev_size = input_size
-
-        for i, lstm_size in enumerate(lstm_sizes):
-            self.lstm_layers.append(
-                nn.LSTM(
-                    prev_size,
-                    lstm_size,
-                    batch_first=True,
-                    dropout=dropout_rate if i < len(lstm_sizes) - 1 else 0,
-                )
+            # 创建损失曲线数据
+            loss_df = pd.DataFrame(
+                {"epoch": range(1, len(loss_history) + 1), "loss": loss_history}
             )
-            prev_size = lstm_size
 
-        # 全连接层
-        self.fc = nn.Linear(prev_size, output_size)
-        self.dropout = nn.Dropout(dropout_rate)
+            # 准备输出数据
+            output_data = {
+                "model": model,
+                "loss_curve": loss_df,
+                "execution_log": f"LSTM神经网络训练完成，共训练 {len(loss_history)} 轮，最终损失: {loss_history[-1]:.6f}",
+                "model_info": {
+                    "model_type": "LSTMNeuralNetwork",
+                    "task_type": task_type,
+                    "input_size": input_size,
+                    "lstm_units": lstm_units,
+                    "output_size": output_size,
+                    "sequence_length": sequence_length,
+                    "final_loss": loss_history[-1],
+                    "epochs_trained": len(loss_history),
+                    "device": str(self.device),
+                },
+            }
 
-    def forward(self, x):
-        # 通过LSTM层
-        for lstm in self.lstm_layers:
-            x, _ = lstm(x)
+            # 保存输出数据
+            saved_output = self.save_outputs(output_data)
 
-        # 取最后一个时间步的输出
-        x = x[:, -1, :]
+            self.log(f"LSTM神经网络训练完成，最终损失: {loss_history[-1]:.6f}")
+            return (
+                True,
+                f"LSTM神经网络训练成功，训练 {len(loss_history)} 轮",
+                saved_output,
+            )
 
-        # Dropout
-        x = self.dropout(x)
-
-        # 全连接层
-        x = self.fc(x)
-
-        return x
+        except Exception as e:
+            error_msg = f"LSTM神经网络训练失败: {str(e)}"
+            self.log(error_msg, "error")
+            return False, error_msg, {}

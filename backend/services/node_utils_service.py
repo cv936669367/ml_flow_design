@@ -10,6 +10,8 @@ import os
 from models import db, FlowInstance
 from models.flow_instances import FlowInstance
 from services.minio_storage_service import MinIOStorageService
+from services.flow_execution_service import FlowExecutionService
+from services.executors.base_executor import BaseNodeExecutor
 
 # 创建MinIO存储服务实例
 minio_service = MinIOStorageService()
@@ -27,13 +29,18 @@ class NodeUtilsService:
         pass
 
     def get_temp_input_options(
-        self, flow_instance_id: str, node_id: str, input_param_name: str
+        self,
+        flow_instance_id: str,
+        execution_id: str,
+        node_id: str,
+        input_param_name: str,
     ) -> Dict[str, Any]:
         """
         获取临时输入选项
 
         Args:
             flow_instance_id: 流程实例ID
+            execution_id: 执行ID 可以为空，为空时表示获取实例参数
             node_id: 目标节点ID
             input_param_name: 输入参数名称
 
@@ -63,7 +70,34 @@ class NodeUtilsService:
             if not source_node:
                 raise ValueError(f"Source node not found: {source_node_id}")
 
-            # 5. 根据源节点类型获取选项
+            # 5. 如果传递了execution_id，使用实际执行数据获取列名
+            if execution_id:
+                logger.info(f"检测到 execution_id: {execution_id}，尝试从执行数据获取选项")
+                try:
+                    options = self._get_options_from_execution_data(
+                        execution_id, node_id, input_param_name
+                    )
+                    logger.info(f"从执行数据获取到的选项数量: {len(options) if options else 0}")
+                    if options:
+                        result = {
+                            "options": options,
+                            "source_node_id": source_node_id,
+                            "source_port": source_port,
+                            "node_type": source_node.get("data", {}).get("type"),
+                            "data_source": "execution_data"
+                        }
+                        logger.info(f"成功返回执行数据选项: {result}")
+                        return result
+                    else:
+                        logger.warning("从执行数据获取的选项为空，回退到节点配置")
+                except Exception as e:
+                    logger.warning(f"Failed to get options from execution data: {str(e)}, falling back to node config")
+                    import traceback
+                    logger.error(f"详细错误信息: {traceback.format_exc()}")
+            else:
+                logger.info("未提供 execution_id，使用节点配置获取选项")
+
+            # 6. 根据源节点类型获取选项（原有逻辑）
             node_type = source_node.get("data", {}).get("type")
             options = self._get_options_by_node_type(
                 node_type, source_port, source_node
@@ -74,6 +108,7 @@ class NodeUtilsService:
                 "source_node_id": source_node_id,
                 "source_port": source_port,
                 "node_type": node_type,
+                "data_source": "node_config"
             }
 
         except Exception as e:
@@ -221,13 +256,15 @@ class NodeUtilsService:
             columns_options = []
             # 确保两个数组长度一致
             min_length = min(len(columns), len(column_names))
-            
+
             # 计算起始列索引（data_start_col是1-based，需要转换为0-based）
             start_col_index = max(0, data_start_col - 1)
-            
+
             # 确保起始索引不超过数组长度
             if start_col_index >= min_length:
-                logger.warning(f"data_start_col {data_start_col} exceeds available columns {min_length}")
+                logger.warning(
+                    f"data_start_col {data_start_col} exceeds available columns {min_length}"
+                )
                 return []
 
             for i in range(start_col_index, min_length):
@@ -332,3 +369,93 @@ class NodeUtilsService:
         except Exception as e:
             logger.warning(f"Error inferring column type: {str(e)}")
             return "string"
+
+    def _get_options_from_execution_data(
+        self, execution_id: str, node_id: str, input_param_name: str
+    ) -> List[Dict]:
+        """
+        从执行数据中获取选项（DataFrame的列名）
+
+        Args:
+            execution_id: 执行ID
+            node_id: 节点ID
+            input_param_name: 输入参数名称
+
+        Returns:
+            List[Dict]: 选项列表
+        """
+        try:
+            logger.info(f"开始从执行数据获取选项: execution_id={execution_id}, node_id={node_id}, input_param_name={input_param_name}")
+            
+            # 1. 使用 FlowExecutionService 的 _resolve_node_inputs 方法获取输入数据
+            flow_execution_service = FlowExecutionService()
+            logger.info(f"创建 FlowExecutionService 实例成功")
+            
+            input_data = flow_execution_service._resolve_node_inputs(execution_id, node_id)
+            logger.info(f"_resolve_node_inputs 返回数据: {input_data}")
+            
+            if not input_data:
+                logger.warning(f"No input data found for node {node_id} in execution {execution_id}")
+                return []
+
+            logger.info(f"输入数据键: {list(input_data.keys())}")
+
+            # 2. 创建一个临时的执行器实例来使用 prepare_inputs 方法
+            # 由于 BaseNodeExecutor 是抽象类，我们创建一个简单的具体实现
+            class TempExecutor(BaseNodeExecutor):
+                def execute(self, input_data):
+                    # 临时实现，不会被调用
+                    return True, "success", {}
+            
+            temp_executor = TempExecutor(
+                node_id=node_id,
+                node_type="temp",
+                node_label="temp",
+                config={},
+                execution_id=execution_id
+            )
+            logger.info(f"创建临时执行器成功")
+
+            # 3. 使用 prepare_inputs 处理数据
+            prepared_data = temp_executor.prepare_inputs(input_data)
+            logger.info(f"prepare_inputs 返回数据: {prepared_data}")
+            logger.info(f"准备好的数据键: {list(prepared_data.keys()) if prepared_data else 'None'}")
+            
+            # 4. 从准备好的数据中获取指定参数的DataFrame
+            if input_param_name not in prepared_data:
+                logger.warning(f"Parameter {input_param_name} not found in prepared data. Available keys: {list(prepared_data.keys())}")
+                return []
+
+            data = prepared_data[input_param_name]
+            logger.info(f"获取到参数 {input_param_name} 的数据类型: {type(data)}")
+            
+            # 5. 检查数据是否为DataFrame
+            if not isinstance(data, pd.DataFrame):
+                logger.warning(f"Data for parameter {input_param_name} is not a DataFrame: {type(data)}")
+                logger.info(f"数据内容: {data}")
+                return []
+
+            logger.info(f"DataFrame 形状: {data.shape}")
+            logger.info(f"DataFrame 列名: {list(data.columns)}")
+
+            # 6. 获取DataFrame的列名并转换为选项格式
+            options = []
+            for i, column in enumerate(data.columns):
+                # 推断列类型
+                column_type = self._infer_column_type(data, i, 0)
+                
+                options.append({
+                    "label": str(column),
+                    "value": str(column),
+                    "type": column_type,
+                    "index": i
+                })
+
+            logger.info(f"Successfully extracted {len(options)} columns from execution data: {[opt['label'] for opt in options]}")
+            return options
+
+        except Exception as e:
+            logger.error(f"Error getting options from execution data: {str(e)}")
+            import traceback
+            logger.error(f"Traceback: {traceback.format_exc()}")
+            raise

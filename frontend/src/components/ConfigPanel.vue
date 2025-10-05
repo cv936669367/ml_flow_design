@@ -130,9 +130,8 @@
                     @input="updateNodeConfig" />
 
                   <!-- Excel行列选择器 -->
-                  <ExcelSelectColRow v-else-if="param.type === 'excelSelectColRow'" 
-                    v-model="nodeConfig.config[param.name]"
-                    :excel-config="getExcelConfig()"
+                  <ExcelSelectColRow v-else-if="param.type === 'excelSelectColRow'"
+                    v-model="nodeConfig.config[param.name]" :excel-config="getExcelConfig()"
                     :selection-type="param.selectionType || 'row'"
                     @update:modelValue="updateExcelSelection(param.name, $event)"
                     @selection-change="updateNodeConfig" />
@@ -539,12 +538,13 @@ const refreshOptions = async (param) => {
   try {
     // 设置loading状态
     refreshLoading.value[param.name] = true;
-
+    console.log(props.selectedNode, 'props.selectedNode')
     // 调用API获取选项
     const response = await nodeUtilsApi.get_temp_input_options({
       flow_instance_id: flowStore.currentInstanceId,
       node_id: props.selectedNode.id,
-      input_param_name: param.input_param_name
+      input_param_name: param.input_param_name,
+      flow_execution_id: flowStore.currentExecutionId
     });
 
     if (response.data && response.data.options) {

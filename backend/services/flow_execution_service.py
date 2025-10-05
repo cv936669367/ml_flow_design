@@ -1063,29 +1063,6 @@ class FlowExecutionService:
                             f"节点 {node_id} 获取输入 {target_port} 来自 {edge.get('from')}.{source_port}"
                         )
 
-                else:
-                    # 多个连接到同一个端口（如表格合并节点）
-                    multi_inputs = []
-                    for edge in edges:
-                        source_output = self.redis_manager.get_node_variables(
-                            execution_id, edge.get("from")
-                        )
-                        source_port = edge.get("fromPort")
-                        if source_output and source_port in source_output:
-                            multi_inputs.append(
-                                {
-                                    "source_node_id": edge.get("from"),
-                                    "source_port": source_port,
-                                    "data": source_output[source_port],
-                                }
-                            )
-
-                    if multi_inputs:
-                        input_data[target_port] = multi_inputs
-                        logger.debug(
-                            f"节点 {node_id} 获取多重输入 {target_port}，共 {len(multi_inputs)} 个源"
-                        )
-
             logger.debug(
                 f"节点 {node_id} 输入数据解析完成，共 {len(input_data)} 个输入端口"
             )
@@ -1246,7 +1223,7 @@ class FlowExecutionService:
             node_execution = NodeExecution.query.filter_by(
                 execution_id=execution_id, node_canvas_id=node_id
             ).first()
-            
+
             if not node_execution:
                 # 创建节点执行记录
                 node_execution = NodeExecution(
@@ -1256,7 +1233,7 @@ class FlowExecutionService:
                 )
                 db.session.add(node_execution)
                 db.session.commit()
-                
+
                 # 初始化Redis状态
                 node_pending_data = {
                     "status": "pending",
@@ -1264,7 +1241,9 @@ class FlowExecutionService:
                     "label": node.get("data", {}).get("label", node["data"]["type"]),
                     "category": node["data"].get("category", "unknown"),
                 }
-                self.redis_manager.set_node_status(node_id, execution_id, node_pending_data)
+                self.redis_manager.set_node_status(
+                    node_id, execution_id, node_pending_data
+                )
 
             # 执行节点（调用实际的节点执行逻辑）
             try:
@@ -1272,19 +1251,23 @@ class FlowExecutionService:
                 success, message = self._execute_single_node(
                     execution_id=execution_id, node_id=node_id, exec_num=0
                 )
-                
+
                 if success:
                     # 从Redis获取节点的输出数据
-                    node_variables = self.redis_manager.get_node_variables(execution_id, node_id)
-                    
+                    node_variables = self.redis_manager.get_node_variables(
+                        execution_id, node_id
+                    )
+
                     output_data = {
                         "result": message,
                         "timestamp": datetime.utcnow().isoformat(),
                         "node_type": node["data"]["type"],
-                        "label": node.get("data", {}).get("label", node["data"]["type"]),
+                        "label": node.get("data", {}).get(
+                            "label", node["data"]["type"]
+                        ),
                         "execution_type": "single",
                         "node_id": node_id,
-                        "variables": node_variables or {}
+                        "variables": node_variables or {},
                     }
 
                     logger.info(f"单节点执行成功: {node_id}")
@@ -1380,7 +1363,9 @@ class FlowExecutionService:
                 self.instance_service.unlock_instance(instance_id, execution_id)
                 logger.info(f"已解锁流程实例: {instance_id}")
             except Exception as unlock_error:
-                logger.error(f"解锁流程实例失败: {instance_id}, 错误: {str(unlock_error)}")
+                logger.error(
+                    f"解锁流程实例失败: {instance_id}, 错误: {str(unlock_error)}"
+                )
             raise
 
     def _get_previous_nodes(self, flow_data: Dict[str, Any], node_id: str) -> List[str]:
@@ -1397,10 +1382,10 @@ class FlowExecutionService:
         try:
             nodes = flow_data.get("nodes", [])
             node_ids = [node["id"] for node in nodes]
-            
+
             # 获取完整的拓扑排序
             topological_order = self._topological_sort(flow_data, node_ids)
-            
+
             # 找到目标节点的位置，返回它之前的所有节点
             if node_id in topological_order:
                 target_index = topological_order.index(node_id)
@@ -1525,10 +1510,16 @@ class FlowExecutionService:
                                 db.session.commit()
                                 # 解锁流程实例
                                 try:
-                                    self.instance_service.unlock_instance(execution.instance_id, execution_id)
-                                    logger.info(f"流程被取消，已解锁流程实例: {execution.instance_id}")
+                                    self.instance_service.unlock_instance(
+                                        execution.instance_id, execution_id
+                                    )
+                                    logger.info(
+                                        f"流程被取消，已解锁流程实例: {execution.instance_id}"
+                                    )
                                 except Exception as unlock_error:
-                                    logger.error(f"解锁流程实例失败: {execution.instance_id}, 错误: {str(unlock_error)}")
+                                    logger.error(
+                                        f"解锁流程实例失败: {execution.instance_id}, 错误: {str(unlock_error)}"
+                                    )
                                 return
 
                             # 执行节点
@@ -1570,7 +1561,9 @@ class FlowExecutionService:
 
                                 error_data = {
                                     "status": "error",
-                                    "progress": int((completed_nodes / total_nodes) * 100),
+                                    "progress": int(
+                                        (completed_nodes / total_nodes) * 100
+                                    ),
                                     "error": f"节点 {node_id} 执行失败: {message}",
                                     "instance_id": execution.instance_id,
                                 }
@@ -1586,16 +1579,24 @@ class FlowExecutionService:
 
                                 # 解锁流程实例
                                 try:
-                                    self.instance_service.unlock_instance(execution.instance_id, execution_id)
-                                    logger.info(f"节点执行失败，已解锁流程实例: {execution.instance_id}")
+                                    self.instance_service.unlock_instance(
+                                        execution.instance_id, execution_id
+                                    )
+                                    logger.info(
+                                        f"节点执行失败，已解锁流程实例: {execution.instance_id}"
+                                    )
                                 except Exception as unlock_error:
-                                    logger.error(f"解锁流程实例失败: {execution.instance_id}, 错误: {str(unlock_error)}")
+                                    logger.error(
+                                        f"解锁流程实例失败: {execution.instance_id}, 错误: {str(unlock_error)}"
+                                    )
                                 return
 
                         except Exception as e:
                             # 节点执行异常
                             logger.error(f"节点 {node_id} 执行异常: {str(e)}")
-                            execution.fail_execution(f"节点 {node_id} 执行异常: {str(e)}")
+                            execution.fail_execution(
+                                f"节点 {node_id} 执行异常: {str(e)}"
+                            )
                             db.session.commit()
 
                             exception_data = {
@@ -1616,10 +1617,16 @@ class FlowExecutionService:
 
                             # 解锁流程实例
                             try:
-                                self.instance_service.unlock_instance(execution.instance_id, execution_id)
-                                logger.info(f"节点执行异常，已解锁流程实例: {execution.instance_id}")
+                                self.instance_service.unlock_instance(
+                                    execution.instance_id, execution_id
+                                )
+                                logger.info(
+                                    f"节点执行异常，已解锁流程实例: {execution.instance_id}"
+                                )
                             except Exception as unlock_error:
-                                logger.error(f"解锁流程实例失败: {execution.instance_id}, 错误: {str(unlock_error)}")
+                                logger.error(
+                                    f"解锁流程实例失败: {execution.instance_id}, 错误: {str(unlock_error)}"
+                                )
                             return
 
                     # 所有节点执行完成
@@ -1632,7 +1639,9 @@ class FlowExecutionService:
                         "instance_id": execution.instance_id,
                         "end_time": datetime.utcnow().isoformat(),
                     }
-                    self.redis_manager.set_execution_status(execution_id, completion_data)
+                    self.redis_manager.set_execution_status(
+                        execution_id, completion_data
+                    )
 
                     # WebSocket广播：执行完成
                     if websocket_manager:
@@ -1645,7 +1654,9 @@ class FlowExecutionService:
                             },
                         )
 
-                    execution.add_log(f"前置节点执行完成，共执行 {completed_nodes} 个节点")
+                    execution.add_log(
+                        f"前置节点执行完成，共执行 {completed_nodes} 个节点"
+                    )
                     logger.info(f"前置节点执行完成: {execution_id}")
 
                 except Exception as e:
@@ -1679,10 +1690,16 @@ class FlowExecutionService:
                     try:
                         execution = FlowExecution.query.get(execution_id)
                         if execution:
-                            self.instance_service.unlock_instance(execution.instance_id, execution_id)
-                            logger.info(f"前置节点执行结束，已解锁流程实例: {execution.instance_id}")
+                            self.instance_service.unlock_instance(
+                                execution.instance_id, execution_id
+                            )
+                            logger.info(
+                                f"前置节点执行结束，已解锁流程实例: {execution.instance_id}"
+                            )
                     except Exception as unlock_error:
-                        logger.error(f"解锁流程实例失败: {execution.instance_id}, 错误: {str(unlock_error)}")
+                        logger.error(
+                            f"解锁流程实例失败: {execution.instance_id}, 错误: {str(unlock_error)}"
+                        )
 
         except Exception as outer_e:
             logger.error(f"异步执行前置节点失败: {str(outer_e)}")
@@ -1690,10 +1707,14 @@ class FlowExecutionService:
             try:
                 execution = FlowExecution.query.get(execution_id)
                 if execution:
-                    self.instance_service.unlock_instance(execution.instance_id, execution_id)
+                    self.instance_service.unlock_instance(
+                        execution.instance_id, execution_id
+                    )
                     logger.info(f"外层异常，已解锁流程实例: {execution.instance_id}")
             except Exception as unlock_error:
-                logger.error(f"解锁流程实例失败: {execution.instance_id}, 错误: {str(unlock_error)}")
+                logger.error(
+                    f"解锁流程实例失败: {execution.instance_id}, 错误: {str(unlock_error)}"
+                )
         finally:
             # 清理Future对象
             with self._execution_lock:

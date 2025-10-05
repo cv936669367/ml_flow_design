@@ -432,6 +432,9 @@ class DataProcessingExecutor(BaseNodeExecutor):
             scaler_data = input_data.get("scaler")
             data = input_data.get("data")
 
+            # 获取操作类型，默认为标准化
+            operation_type = self.get_config_value("operation_type", "transform")
+
             if data is None:
                 return False, "缺少输入数据", {}
             if not isinstance(data, pd.DataFrame):
@@ -439,18 +442,26 @@ class DataProcessingExecutor(BaseNodeExecutor):
 
             if scaler_data is None:
                 return False, "缺少标准化器数据", {}
-            
+
             if not isinstance(scaler_data, dict):
-                return False, f"标准化器数据格式错误，期望dict，得到{type(scaler_data)}", {}
+                return (
+                    False,
+                    f"标准化器数据格式错误，期望dict，得到{type(scaler_data)}",
+                    {},
+                )
 
             # 检查是否是MinIO引用（包含bucket和object_name）还是已加载的scaler_dict
             if "bucket" in scaler_data and "object_name" in scaler_data:
                 # 这是MinIO引用，需要加载
                 self.log(f"从MinIO引用加载标准化器: {scaler_data}")
                 scaler_dict = self.data_manager.load_data(scaler_data)
-                
+
                 if not isinstance(scaler_dict, dict):
-                    return False, f"加载的标准化器数据格式错误，期望dict，得到{type(scaler_dict)}", {}
+                    return (
+                        False,
+                        f"加载的标准化器数据格式错误，期望dict，得到{type(scaler_dict)}",
+                        {},
+                    )
             else:
                 # 这已经是加载后的scaler_dict（通过prepare_inputs自动加载）
                 self.log("使用已加载的标准化器数据")
@@ -472,9 +483,26 @@ class DataProcessingExecutor(BaseNodeExecutor):
             # 创建数据副本
             result_df = data.copy()
 
-            # 执行标准化
-            result_df[target_col] = scaler.transform(result_df[target_col])
-            self.log(f"数据标准化完成，处理了{len(target_col)}列")
+            # 根据操作类型执行相应的变换
+            if operation_type == "transform":
+                # 执行标准化
+                result_df[target_col] = scaler.transform(result_df[target_col])
+                operation_name = "标准化"
+                self.log(f"数据标准化完成，处理了{len(target_col)}列")
+            elif operation_type == "inverse_transform":
+                # 执行反标准化
+                if not hasattr(scaler, "inverse_transform"):
+                    return (
+                        False,
+                        f"标准化器 {type(scaler).__name__} 不支持反标准化操作",
+                        {},
+                    )
+
+                result_df[target_col] = scaler.inverse_transform(result_df[target_col])
+                operation_name = "反标准化"
+                self.log(f"数据反标准化完成，处理了{len(target_col)}列")
+            else:
+                return False, f"不支持的操作类型: {operation_type}", {}
 
             # 准备输出数据
             output_data = {
@@ -486,13 +514,19 @@ class DataProcessingExecutor(BaseNodeExecutor):
                     "target_col": target_col,
                     "all_columns": result_df.columns.tolist(),
                     "scaler_type": type(scaler).__name__,
+                    "operation_type": operation_type,
+                    "operation_name": operation_name,
                     "process_time": datetime.now().isoformat(),
                 },
             }
 
             # 保存输出数据
             saved_output = self.save_outputs(output_data)
-            return True, f"数据标准化成功，处理了{len(target_col)}列", saved_output
+            return (
+                True,
+                f"数据{operation_name}成功，处理了{len(target_col)}列",
+                saved_output,
+            )
 
         except Exception as e:
             error_msg = f"应用标准化器失败: {str(e)}"

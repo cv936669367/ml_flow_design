@@ -28,11 +28,12 @@ node_types_bp = Blueprint("node_utils", __name__, url_prefix="/api/node-utils")
 def get_temp_input_options():
     """
     获取临时输入选项
-    
+
     Query Parameters:
         flow_instance_id: 流程实例ID
         node_id: 目标节点ID
         input_param_name: 输入参数名称
+        execution_id: 执行ID（可选，用于获取实际执行数据）
 
     Returns:
         JSON响应，包含选项数据
@@ -43,48 +44,43 @@ def get_temp_input_options():
         flow_instance_id = params.get("flow_instance_id")
         node_id = params.get("node_id")
         input_param_name = params.get("input_param_name")
-        
+        execution_id = params.get("flow_execution_id")  # 新增可选参数
+
         # 参数验证
         if not flow_instance_id:
             return error_response(
                 message="缺少必需参数: flow_instance_id", status_code=400
             )
-        
+
         if not node_id:
-            return error_response(
-                message="缺少必需参数: node_id", status_code=400
-            )
-            
+            return error_response(message="缺少必需参数: node_id", status_code=400)
+
         if not input_param_name:
             return error_response(
                 message="缺少必需参数: input_param_name", status_code=400
             )
-        
+
         # 调用服务层方法
         node_utils_service = NodeUtilsService()
         result = node_utils_service.get_temp_input_options(
             flow_instance_id=flow_instance_id,
+            execution_id=execution_id,  # 传递 execution_id
             node_id=node_id,
-            input_param_name=input_param_name
+            input_param_name=input_param_name,
         )
-        
+
         # 检查是否找到了连接的源节点
-        if "message" in result and result["message"] == "No connected source node found":
-            return success_response(
-                data=result, 
-                message="该参数暂无连接的上游节点"
-            )
-        
-        return success_response(
-            data=result, 
-            message="获取临时输入选项成功"
-        )
+        if (
+            "message" in result
+            and result["message"] == "No connected source node found"
+        ):
+            return success_response(data=result, message="该参数暂无连接的上游节点")
+
+        return success_response(data=result, message="获取临时输入选项成功")
 
     except ValueError as e:
         logger.error(f"参数错误: {str(e)}")
-        return error_response(
-            message="参数错误", details=str(e), status_code=400
-        )
+        return error_response(message="参数错误", details=str(e), status_code=400)
     except Exception as e:
         logger.error(f"获取临时输入选项失败: {str(e)}")
         return error_response(

@@ -479,18 +479,16 @@ export const DATA_PROCESS_NODES = [
     ],
     outputs: [{ name: "data", label: "标准化数据", type: "dataframe" }],
     config: {
-      // fit_transform: {
-      //   type: "boolean",
-      //   label: "拟合并转换",
-      //   default: true,
-      //   description: "是否先拟合标准化器再转换数据（训练时使用）"
-      // },
-      // transform_only: {
-      //   type: "boolean",
-      //   label: "仅转换",
-      //   default: false,
-      //   description: "仅使用已拟合的标准化器转换数据（测试时使用）"
-      // }
+      operation_type: {
+        type: "select",
+        label: "操作类型",
+        default: "transform",
+        options: [
+          { value: "transform", label: "标准化" },
+          { value: "inverse_transform", label: "反标准化" }
+        ],
+        description: "选择执行标准化还是反标准化操作"
+      }
     },
   },
 ];

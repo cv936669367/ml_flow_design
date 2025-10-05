@@ -122,18 +122,18 @@ class DataManager:
                 logger.info(f"numpy数组保存成功: {result['object_name']}")
                 return result
 
-            # 标准化器
-            elif hasattr(data, "scaler"):
-                logger.info(f"保存标准化器: scaler_type={type(data.scaler)}")
-                result = self._save_pickle_object(data, data_name, timestamp)
-                logger.info(f"标准化器保存成功: {result['object_name']}")
-                return result
-
             # 模型对象
             elif self._is_model_object(data):
                 logger.info(f"保存模型对象: type={type(data)}")
                 result = self._save_model(data, data_name, timestamp)
                 logger.info(f"模型对象保存成功: {result['object_name']}")
+                return result
+
+            # 标准化器（仅当对象本身为标准化器）
+            elif hasattr(data, "transform") and hasattr(data, "inverse_transform"):
+                logger.info(f"保存标准化器: scaler_type={type(data)}")
+                result = self._save_pickle_object(data, data_name, timestamp)
+                logger.info(f"标准化器保存成功: {result['object_name']}")
                 return result
 
             # 其他大型对象（使用pickle）
@@ -267,6 +267,7 @@ class DataManager:
         """
         # 检测模型类型并选择合适的保存格式
         model_format = self._detect_model_format(model)
+        logger.info(f"模型格式检测结果: format={model_format}, type={type(model)}")
 
         if model_format == "tensorflow":
             object_name = f"{self.execution_id}/{data_name}_{timestamp}.h5"
@@ -491,9 +492,13 @@ class DataManager:
         try:
             import torch
 
-            torch.save(model.state_dict(), buffer)
-        except:
+            # 保存完整的模型对象而不是状态字典
+            torch.save(model, buffer)
+            logger.info(f"成功保存 PyTorch 模型对象: {type(model)}")
+        except Exception as e:
+            logger.warning(f"PyTorch 模型保存失败，使用 pickle: {e}")
             # 如果失败，使用pickle
+            buffer = io.BytesIO()  # 重置buffer
             pickle.dump(model, buffer)
 
         buffer.seek(0)
@@ -534,9 +539,30 @@ class DataManager:
         try:
             import torch
 
-            return torch.load(data_stream)
-        except:
-            return pickle.load(data_stream)
+            # 首先尝试使用 weights_only=False 加载完整模型
+            try:
+                model = torch.load(data_stream, weights_only=False)
+                logger.info(f"成功加载 PyTorch 模型: {type(model)}")
+                
+                # 检查加载的对象是否为 OrderedDict（状态字典）
+                if isinstance(model, dict) or hasattr(model, 'keys'):
+                    logger.warning(f"加载的对象是字典类型 {type(model)}，可能是状态字典而不是完整模型")
+                    
+                return model
+            except Exception as torch_error:
+                logger.warning(f"PyTorch 模型加载失败: {torch_error}")
+                # 重置流位置并尝试 pickle
+                data_stream.seek(0)
+                raise torch_error
+                
+        except Exception as e:
+            logger.warning(f"PyTorch 模型加载失败，尝试使用 pickle: {e}")
+            data_stream.seek(0)  # 重置流位置
+            try:
+                return pickle.load(data_stream)
+            except Exception as pickle_error:
+                logger.error(f"Pickle 加载也失败: {pickle_error}")
+                raise pickle_error
 
     def _save_xgboost_model(
         self, model: Any, object_name: str, data_name: str, timestamp: str
