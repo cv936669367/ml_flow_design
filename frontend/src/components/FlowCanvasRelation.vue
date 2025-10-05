@@ -115,6 +115,9 @@ const graphOptions = computed(() => ({
   moveToCenterWhenRefresh: false,
   zoomToFitWhenRefresh: false,
   useAnimationWhenRefresh: false,
+  // 根据disabled状态动态设置节点交互
+  disableDragNode: props.disabled,
+  disableNodeClickEffect: props.disabled,
 }));
 
 // 连线拖拽状态
@@ -294,6 +297,41 @@ watch(
   { deep: true }
 );
 
+// 监听disabled属性变化，动态更新relation-graph选项
+watch(
+  () => props.disabled,
+  async (newDisabled) => {
+    const graphInstance = relationGraphRef.value?.getInstance();
+    if (graphInstance) {
+      try {
+        // 保存当前的缩放和位置状态
+        const currentZoom = graphInstance.options.canvasZoom;
+        const currentOffset = graphInstance.options.canvasOffset;
+        
+        // 更新选项
+        const updatedOptions = {
+          ...graphOptions.value,
+          disableDragNode: newDisabled,
+          disableNodeClickEffect: newDisabled,
+        };
+        await graphInstance.setOptions(updatedOptions, true);
+        
+        // 恢复缩放和位置状态
+        if (currentZoom !== undefined) {
+          graphInstance.options.canvasZoom = currentZoom;
+        }
+        if (currentOffset) {
+          graphInstance.options.canvasOffset = currentOffset;
+        }
+        
+        // 使用轻量级更新而不是完整刷新
+        await graphInstance.updateView();
+      } catch (error) {
+        console.error("更新relation-graph选项失败:", error);
+      }
+    }
+  }
+);
 
 // 轻量级刷新（仅在必要时使用，如删除操作）
 const refreshGraph = async () => {

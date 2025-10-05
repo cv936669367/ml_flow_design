@@ -869,7 +869,6 @@ onBeforeUnmount(() => {
 
 /* 执行时禁用状态样式 */
 .left-panel.disabled,
-.center-canvas.disabled,
 .right-panel.disabled {
   pointer-events: none;
   opacity: 0.6;
@@ -877,7 +876,6 @@ onBeforeUnmount(() => {
 }
 
 .left-panel.disabled::after,
-.center-canvas.disabled::after,
 .right-panel.disabled::after {
   content: "";
   position: absolute;
@@ -888,10 +886,6 @@ onBeforeUnmount(() => {
   background: rgba(0, 0, 0, 0.1);
   z-index: 999;
   pointer-events: none;
-}
-
-.center-canvas.disabled {
-  cursor: not-allowed;
 }
 
 .left-panel.disabled .node-item,

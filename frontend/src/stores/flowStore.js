@@ -768,22 +768,9 @@ export const useFlowStore = defineStore("flow", () => {
       } else if (data.status === "completed") {
         isExecuting.value = false;
         ElMessage.success("流程执行完成");
-        // 延迟清空execution_id，给用户时间查看结果
-        setTimeout(() => {
-          // 只有在没有新的执行时才清空
-          if (!isExecuting.value) {
-            currentExecutionId.value = null;
-          }
-        }, 30000); // 30秒后清空
       } else if (data.status === "error") {
         isExecuting.value = false;
         ElMessage.error(`流程执行失败: ${data.error || "未知错误"}`);
-        // 延迟清空execution_id，给用户时间查看错误信息
-        setTimeout(() => {
-          if (!isExecuting.value) {
-            currentExecutionId.value = null;
-          }
-        }, 30000); // 30秒后清空
       } else if (data.status === "unlocked") {
         console.log("流程实例已解锁");
         currentExecutionId.value = null;

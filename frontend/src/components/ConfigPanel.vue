@@ -155,8 +155,8 @@
           <div class="config-section">
             <h4>执行状态</h4>
             <div class="status-info">
-              <el-tag :type="getStatusType(selectedNode.data.status)" size="small">
-                {{ getStatusText(selectedNode.data.status) }}
+              <el-tag :type="getStatusType(selectedNode.executionData.status)" size="small">
+                {{ getStatusText(getCurrentStatus()) }}
               </el-tag>
               <div v-if="selectedNode.data.error" class="error-message">
                 <el-alert :title="selectedNode.data.error" type="error" :closable="false" show-icon />
@@ -185,8 +185,8 @@
                   </el-icon>
                   执行前置节点
                 </el-button>
-                <el-button type="primary" size="small" @click="executeNode"
-                  :loading="selectedNode.data.status === 'running'" :disabled="!canExecuteNode" class="action-btn">
+                <el-button type="primary" size="small" @click="executeNode" :loading="getCurrentStatus() === 'running'"
+                  :disabled="!canExecuteNode" class="action-btn">
                   <el-icon>
                     <VideoPlay />
                   </el-icon>
@@ -200,8 +200,8 @@
                   </el-icon>
                   复制节点
                 </el-button>
-                <el-button type="danger" size="small" @click="resetNode"
-                  :disabled="selectedNode.data.status === 'running'" class="action-btn">
+                <el-button type="danger" size="small" @click="resetNode" :disabled="getCurrentStatus() === 'running'"
+                  class="action-btn">
                   <el-icon>
                     <RefreshLeft />
                   </el-icon>
@@ -269,6 +269,19 @@ const props = defineProps({
   },
 });
 
+const getStatusText = (status) => {
+  const statusMap = {
+    pending: "待执行",
+    running: "执行中",
+    success: "成功",
+    error: "失败",
+  };
+  return statusMap[status] || "未知";
+};
+// 获取当前状态
+const getCurrentStatus = () => {
+  return props.selectedNode?.executionData?.status;
+};
 const emit = defineEmits([
   "update-node",
   "delete-node",
@@ -651,16 +664,6 @@ const getStatusType = (status) => {
   return statusMap[status] || "";
 };
 
-// 获取状态文本
-const getStatusText = (status) => {
-  const statusMap = {
-    pending: "待执行",
-    running: "执行中",
-    success: "执行成功",
-    error: "执行失败",
-  };
-  return statusMap[status] || "未知状态";
-};
 
 // 获取节点名称
 const getNodeName = (nodeId) => {
