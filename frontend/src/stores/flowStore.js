@@ -506,6 +506,22 @@ export const useFlowStore = defineStore("flow", () => {
     runningExecutions: [],
     timestamp: null
   });
+  // GPU状态
+  const gpuStatus = ref({
+    available: false,
+    type: "unknown",
+    usage_rate: 0,
+    used_gb: 0,
+    total_gb: 0,
+    error: null
+  });
+  const memoryStatus = ref({
+    usage_rate: 0,
+    used_gb: 0,
+    total_gb: 0,
+    error: null
+  });
+
 
   // 保存流程实例
   const saveFlowInstance = async (name, description = "") => {
@@ -808,6 +824,28 @@ export const useFlowStore = defineStore("flow", () => {
           timestamp: data.timestamp
         };
       }
+      
+      // 更新内存状态
+      if (data.memory) {
+        memoryStatus.value = {
+          usage_rate: data.memory.usage_rate || 0,
+          used_gb: data.memory.used_gb || 0,
+          total_gb: data.memory.total_gb || 0,
+          error: data.memory.error || null
+        };
+      }
+      
+      // 更新GPU状态
+      if (data.gpu) {
+        gpuStatus.value = {
+          available: data.gpu.available || false,
+          type: data.gpu.type || "unknown",
+          usage_rate: data.gpu.usage_rate || 0,
+          used_gb: data.gpu.used_gb || 0,
+          total_gb: data.gpu.total_gb || 0,
+          error: data.gpu.error || null
+        };
+      }
     });
   };
 
@@ -850,6 +888,8 @@ export const useFlowStore = defineStore("flow", () => {
     wsConnected,
     currentExecutionId,
     systemStatus,
+    gpuStatus,
+    memoryStatus,
 
     // 计算属性
     nodeCount,

@@ -307,7 +307,7 @@ watch(
         // 保存当前的缩放和位置状态
         const currentZoom = graphInstance.options.canvasZoom;
         const currentOffset = graphInstance.options.canvasOffset;
-        
+
         // 更新选项
         const updatedOptions = {
           ...graphOptions.value,
@@ -315,7 +315,7 @@ watch(
           disableNodeClickEffect: newDisabled,
         };
         await graphInstance.setOptions(updatedOptions, true);
-        
+
         // 恢复缩放和位置状态
         if (currentZoom !== undefined) {
           graphInstance.options.canvasZoom = currentZoom;
@@ -323,9 +323,7 @@ watch(
         if (currentOffset) {
           graphInstance.options.canvasOffset = currentOffset;
         }
-        
-        // 使用轻量级更新而不是完整刷新
-        await graphInstance.updateView();
+
       } catch (error) {
         console.error("更新relation-graph选项失败:", error);
       }

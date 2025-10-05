@@ -155,7 +155,7 @@
           <div class="config-section">
             <h4>执行状态</h4>
             <div class="status-info">
-              <el-tag :type="getStatusType(selectedNode.executionData.status)" size="small">
+              <el-tag :type="getStatusType(selectedNode?.executionData?.status)" size="small">
                 {{ getStatusText(getCurrentStatus()) }}
               </el-tag>
               <div v-if="selectedNode.data.error" class="error-message">
@@ -280,7 +280,7 @@ const getStatusText = (status) => {
 };
 // 获取当前状态
 const getCurrentStatus = () => {
-  return props.selectedNode?.executionData?.status;
+  return props?.selectedNode?.executionData?.status;
 };
 const emit = defineEmits([
   "update-node",

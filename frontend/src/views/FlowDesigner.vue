@@ -39,6 +39,43 @@
           </el-tooltip>
         </div>
 
+        <!-- 内存状态 -->
+        <div class="memory-status">
+          <el-popover placement="bottom" :width="200" trigger="hover" popper-class="memory-status-popover">
+            <template #reference>
+              <div class="memory-usage">
+                <i class="el-icon-monitor"></i>
+                <div class="usage-info">
+                  <div class="usage-stats">
+                    <span class="usage-rate">{{ memoryStatus.usage_rate }}%</span>
+                    <span class="memory-size">{{ memoryStatus.used_gb }}/{{ memoryStatus.total_gb }}GB</span>
+                  </div>
+                  <div class="usage-bar">
+                    <div class="usage-fill" :style="{ width: memoryStatus.usage_rate + '%' }"></div>
+                  </div>
+                </div>
+              </div>
+            </template>
+
+            <div class="memory-content">
+              <div class="memory-grid">
+                <div class="memory-item">
+                  <span class="label">使用率</span>
+                  <span class="value">{{ memoryStatus.usage_rate }}%</span>
+                </div>
+                <div class="memory-item">
+                  <span class="label">已使用</span>
+                  <span class="value">{{ memoryStatus.used_gb }} GB</span>
+                </div>
+                <div class="memory-item">
+                  <span class="label">总容量</span>
+                  <span class="value">{{ memoryStatus.total_gb }} GB</span>
+                </div>
+              </div>
+            </div>
+          </el-popover>
+        </div>
+
         <!-- 系统状态 -->
         <div class="system-status">
           <el-popover placement="bottom" :width="280" trigger="hover" popper-class="system-status-popover">
@@ -58,23 +95,69 @@
             </template>
 
             <div class="status-content">
-              <div class="status-grid">
-                <div class="status-item">
-                  <span class="label">使用率</span>
-                  <span class="value">{{ systemStatus.threadUsage }}%</span>
+              <!-- 线程池状态 -->
+              <div class="status-section">
+                <div class="section-title">线程池</div>
+                <div class="status-grid">
+                  <div class="status-item">
+                    <span class="label">使用率</span>
+                    <span class="value">{{ systemStatus.threadUsage }}%</span>
+                  </div>
+                  <div class="status-item">
+                    <span class="label">运行任务</span>
+                    <span class="value">{{ systemStatus.currentThreads }}</span>
+                  </div>
+                  <div class="status-item">
+                    <span class="label">总线程</span>
+                    <span class="value">{{ systemStatus.maxWorkers }}</span>
+                  </div>
+                  <div class="status-item">
+                    <span class="label">队列大小</span>
+                    <span class="value">{{ systemStatus.queueSize }}</span>
+                  </div>
                 </div>
-                <div class="status-item">
-                  <span class="label">运行任务</span>
-                  <span class="value">{{ systemStatus.currentThreads }}</span>
+              </div>
+
+              <!-- 内存状态 -->
+              <!-- <div class="status-section">
+                <div class="section-title">内存</div>
+                <div class="status-grid">
+                  <div class="status-item">
+                    <span class="label">使用率</span>
+                    <span class="value">{{ memoryStatus.usage_rate }}%</span>
+                  </div>
+                  <div class="status-item">
+                    <span class="label">已使用</span>
+                    <span class="value">{{ memoryStatus.used_gb }} GB</span>
+                  </div>
+                  <div class="status-item">
+                    <span class="label">总容量</span>
+                    <span class="value">{{ memoryStatus.total_gb }} GB</span>
+                  </div>
                 </div>
-                <div class="status-item">
-                  <span class="label">总线程</span>
-                  <span class="value">{{ systemStatus.maxWorkers }}</span>
+              </div> -->
+
+              <!-- GPU状态 -->
+              <div class="status-section" v-if="gpuStatus.available">
+                <div class="section-title">GPU ({{ gpuStatus.type }})</div>
+                <div class="status-grid">
+                  <div class="status-item">
+                    <span class="label">使用率</span>
+                    <span class="value">{{ gpuStatus.usage_rate }}%</span>
+                  </div>
+                  <div class="status-item">
+                    <span class="label">已使用</span>
+                    <span class="value">{{ gpuStatus.used_gb }} GB</span>
+                  </div>
+                  <div class="status-item">
+                    <span class="label">总容量</span>
+                    <span class="value">{{ gpuStatus.total_gb }} GB</span>
+                  </div>
                 </div>
-                <div class="status-item">
-                  <span class="label">队列大小</span>
-                  <span class="value">{{ systemStatus.queueSize }}</span>
-                </div>
+              </div>
+              <div class="status-section" v-else-if="gpuStatus.error">
+                <div class="section-title">GPU</div>
+                <div class="status-error">{{ gpuStatus.error }}</div>
               </div>
 
               <div class="running-executions" v-if="systemStatus.runningExecutions.length > 0">
@@ -235,7 +318,8 @@ const loadingFlow = ref(false);
 
 // 使用flowStore中的系统状态
 const systemStatus = computed(() => flowStore.systemStatus);
-
+const gpuStatus = computed(() => flowStore.gpuStatus);
+const memoryStatus = computed(() => flowStore.memoryStatus);
 // 面板切换函数
 const toggleLeftPanel = () => {
   showLeftPanel.value = !showLeftPanel.value;
@@ -913,6 +997,119 @@ onBeforeUnmount(() => {
   color: #f56c6c;
 }
 
+/* 内存状态组件 */
+.memory-status {
+  display: flex;
+  align-items: center;
+  margin-right: 12px;
+}
+
+.memory-usage {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  background: rgba(255, 255, 255, 0.1);
+  border-radius: 8px;
+  cursor: pointer;
+  transition: all 0.3s ease;
+  min-width: 140px;
+}
+
+.memory-usage:hover {
+  background: rgba(255, 255, 255, 0.15);
+  transform: translateY(-1px);
+}
+
+.memory-usage .el-icon-monitor {
+  color: #67c23a;
+  font-size: 16px;
+}
+
+.memory-usage .usage-info {
+  flex: 1;
+}
+
+.memory-usage .usage-info .usage-stats {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 4px;
+}
+
+.memory-usage .usage-info .usage-stats .usage-rate {
+  color: #ffffff;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.memory-usage .usage-info .usage-stats .memory-size {
+  color: rgba(255, 255, 255, 0.8);
+  font-size: 11px;
+}
+
+.memory-usage .usage-info .usage-bar {
+  width: 100%;
+  height: 3px;
+  background: rgba(255, 255, 255, 0.2);
+  border-radius: 2px;
+  overflow: hidden;
+}
+
+.memory-usage .usage-info .usage-bar .usage-fill {
+  height: 100%;
+  background: linear-gradient(90deg, #67c23a, #409eff);
+  border-radius: 2px;
+  transition: width 0.3s ease;
+}
+
+/* 内存状态Popover样式 */
+:deep(.memory-status-popover) {
+  background: linear-gradient(135deg, #1a1a1a 0%, #2d2d2d 100%) !important;
+  border: 1px solid #404040 !important;
+  border-radius: 12px !important;
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3) !important;
+  color: #ffffff !important;
+  padding: 16px !important;
+}
+
+:deep(.memory-status-popover .el-popover__content) {
+  padding: 0 !important;
+}
+
+.memory-content {
+  color: #ffffff;
+}
+
+.memory-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 12px;
+}
+
+.memory-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 8px 0;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.memory-item:last-child {
+  border-bottom: none;
+}
+
+.memory-item .label {
+  font-size: 12px;
+  color: rgba(255, 255, 255, 0.6);
+}
+
+.memory-item .value {
+  font-size: 14px;
+  font-weight: 600;
+  color: #ffffff;
+}
+
 /* 系统状态组件 */
 .system-status {
   display: flex;
@@ -1033,6 +1230,32 @@ onBeforeUnmount(() => {
   color: rgba(255, 255, 255, 0.8);
   margin-bottom: 8px;
   font-weight: 500;
+}
+
+.status-section {
+  margin-bottom: 16px;
+}
+
+.status-section:last-child {
+  margin-bottom: 0;
+}
+
+.status-section .section-title {
+  font-size: 13px;
+  color: rgba(255, 255, 255, 0.9);
+  margin-bottom: 10px;
+  font-weight: 600;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+  padding-bottom: 4px;
+}
+
+.status-error {
+  font-size: 12px;
+  color: #f56c6c;
+  padding: 8px;
+  background: rgba(245, 108, 108, 0.1);
+  border-radius: 4px;
+  border: 1px solid rgba(245, 108, 108, 0.3);
 }
 
 

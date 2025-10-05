@@ -406,12 +406,19 @@ class MachineLearningExecutor(BaseNodeExecutor):
             pca = PCA(n_components=n_components)
 
             # 拟合并转换数据
-            X_transformed = pca.fit_transform(X)
+            X_transformed_array = pca.fit_transform(X)
+
+            # 创建列名
+            columns = [f"PC{i+1}" for i in range(X_transformed_array.shape[1])]
+
+            # 转换为DataFrame
+            X_transformed = pd.DataFrame(X_transformed_array, columns=columns)
 
             self.log(f"PCA降维完成，从{X.shape[1]}维降到{X_transformed.shape[1]}维")
 
             output_data = {
-                "X_transformed": X_transformed,
+                "data": X_transformed,
+                "columns": columns,
                 "model": self._save_model_to_minio(pca, "pca_model"),
                 "explained_variance_ratio": pca.explained_variance_ratio_.tolist(),
                 "cumulative_variance_ratio": np.cumsum(
@@ -459,18 +466,11 @@ class MachineLearningExecutor(BaseNodeExecutor):
 
             # 创建PLS模型
             pls = PLSRegression(n_components=n_components)
-
             # 拟合模型
             pls.fit(X, y)
-
-            # 转换数据
-            X_transformed = pls.transform(X)
-
             self.log(f"PLS回归完成，提取{n_components}个成分")
-
             output_data = {
                 "model": self._save_model_to_minio(pls, "pls_model"),
-                "X_transformed": X_transformed,
                 "pls_info": {
                     "n_components": n_components,
                     "original_features": X.shape[1],

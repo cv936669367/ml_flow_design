@@ -732,6 +732,19 @@ class WebSocketManager:
                 thread_pool_status = (
                     self._get_execution_service().get_thread_pool_status()
                 )
+            import psutil
+
+            # 获取内存信息（返回一个命名元组）
+            mem = psutil.virtual_memory()
+
+            # 计算内存使用量和总容量（转换为GB）
+            mem_used_gb = round(mem.used / (1024**3), 2)
+            mem_total_gb = round(mem.total / (1024**3), 2)
+            # 基于实际使用量计算使用率，保持数据一致性
+            mem_usage = round((mem.used / mem.total) * 100, 1)
+
+            # 获取GPU显存信息
+            gpu_info = self._get_gpu_memory_info()
 
             # 返回与前端期望格式匹配的系统状态
             return {
@@ -745,6 +758,12 @@ class WebSocketManager:
                         "running_executions", []
                     ),
                 },
+                "memory": {
+                    "usage_rate": mem_usage,
+                    "used_gb": mem_used_gb,
+                    "total_gb": mem_total_gb,
+                },
+                "gpu": gpu_info,
                 "timestamp": self._get_current_time(),
             }
 
@@ -758,6 +777,19 @@ class WebSocketManager:
                     "queue_size": 0,
                     "total_executions": 0,
                     "running_executions": [],
+                },
+                "memory": {
+                    "usage_rate": 0,
+                    "used_gb": 0,
+                    "total_gb": 0,
+                },
+                "gpu": {
+                    "available": False,
+                    "type": "unknown",
+                    "usage_rate": 0,
+                    "used_gb": 0,
+                    "total_gb": 0,
+                    "error": "系统状态获取失败",
                 },
                 "timestamp": self._get_current_time(),
                 "error": str(e),
@@ -810,6 +842,68 @@ class WebSocketManager:
 
         except Exception as e:
             logger.error(f"发送系统状态给客户端 {session_id} 失败: {str(e)}")
+
+    def _get_gpu_memory_info(self):
+        """
+        获取GPU显存信息，支持Mac和NVIDIA显卡
+
+        Returns:
+            dict: GPU信息字典
+        """
+
+        gpu_info = {
+            "available": False,
+            "type": "unknown",
+            "usage_rate": 0,
+            "used_gb": 0,
+            "total_gb": 0,
+            "error": None,
+        }
+
+        try:
+            try:
+                import pynvml
+
+                pynvml.nvmlInit()
+
+                # 获取GPU数量
+                device_count = pynvml.nvmlDeviceGetCount()
+                if device_count > 0:
+                    # 获取第一个GPU的信息
+                    handle = pynvml.nvmlDeviceGetHandleByIndex(0)
+
+                    # 获取显存信息
+                    mem_info = pynvml.nvmlDeviceGetMemoryInfo(handle)
+
+                    # 计算显存使用情况
+                    total_gb = round(mem_info.total / (1024**3), 2)
+                    used_gb = round(mem_info.used / (1024**3), 2)
+                    usage_rate = round((mem_info.used / mem_info.total) * 100, 1)
+
+                    # 获取GPU名称
+                    gpu_name = pynvml.nvmlDeviceGetName(handle).decode("utf-8")
+
+                    gpu_info.update(
+                        {
+                            "available": True,
+                            "type": f"NVIDIA {gpu_name}",
+                            "usage_rate": usage_rate,
+                            "used_gb": used_gb,
+                            "total_gb": total_gb,
+                        }
+                    )
+                else:
+                    gpu_info["error"] = "未检测到NVIDIA GPU"
+
+            except ImportError:
+                gpu_info["error"] = "pynvml未安装"
+            except Exception as e:
+                gpu_info["error"] = f"检测NVIDIA GPU失败: {str(e)}"
+
+        except Exception as e:
+            gpu_info["error"] = f"GPU检测失败: {str(e)}"
+
+        return gpu_info
 
     def __del__(self):
         """
