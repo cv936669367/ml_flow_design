@@ -141,7 +141,6 @@ const shouldShowStatusPanel = computed(() => {
 const shouldShowTable = computed(() => {
     const executionData = (node as any).executionData;
     if (!executionData || !executionData.output) {
-        console.log('shouldShowTable: no executionData or output', { executionData, nodeId: node.id });
         return false;
     }
 
