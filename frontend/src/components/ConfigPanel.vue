@@ -33,8 +33,9 @@
         <div class="config-section" v-if="nodeParameters.length > 0">
           <h4>参数配置</h4>
           <el-form :model="nodeConfig.config" label-width="100px" size="small">
-            <template v-for="param in nodeParameters" :key="param.name">
-              <el-form-item v-if="param.show != false" :label="param.label" :required="param.required">
+            <template v-for="param in nodeParameters">
+              <el-form-item :key="param.name" v-if="param.show != false" :label="param.label"
+                :required="param.required">
                 <div style="width:100%">
                   <!-- 字符串输入 -->
                   <el-input v-if="param.type === 'string'" v-model="nodeConfig.config[param.name]"
@@ -256,7 +257,7 @@ import { useFlowStore } from "@/stores/flowStore";
 import { getNodeDefinition } from "@/utils/nodeTypes";
 import { uploadFileToMinio, delFileFromMinio } from "@/api/uploadApi";
 import { nodeUtilsApi } from "@/api/nodeUtilsApi";
-import ExcelSelectColRow from "@/components/excel/ExcelSelectColRow.vue";
+import ExcelSelectColRow from "@/components/formItem/ExcelSelectColRow.vue";
 
 const props = defineProps({
   selectedNode: {

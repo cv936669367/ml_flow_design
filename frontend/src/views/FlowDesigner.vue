@@ -191,7 +191,7 @@
     <div class="main-content">
       <!-- 左侧节点面板 -->
       <div class="left-panel" :class="{ show: showLeftPanel, disabled: flowStore.isExecuting }" v-show="showLeftPanel">
-        <NodePanel :disabled="flowStore.isExecuting" />
+        <NodeMenu :disabled="flowStore.isExecuting" />
       </div>
 
       <!-- 中央画布 -->
@@ -248,7 +248,7 @@
           <template #default="{ row }">
             <el-tag :type="row.status === 'active' ? 'success' : 'info'">{{
               row.status
-              }}</el-tag>
+            }}</el-tag>
           </template>
         </el-table-column>
         <el-table-column prop="created_at" label="创建时间" width="180" />
@@ -288,7 +288,7 @@ import {
 } from "@element-plus/icons-vue";
 import { useFlowStore } from "@/stores/flowStore";
 import { flowApi } from "@/api";
-import NodePanel from "@/components/NodePanel.vue";
+import NodeMenu from "@/components/NodeMenu.vue";
 import FlowCanvasRelation from "@/components/FlowCanvasRelation.vue";
 import ConfigPanel from "@/components/ConfigPanel.vue";
 

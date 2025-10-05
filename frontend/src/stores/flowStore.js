@@ -626,6 +626,7 @@ export const useFlowStore = defineStore("flow", () => {
                 error: null,
               };
             }
+            delete node.executionData;
             return node;
           });
         } else {
@@ -657,6 +658,7 @@ export const useFlowStore = defineStore("flow", () => {
           });
           console.log('订阅消息已发送，房间: instance:' + currentInstanceId.value);
         }
+        currentExecutionId.value = null;
         return true;
       } else {
         console.error("API returned error:", result.error);
@@ -824,7 +826,7 @@ export const useFlowStore = defineStore("flow", () => {
           timestamp: data.timestamp
         };
       }
-      
+
       // 更新内存状态
       if (data.memory) {
         memoryStatus.value = {
@@ -834,7 +836,7 @@ export const useFlowStore = defineStore("flow", () => {
           error: data.memory.error || null
         };
       }
-      
+
       // 更新GPU状态
       if (data.gpu) {
         gpuStatus.value = {

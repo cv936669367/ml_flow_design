@@ -4,7 +4,7 @@
       :on-line-click="handleLineClick" :on-canvas-click="handleCanvasClick" @drop="handleDrop"
       @dragover="handleDragOver" :on-node-drag-end="onNodeDragEnd">
       <template #node="{ node }">
-        <VipDemo4AIModel :node="node" :dataTypeColorMap="dataTypeColorMap" :disabled="props.disabled"
+        <NodeCard :node="node" :dataTypeColorMap="dataTypeColorMap" :disabled="props.disabled"
           @port-mousedown="handlePortMouseDown" @execute-node="handleNodeSlotEvent" />
       </template>
       <template #graph-plug>
@@ -34,7 +34,7 @@ import {
 
 import { useFlowStore } from "@/stores/flowStore";
 import { getNodeDefinition } from "@/utils/nodeTypes";
-import VipDemo4AIModel from "./VipDemo4AIModel.vue";
+import NodeCard from "./NodeCard.vue";
 
 // 接收props
 const props = defineProps({
@@ -144,7 +144,7 @@ const convertNodesToRGFormat = () => {
   return flowStore.nodes.map((node) => {
     const nodeDefinition = getNodeDefinition(node.data.type);
 
-    // 转换输入输出格式以匹配VipDemo4AIModel，使用数字类型
+    // 转换输入输出格式以匹配NodeCard，使用数字类型
     const inputs = (nodeDefinition?.inputs || []).map((input) => ({
       name: input.name,
       type: dataTypeToNumber[input.type] || dataTypeToNumber.default,
