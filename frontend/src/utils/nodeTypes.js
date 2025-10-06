@@ -1,7 +1,7 @@
 /*
  * @Author: H_x
  * @Date: 2025-09-03 13:14:44
- * @LastEditTime: 2025-10-03 23:27:06
+ * @LastEditTime: 2025-10-06 21:41:29
  * @LastEditors: H_x
  * @Description: 
  * @FilePath: /ai_flow_design/frontend/src/utils/nodeTypes.js
@@ -1337,6 +1337,24 @@ export const VISUALIZATION_NODES = [
         max: 20,
         description: "散点的大小"
       }
+    },
+  },
+  {
+    type: "loss_curve",
+    label: "损失曲线图",
+    icon: "DataLine",
+    category: NODE_CATEGORIES.VISUALIZATION,
+    color: "#eb2f96",
+    description: "展示模型训练过程中的损失变化曲线",
+    inputs: [{ name: "data", label: "训练数据", type: "dataframe" }],
+    outputs: [],
+    config: {
+      title: {
+        type: "string",
+        label: "图表标题",
+        default: "训练损失曲线",
+        description: "损失曲线图的标题"
+      },
     },
   },
   {

@@ -206,7 +206,7 @@ export const SVG_ICON_LIBRARY = {
         <rect x="17" y="13" width="2" height="6" fill="#f5222d"/>
         <path d="M5 10l2-2 5 1 2-3 2 1 2-1" stroke="currentColor" stroke-width="2" fill="none"/>
       </svg>
-    `
+    `,
   },
 
   // ==================== 机器学习模型节点图标 ====================
@@ -751,6 +751,21 @@ export const SVG_ICON_LIBRARY = {
         <circle cx="16" cy="12" r="1.2" fill="#1890ff" opacity="0.7"/>
         
       </svg>
+    `,
+    loss_curve: `
+      <svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <!-- 图表框架 -->
+        <rect x="3" y="3" width="18" height="18" rx="2" stroke="currentColor" stroke-width="2" fill="none"/>
+        
+        <!-- 坐标轴 -->
+        <line x1="5" y1="19" x2="19" y2="19" stroke="currentColor" stroke-width="1" opacity="0.6"/>
+        <line x1="5" y1="19" x2="5" y2="5" stroke="currentColor" stroke-width="1" opacity="0.6"/>
+        
+        <!-- 损失曲线（简洁的下降趋势） -->
+        <path d="M6 8 Q9 15 12 16 Q15 16.5 18 17" stroke="#1890ff" stroke-width="2" fill="none"/>
+
+        <text x="10.5" y="8.5" font-size="3.5" fill="currentColor">LOSS</text>
+      </svg>
     `
   },
 
@@ -1021,6 +1036,7 @@ export const NODE_TYPE_TO_SVG_ICON = {
   "factor_distribution": SVG_ICON_LIBRARY.VISUALIZATION.factor_distribution,
   "prediction_line_comparison": SVG_ICON_LIBRARY.VISUALIZATION.prediction_line_comparison,
   "prediction_scatter_cross": SVG_ICON_LIBRARY.VISUALIZATION.prediction_scatter_cross,
+  "loss_curve": SVG_ICON_LIBRARY.VISUALIZATION.loss_curve,
   // 预测
   "predict_data": SVG_ICON_LIBRARY.PREDICTION.predict_data,
 

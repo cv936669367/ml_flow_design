@@ -131,6 +131,8 @@ class VisualizationExecutor(BaseNodeExecutor):
                 return self._create_prediction_line_comparison(prepared_input)
             elif self.node_type == "prediction_scatter_cross":
                 return self._create_prediction_scatter_cross(prepared_input)
+            elif self.node_type == "loss_curve":
+                return self._create_loss_curve(prepared_input)
             else:
                 return False, f"不支持的可视化类型: {self.node_type}", {}
 
@@ -2221,5 +2223,89 @@ class VisualizationExecutor(BaseNodeExecutor):
 
         except Exception as e:
             error_msg = f"预测散点交叉图数据创建失败: {str(e)}"
+            self.log(error_msg, "error")
+            return False, error_msg, {}
+
+    def _create_loss_curve(
+        self, input_data: Dict[str, Any]
+    ) -> Tuple[bool, str, Dict[str, Any]]:
+        """
+        创建损失曲线图
+        """
+        try:
+            # 获取输入数据
+            df = input_data.get("data")
+            if df is None:
+                return False, "缺少损失曲线数据", {}
+
+            if not isinstance(df, pd.DataFrame):
+                return False, "损失曲线数据必须是DataFrame", {}
+
+            # 验证数据格式
+            if len(df.columns) < 2:
+                return False, "损失曲线数据必须至少包含两列（epoch和loss）", {}
+
+            # 获取列名
+            epoch_column = df.columns[0]  # 第一列作为epoch
+            loss_column = df.columns[1]  # 第二列作为loss
+
+            # 验证数据类型
+            if not pd.api.types.is_numeric_dtype(df[epoch_column]):
+                return False, f"epoch列 '{epoch_column}' 必须是数值类型", {}
+
+            if not pd.api.types.is_numeric_dtype(df[loss_column]):
+                return False, f"loss列 '{loss_column}' 必须是数值类型", {}
+
+            # 获取配置参数
+            title = self.get_config_value("title", "训练损失曲线")
+
+            self.log(f"创建损失曲线图: {epoch_column} vs {loss_column}")
+
+            # 准备图表数据
+            chart_data = {
+                "epochs": df[epoch_column].tolist(),
+                "losses": df[loss_column].tolist(),
+                "epoch_column": epoch_column,
+                "loss_column": loss_column,
+                "title": title,
+                "total_epochs": len(df),
+                "min_loss": float(df[loss_column].min()),
+                "max_loss": float(df[loss_column].max()),
+                "final_loss": float(df[loss_column].iloc[-1]) if len(df) > 0 else None,
+            }
+
+            # 准备输出数据
+            output_data = {
+                "chart_type": "loss_curve",
+                "chart_data": chart_data,
+                "view_info": {
+                    "type": "loss_curve",
+                    "title": title,
+                    "epoch_column": epoch_column,
+                    "loss_column": loss_column,
+                    "total_epochs": len(df),
+                    "min_loss": float(df[loss_column].min()),
+                    "max_loss": float(df[loss_column].max()),
+                    "final_loss": (
+                        float(df[loss_column].iloc[-1]) if len(df) > 0 else None
+                    ),
+                    "create_time": datetime.now().isoformat(),
+                },
+            }
+
+            # 确保所有数据都可以JSON序列化
+            output_data = ensure_json_serializable(output_data)
+
+            # 保存输出数据
+            saved_output = self.save_outputs(output_data)
+
+            return (
+                True,
+                f"损失曲线图数据创建成功: {len(df)}个epoch",
+                saved_output,
+            )
+
+        except Exception as e:
+            error_msg = f"损失曲线图数据创建失败: {str(e)}"
             self.log(error_msg, "error")
             return False, error_msg, {}

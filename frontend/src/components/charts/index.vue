@@ -29,8 +29,11 @@
     <!-- 预测散点交叉图视图 -->
     <PredictionScatterCrossView v-if="shouldShowPredictionScatterCross" :execution-data="executionData" />
 
+    <!-- 损失曲线图视图 -->
+    <LossCurveView v-if="shouldShowLossCurve" :execution-data="executionData" />
+
     <!-- 暂无数据提示 -->
-    <div v-if="!shouldShowTable && !shouldShowHeatmap && !shouldShowFeatureImportance && !shouldShowFactorTrendLine && !shouldShowFactorDistribution && !shouldShowPredictionLineComparison && !shouldShowPredictionScatterCross" class="no-data">
+    <div v-if="!shouldShowTable && !shouldShowHeatmap && !shouldShowFeatureImportance && !shouldShowFactorTrendLine && !shouldShowFactorDistribution && !shouldShowPredictionLineComparison && !shouldShowPredictionScatterCross && !shouldShowLossCurve" class="no-data">
       <p>暂无可视化数据</p>
     </div>
   </div>
@@ -45,6 +48,7 @@ import FactorTrendLineView from './FactorTrendLineView.vue'
 import FactorDistributionView from './FactorDistributionView.vue'
 import PredictionLineComparisonView from './PredictionLineComparisonView.vue'
 import PredictionScatterCrossView from './PredictionScatterCrossView.vue'
+import LossCurveView from './LossCurveView.vue'
 
 const props = defineProps({
   executionData: {
@@ -103,6 +107,15 @@ const shouldShowPredictionScatterCross = computed(() => {
   return props.executionData &&
     props.executionData.chart_type === 'prediction_scatter_cross' &&
     props.executionData.chart_data
+})
+
+// 判断是否显示损失曲线图
+const shouldShowLossCurve = computed(() => {
+  return props.executionData &&
+    props.executionData.chart_type === 'loss_curve' &&
+    props.executionData.chart_data &&
+    props.executionData.chart_data.epochs &&
+    props.executionData.chart_data.losses
 })
 </script>
 

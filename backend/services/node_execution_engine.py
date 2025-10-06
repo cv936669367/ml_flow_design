@@ -84,6 +84,7 @@ class NodeExecutionEngine:
             "relationship_heatmap": VisualizationExecutor,  # 关系热力图
             "prediction_line_comparison": VisualizationExecutor,  # 预测折线对比图
             "prediction_scatter_cross": VisualizationExecutor,  # 预测散点交叉图
+            "loss_curve": VisualizationExecutor,  # 损失曲线图
             # 预测类型
             "predict_data": PredictionExecutor,
             "field_transform": PredictionExecutor,
