@@ -753,6 +753,8 @@ export const useFlowStore = defineStore("flow", () => {
         "execution_id": data.execution_id,
         "timestamp": data.timestamp,
         "status": data.status,
+        "message": data.message,
+        "error": data.error,
         "start_time": data.start_time,
         "end_time": data.end_time,
         "duration": data.duration,

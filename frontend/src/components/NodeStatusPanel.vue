@@ -1,5 +1,6 @@
 <template>
-  <div class="node-status-panel" v-if="node && (flowStore.currentExecutionId || hasExecutionData)">
+  <div class="node-status-panel" v-if="node && (flowStore.currentExecutionId || hasExecutionData)" @wheel.stop
+    @scroll.stop>
     <!-- 状态头部 -->
     <div class="status-header" @click="toggleExpanded">
       <div class="status-info">
@@ -91,7 +92,7 @@
         <div class="params-container">
           <div v-for="output in node.data?.outputs || []" :key="output.name" class="param-item">
             <div class="param-header">
-              <span class="param-name">{{ output.label || output.name }}</span>
+              <span class="param-name">{{ output.name || output.label }}</span>
               <el-tag size="small" class="param-type">{{ output.type }}</el-tag>
             </div>
             <div class="param-value">
@@ -121,18 +122,16 @@
       <div class="info-section">
         <h4>执行日志</h4>
         <div class="logs-container">
-          <template v-if="node.data?.logs && node.data.logs.length > 0">
-            <div v-for="(log, index) in node.data.logs" :key="index" class="log-item"
-              :class="`log-${log.level || 'info'}`">
-              <span class="log-time">{{ formatTime(log.timestamp) }}</span>
-              <span class="log-level">[{{ (log.level || "INFO").toUpperCase() }}]</span>
-              <span class="log-message">{{ log.message }}</span>
+          <template v-if="node.executionData?.message">
+            <div class="log-item log-success">
+              <span class="log-level">[SUCCESS]</span>
+              <span class="log-message">{{ node.executionData.message }}</span>
             </div>
           </template>
-          <template v-else-if="node.data?.error">
+          <template v-else-if="node.executionData?.error">
             <div class="log-item log-error">
               <span class="log-level">[ERROR]</span>
-              <span class="log-message">{{ node.data.error }}</span>
+              <span class="log-message">{{ node.executionData.error }}</span>
             </div>
           </template>
           <div v-else class="no-logs">暂无执行日志</div>

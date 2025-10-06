@@ -401,7 +401,6 @@ class MachineLearningExecutor(BaseNodeExecutor):
             X, _, error_msg = self._validate_and_clean_data(X)
             if error_msg:
                 return False, error_msg, {}
-
             # 创建PCA模型
             pca = PCA(n_components=n_components)
 

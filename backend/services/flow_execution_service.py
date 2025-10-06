@@ -821,6 +821,7 @@ class FlowExecutionService:
 
                     node_success_data = {
                         "status": "success",
+                        "message": message,
                         "start_time": node_execution.start_time.isoformat(),
                         "end_time": node_execution.end_time.isoformat(),
                         "duration": duration_formatted,
