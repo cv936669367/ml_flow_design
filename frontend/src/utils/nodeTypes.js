@@ -1,7 +1,7 @@
 /*
  * @Author: H_x
  * @Date: 2025-09-03 13:14:44
- * @LastEditTime: 2025-10-06 21:41:29
+ * @LastEditTime: 2025-10-06 23:19:07
  * @LastEditors: H_x
  * @Description: 
  * @FilePath: /ai_flow_design/frontend/src/utils/nodeTypes.js
@@ -429,6 +429,8 @@ export const DATA_PROCESS_NODES = [
         min: 0.1,
         max: 0.9,
       },
+      shuffle: { type: "boolean", label: "洗牌", default: true, description: "是否在分割前洗牌数据" },
+      stratify: { type: "boolean", label: "分层采样", default: false, description: "是否根据目标变量分层采样" },
       random_state: { type: "number", label: "随机种子", default: 42 },
     },
   },

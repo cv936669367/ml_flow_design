@@ -553,22 +553,11 @@ class DataProcessingExecutor(BaseNodeExecutor):
             # 获取配置参数
             test_size = float(self.get_config_value("test_size", 0.2))
             random_state = self.get_config_value("random_state", 42)
-            stratify_column = self.get_config_value("stratify_column", "")
+            shuffle = self.get_config_value("shuffle", True)
+            stratify = self.get_config_value("stratify", False)
 
             self.log(f"开始训练测试集分割，测试集比例: {test_size}")
             self.log(f"X形状: {X.shape}, y形状: {y.shape}")
-
-            # 准备分层参数
-            stratify = None
-            if stratify_column:
-                if stratify_column in y.columns:
-                    stratify = y[stratify_column]
-                elif stratify_column in X.columns:
-                    stratify = X[stratify_column]
-                else:
-                    self.log(
-                        f"警告: 分层列 '{stratify_column}' 不存在于X或y中，将忽略分层"
-                    )
 
             # 执行训练测试集分割
             X_train, X_test, y_train, y_test = train_test_split(
@@ -576,14 +565,8 @@ class DataProcessingExecutor(BaseNodeExecutor):
                 y,
                 test_size=test_size,
                 random_state=int(random_state) if random_state else None,
-                stratify=stratify,
-            )
-            print(
-                type(X_train),
-                type(X_test),
-                type(y_train),
-                type(y_test),
-                "typetypetypetypetypetypetype",
+                shuffle=shuffle,
+                stratify=y if stratify else None,
             )
             # 重置索引
             X_train = X_train.reset_index(drop=True)
@@ -598,13 +581,6 @@ class DataProcessingExecutor(BaseNodeExecutor):
                 f"y_train({y_train.shape[0]}×{y_train.shape[1]}), "
                 f"y_test({y_test.shape[0]}×{y_test.shape[1]})"
             )
-            print(
-                X_train.dtypes,
-                X_test.dtypes,
-                y_train.dtypes,
-                y_test.dtypes,
-                "asdasdasdasdasdasdasasdasdasd",
-            )
 
             # 准备输出数据
             output_data = {
@@ -615,7 +591,8 @@ class DataProcessingExecutor(BaseNodeExecutor):
                 "split_info": {
                     "test_size": test_size,
                     "random_state": random_state,
-                    "stratify_column": stratify_column,
+                    "shuffle": shuffle,
+                    "stratify": stratify,
                     "X_train_shape": list(X_train.shape),
                     "X_test_shape": list(X_test.shape),
                     "y_train_shape": list(y_train.shape),
