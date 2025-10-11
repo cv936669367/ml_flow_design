@@ -236,20 +236,3 @@ def get_minio_config():
         "formal_bucket": Config.MINIO_FORMAL_BUCKET,
         "region": Config.MINIO_REGION,
     }
-
-
-# 创建目录函数
-def create_directories():
-    """
-    创建必要的目录
-    """
-    directories = [
-        Config.UPLOAD_FOLDER,
-        Config.DATA_FOLDER,
-        Config.FLOWS_FOLDER,
-        Config.MODELS_FOLDER,
-        Config.VISUALIZATIONS_FOLDER,
-    ]
-
-    for directory in directories:
-        os.makedirs(directory, exist_ok=True)

@@ -504,6 +504,38 @@ class WebSocketManager:
         except Exception as e:
             logger.error(f"广播流程状态更新失败: {str(e)}")
 
+    def broadcast_instance_update(
+        self,
+        instance_id: str = None,
+        instance_data: Dict[str, Any] = None,
+    ):
+        """
+        广播实例更新
+
+        Args:
+            instance_id: 实例ID（必需，用于广播到实例房间）
+            instance_data: 实例数据
+        """
+        try:
+            # 添加时间戳
+            message = {
+                "timestamp": self._get_current_time(),
+                **instance_data,
+            }
+
+            # 只向实例房间广播，确保打开同一实例的所有客户端都能同步状态
+            if instance_id:
+                instance_room = f"instance:{instance_id}"
+                self.socketio.emit("instance_update", message, room=instance_room)
+                logger.info(
+                    f"广播实例更新: {instance_id} -> {instance_data.get('status')}, room: {instance_room}"
+                )
+            else:
+                logger.warning(f"缺少instance_id，无法广播实例更新: {instance_id}")
+
+        except Exception as e:
+            logger.error(f"广播实例更新失败: {str(e)}")
+
     def broadcast_node_status_update(
         self,
         node_id: str,

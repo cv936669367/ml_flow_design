@@ -69,6 +69,11 @@ class WebSocketClient {
       this.emit('system_status_update', data);
     });
 
+    this.socket.on('instance_update', (data) => {
+      console.log('WebSocket客户端收到instance_update:', data);
+      this.emit('instance_update', data);
+    });
+
     this.socket.on('subscribed', (data) => {
       this.emit('subscribed', data);
     });

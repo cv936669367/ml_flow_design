@@ -496,6 +496,9 @@ export const useFlowStore = defineStore("flow", () => {
   const wsConnected = ref(false);
   const currentExecutionId = ref(null);
 
+  // 画布刷新回调
+  const canvasRefreshCallback = ref(null);
+
   // 系统状态
   const systemStatus = ref({
     threadUsage: 0,
@@ -693,6 +696,42 @@ export const useFlowStore = defineStore("flow", () => {
     executionResults.value = null;
   };
 
+  // 设置画布刷新回调
+  const setCanvasRefreshCallback = (callback) => {
+    canvasRefreshCallback.value = callback;
+  };
+
+  // 调用画布刷新回调
+  const triggerCanvasRefresh = () => {
+    if (canvasRefreshCallback.value && typeof canvasRefreshCallback.value === 'function') {
+      console.log('触发画布刷新回调');
+      canvasRefreshCallback.value();
+    }
+  };
+
+  // 刷新画布数据
+  const refreshCanvas = async () => {
+    if (!currentInstanceId.value) {
+      ElMessage.warning("没有当前流程实例可以刷新");
+      return false;
+    }
+
+    try {
+      console.log('手动刷新画布数据');
+      const success = await loadFlowInstance(currentInstanceId.value);
+      if (success) {
+        ElMessage.success("画布数据已刷新");
+        // 触发画布刷新
+        triggerCanvasRefresh();
+      }
+      return success;
+    } catch (error) {
+      console.error('刷新画布失败:', error);
+      ElMessage.error("画布数据刷新失败");
+      return false;
+    }
+  };
+
 
   // 获取节点默认配置
   const getDefaultConfig = (nodeDefinition) => {
@@ -738,11 +777,90 @@ export const useFlowStore = defineStore("flow", () => {
       if (wsClient.socket) {
         wsClient.socket.emit('subscribe_system_status');
       }
+
+      // 重连后重新订阅当前流程实例并刷新画布
+      if (currentInstanceId.value) {
+        console.log('重连后重新订阅流程实例:', currentInstanceId.value);
+        wsClient.send({
+          type: 'subscribe_flow',
+          payload: {
+            instance_id: currentInstanceId.value
+          }
+        });
+
+        // 重新加载流程实例数据以刷新画布
+        console.log('重连后刷新画布数据');
+        loadFlowInstance(currentInstanceId.value).then(() => {
+          ElMessage.success("连接已恢复，画布数据已刷新");
+          // 触发画布刷新
+          triggerCanvasRefresh();
+        }).catch((error) => {
+          console.error('重连后刷新画布失败:', error);
+          ElMessage.warning("连接已恢复，但画布数据刷新失败");
+        });
+      }
     });
 
     wsClient.on("disconnect", () => {
       wsConnected.value = false;
       console.log("Socket.IO连接断开");
+      ElMessage.warning("WebSocket连接断开，正在尝试重连...");
+    });
+    wsClient.on("instance_update", (data) => {
+      console.log("收到流程实例更新:", data);
+
+      // 检查是否是当前实例的更新
+      if (data.id && currentInstanceId.value && data.id !== currentInstanceId.value) {
+        console.log("忽略其他实例的更新:", data.id);
+        return;
+      }
+
+      // 更新流程数据
+      if (data.flow_data) {
+        console.log("更新流程数据:", data.flow_data);
+
+        // 更新节点数据
+        if (data.flow_data.nodes && Array.isArray(data.flow_data.nodes)) {
+          nodes.value = data.flow_data.nodes.map((node) => {
+            // 确保节点数据格式正确
+            if (!node.data) {
+              node.data = {
+                type: node.type || "default",
+                category: node.category || "default",
+                config: node.config || {},
+                inputs: node.inputs || [],
+                outputs: node.outputs || [],
+                status: "pending",
+                result: null,
+                error: null,
+              };
+            }
+            // 清除执行数据
+            delete node.executionData;
+            return node;
+          });
+          console.log("节点数据已更新:", nodes.value.length, "个节点");
+        }
+
+        // 更新边数据
+        if (data.flow_data.edges && Array.isArray(data.flow_data.edges)) {
+          edges.value = data.flow_data.edges;
+          console.log("边数据已更新:", edges.value.length, "条边");
+        }
+
+        // 清除选中状态
+        clearSelection();
+        
+        // 触发画布刷新
+        triggerCanvasRefresh();
+        
+        ElMessage.success("流程数据已同步更新");
+      }
+
+      // 处理错误状态
+      if (data.status === "error") {
+        ElMessage.error(`流程执行失败: ${data.error || "未知错误"}`);
+      }
     });
 
     // 监听节点状态更新
@@ -915,6 +1033,7 @@ export const useFlowStore = defineStore("flow", () => {
     validateFlow,
     executeFlow,
     clearFlow,
+    refreshCanvas,
     getNodeInputData,
 
     // 流程实例管理
@@ -926,6 +1045,10 @@ export const useFlowStore = defineStore("flow", () => {
     // WebSocket管理
     initWebSocket,
     disconnectWebSocket,
+
+    // 画布刷新回调管理
+    setCanvasRefreshCallback,
+    triggerCanvasRefresh,
 
     // 参数连接相关方法
     validateParameterConnection,

@@ -280,8 +280,8 @@ const initializeGraph = async () => {
 
 
     const graphInstance = relationGraphRef.value.getInstance();
-    await graphInstance.moveToCenter(); // 根据节点分布找到画面中心并居中
-    await graphInstance.zoomToFit(); // 缩放到合适大小，以让所有节点可以在可见区域展示
+    // await graphInstance.moveToCenter(); // 根据节点分布找到画面中心并居中
+    // await graphInstance.zoomToFit(); // 缩放到合适大小，以让所有节点可以在可见区域展示
   } catch (error) {
     console.error("初始化图布局失败:", error);
   }

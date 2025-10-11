@@ -13,7 +13,7 @@ from flask_cors import CORS
 from flask_socketio import SocketIO
 from flask_migrate import Migrate
 
-from config import get_config, create_directories, get_websocket_config
+from config import get_config, get_websocket_config
 from models import db
 from routes import register_blueprints
 from websocket import init_websocket
@@ -25,10 +25,10 @@ logging.basicConfig(
 )
 
 # 设置SQLAlchemy日志级别为WARNING，减少SQL查询日志
-logging.getLogger('sqlalchemy.engine').setLevel(logging.WARNING)
-logging.getLogger('sqlalchemy.dialects').setLevel(logging.WARNING)
-logging.getLogger('sqlalchemy.pool').setLevel(logging.WARNING)
-logging.getLogger('sqlalchemy.orm').setLevel(logging.WARNING)
+logging.getLogger("sqlalchemy.engine").setLevel(logging.WARNING)
+logging.getLogger("sqlalchemy.dialects").setLevel(logging.WARNING)
+logging.getLogger("sqlalchemy.pool").setLevel(logging.WARNING)
+logging.getLogger("sqlalchemy.orm").setLevel(logging.WARNING)
 
 logger = logging.getLogger(__name__)
 
@@ -52,9 +52,6 @@ def create_app(config_name=None):
 
     # 初始化配置
     config.init_app(app)
-
-    # 创建必要目录
-    create_directories()
 
     # 初始化数据库
     db.init_app(app)

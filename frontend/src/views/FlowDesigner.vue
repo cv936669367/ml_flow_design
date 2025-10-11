@@ -862,6 +862,14 @@ const handleClearFlow = () => {
 onMounted(() => {
   // 初始化WebSocket连接
   flowStore.initWebSocket();
+  
+  // 注册画布刷新回调
+  flowStore.setCanvasRefreshCallback(() => {
+    if (flowCanvasRef.value && flowCanvasRef.value.refreshGraph) {
+      console.log('执行画布刷新回调',flowCanvasRef.value);
+      flowCanvasRef.value.refreshGraph();
+    }
+  });
 });
 
 // 组件卸载时清理

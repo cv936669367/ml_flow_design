@@ -12,6 +12,7 @@ from typing import Dict, Any
 from services.flow_instance_service import FlowInstanceService
 from utils.response import success_response, error_response
 from utils.auth import require_auth  # 假设有认证装饰器
+from websocket.events import get_websocket_manager
 
 logger = logging.getLogger(__name__)
 
@@ -25,6 +26,23 @@ flow_instance_service = FlowInstanceService()
 
 
 # ==================== 请求参数验证Schema ====================
+
+websocket_manager = None
+
+
+def _get_websocket_manager():
+    """
+    获取WebSocket管理器实例，延迟初始化以避免循环依赖
+    """
+    global websocket_manager
+    if websocket_manager is None:
+        try:
+            websocket_manager = get_websocket_manager()
+        except RuntimeError:
+            # WebSocket管理器未初始化时的处理
+            logger.warning("WebSocket管理器未初始化，将跳过WebSocket广播")
+            return None
+    return websocket_manager
 
 
 class CreateFlowInstanceSchema(Schema):
@@ -215,6 +233,15 @@ def update_flow_instance(instance_id: str):
 
         logger.info(f"更新流程实例成功: {instance_id}")
 
+        # WebSocket广播：节点初始化状态
+        websocket_manager = _get_websocket_manager()
+        logger.info(f"WebSocket管理器状态: {websocket_manager is not None}")
+        if websocket_manager:
+            logger.info(f"广播节点初始化状态: instance_id={instance_id}")
+            websocket_manager.broadcast_instance_update(instance_id, instance.to_dict())
+        else:
+            logger.error("WebSocket管理器未初始化，无法广播实例状态")
+
         return success_response(data=instance.to_dict(), message="流程实例更新成功")
 
     except ValidationError as e:
@@ -289,6 +316,14 @@ def update_flow_data(instance_id: str):
         # 获取更新后的实例
         instance = flow_instance_service.get_instance(instance_id)
 
+        # WebSocket广播：节点初始化状态
+        websocket_manager = _get_websocket_manager()
+        logger.info(f"WebSocket管理器状态: {websocket_manager is not None}")
+        if websocket_manager:
+            logger.info(f"广播节点初始化状态: instance_id={instance_id}")
+            websocket_manager.broadcast_instance_update(instance_id, instance.to_dict())
+        else:
+            logger.error("WebSocket管理器未初始化，无法广播实例状态")
         logger.info(f"更新流程数据成功: {instance_id}")
 
         return success_response(data=instance.to_dict(), message="流程数据更新成功")
