@@ -19,6 +19,9 @@ import json
 import logging
 from typing import Dict, Any, Tuple, List
 from datetime import datetime
+from sklearn.metrics import roc_curve, auc
+from sklearn.preprocessing import label_binarize
+from sklearn.multiclass import OneVsRestClassifier
 
 from .base_executor import BaseNodeExecutor
 
@@ -133,6 +136,8 @@ class VisualizationExecutor(BaseNodeExecutor):
                 return self._create_prediction_scatter_cross(prepared_input)
             elif self.node_type == "loss_curve":
                 return self._create_loss_curve(prepared_input)
+            elif self.node_type == "roc_curve":
+                return self._create_roc_curve(prepared_input)
             else:
                 return False, f"不支持的可视化类型: {self.node_type}", {}
 
@@ -2307,5 +2312,289 @@ class VisualizationExecutor(BaseNodeExecutor):
 
         except Exception as e:
             error_msg = f"损失曲线图数据创建失败: {str(e)}"
+            self.log(error_msg, "error")
+            return False, error_msg, {}
+
+    def _create_roc_curve(
+        self, input_data: Dict[str, Any]
+    ) -> Tuple[bool, str, Dict[str, Any]]:
+        """
+        创建ROC曲线图，自动适配二分类和多分类
+        """
+        try:
+            # 获取输入数据
+            y_true_df = input_data.get("y_true")
+            y_pred_df = input_data.get("y_pred")
+
+            if y_true_df is None or y_pred_df is None:
+                return False, "缺少必要的输入数据: y_true 和 y_pred", {}
+
+            # 获取配置参数
+            title = self.get_config_value("title", "ROC曲线")
+            show_auc = self.get_config_value("show_auc", True)
+            show_diagonal = self.get_config_value("show_diagonal", True)
+            line_width = self.get_config_value("line_width", 2)
+
+            # 转换为numpy数组
+            if isinstance(y_true_df, pd.DataFrame):
+                y_true = y_true_df.iloc[:, 0].values
+            else:
+                y_true = np.array(y_true_df)
+
+            if isinstance(y_pred_df, pd.DataFrame):
+                y_pred = y_pred_df.values
+            else:
+                y_pred = np.array(y_pred_df)
+
+            # 确保y_pred是二维数组
+            if y_pred.ndim == 1:
+                y_pred = y_pred.reshape(-1, 1)
+
+            # 获取唯一类别
+            classes = np.unique(y_true)
+            n_classes = len(classes)
+
+            # 创建图表数据
+            chart_data = []
+
+            if n_classes == 2:
+                # 二分类情况
+                # 如果y_pred只有一列，假设是正类的概率
+                if y_pred.shape[1] == 1:
+                    y_score = y_pred[:, 0]
+                else:
+                    # 如果有两列，取第二列作为正类概率
+                    y_score = y_pred[:, 1] if y_pred.shape[1] > 1 else y_pred[:, 0]
+
+                # 计算ROC曲线
+                fpr, tpr, _ = roc_curve(y_true, y_score)
+                roc_auc = auc(fpr, tpr)
+
+                # 添加到图表数据
+                chart_data.append(
+                    {
+                        "name": (
+                            f"ROC曲线 (AUC = {roc_auc:.3f})" if show_auc else "ROC曲线"
+                        ),
+                        "x": fpr.tolist(),
+                        "y": tpr.tolist(),
+                        "type": "scatter",
+                        "mode": "lines",
+                        "line": {"width": line_width, "color": "#1f77b4"},
+                        "auc": float(roc_auc),
+                    }
+                )
+
+            else:
+                # 多分类情况
+                # 二值化标签
+                y_true_bin = label_binarize(y_true, classes=classes)
+
+                # 如果y_pred的列数与类别数不匹配，尝试调整
+                if y_pred.shape[1] != n_classes:
+                    if y_pred.shape[1] == 1:
+                        # 如果只有一列，检查是否为类别标签
+                        pred_values = y_pred[:, 0]
+                        unique_pred_values = np.unique(pred_values)
+
+                        # 如果预测值都是整数且在类别范围内，可能是类别标签
+                        if np.all(np.equal(np.mod(pred_values, 1), 0)) and np.all(
+                            np.isin(unique_pred_values, classes)
+                        ):
+                            # 将类别标签转换为one-hot编码概率
+                            y_pred_proba = np.zeros((len(pred_values), n_classes))
+                            for i, class_val in enumerate(classes):
+                                y_pred_proba[pred_values == class_val, i] = 1.0
+                            y_pred = y_pred_proba
+                        else:
+                            # 如果不是类别标签，返回更详细的错误信息
+                            return (
+                                False,
+                                f"多分类ROC曲线需要每个类别的预测概率。当前输入只有1列，且不是有效的类别标签。"
+                                f"请提供{n_classes}列的预测概率，或确保输入是有效的类别标签（{classes}）",
+                                {},
+                            )
+                    else:
+                        # 截取或填充到匹配的列数
+                        if y_pred.shape[1] > n_classes:
+                            y_pred = y_pred[:, :n_classes]
+                        else:
+                            # 如果列数不足，返回错误
+                            return (
+                                False,
+                                f"预测概率列数({y_pred.shape[1]})与类别数({n_classes})不匹配，需要{n_classes}列",
+                                {},
+                            )
+
+                # 计算每个类别的ROC曲线
+                colors = [
+                    "#1f77b4",
+                    "#ff7f0e",
+                    "#2ca02c",
+                    "#d62728",
+                    "#9467bd",
+                    "#8c564b",
+                    "#e377c2",
+                    "#7f7f7f",
+                    "#bcbd22",
+                    "#17becf",
+                ]
+
+                for i in range(n_classes):
+                    fpr, tpr, _ = roc_curve(y_true_bin[:, i], y_pred[:, i])
+                    roc_auc = auc(fpr, tpr)
+
+                    color = colors[i % len(colors)]
+                    class_name = f"类别 {classes[i]}"
+
+                    chart_data.append(
+                        {
+                            "name": (
+                                f"{class_name} (AUC = {roc_auc:.3f})"
+                                if show_auc
+                                else class_name
+                            ),
+                            "x": fpr.tolist(),
+                            "y": tpr.tolist(),
+                            "type": "scatter",
+                            "mode": "lines",
+                            "line": {"width": line_width, "color": color},
+                            "auc": float(roc_auc),
+                            "class": int(classes[i]),
+                        }
+                    )
+
+                # 计算宏平均ROC
+                all_fpr = np.unique(
+                    np.concatenate(
+                        [
+                            roc_curve(y_true_bin[:, i], y_pred[:, i])[0]
+                            for i in range(n_classes)
+                        ]
+                    )
+                )
+                mean_tpr = np.zeros_like(all_fpr)
+
+                for i in range(n_classes):
+                    fpr, tpr, _ = roc_curve(y_true_bin[:, i], y_pred[:, i])
+                    mean_tpr += np.interp(all_fpr, fpr, tpr)
+
+                mean_tpr /= n_classes
+                mean_auc = auc(all_fpr, mean_tpr)
+
+                chart_data.append(
+                    {
+                        "name": (
+                            f"宏平均 (AUC = {mean_auc:.3f})" if show_auc else "宏平均"
+                        ),
+                        "x": all_fpr.tolist(),
+                        "y": mean_tpr.tolist(),
+                        "type": "scatter",
+                        "mode": "lines",
+                        "line": {
+                            "width": line_width + 1,
+                            "color": "#000000",
+                            "dash": "dash",
+                        },
+                        "auc": float(mean_auc),
+                        "is_macro_avg": True,
+                    }
+                )
+
+            # 添加对角线（随机分类器）
+            if show_diagonal:
+                chart_data.append(
+                    {
+                        "name": "随机分类器",
+                        "x": [0, 1],
+                        "y": [0, 1],
+                        "type": "scatter",
+                        "mode": "lines",
+                        "line": {"width": 1, "color": "#999999", "dash": "dot"},
+                        "showlegend": True,
+                    }
+                )
+
+            # 创建前端期望的数据格式
+            chart_data_formatted = {
+                "title": title,
+                "is_multiclass": n_classes > 2,
+                "show_diagonal": show_diagonal
+            }
+
+            if n_classes == 2:
+                # 二分类数据格式
+                binary_data = chart_data[0]  # 第一个是ROC曲线数据
+                chart_data_formatted.update({
+                    "fpr": binary_data["x"],
+                    "tpr": binary_data["y"],
+                    "auc": binary_data["auc"]
+                })
+            else:
+                # 多分类数据格式
+                class_fprs = {}
+                class_tprs = {}
+                class_aucs = {}
+                class_names = []
+                
+                for data in chart_data:
+                    if "class" in data:  # 排除宏平均和对角线
+                        class_name = f"类别 {data['class']}"
+                        class_names.append(class_name)
+                        class_fprs[class_name] = data["x"]
+                        class_tprs[class_name] = data["y"]
+                        class_aucs[class_name] = data["auc"]
+                
+                # 找到宏平均数据
+                macro_avg_data = next((d for d in chart_data if d.get("is_macro_avg")), None)
+                if macro_avg_data:
+                    chart_data_formatted.update({
+                        "fpr": macro_avg_data["x"],
+                        "tpr": macro_avg_data["y"],
+                        "auc": macro_avg_data["auc"]
+                    })
+                
+                chart_data_formatted.update({
+                    "class_names": class_names,
+                    "class_fprs": class_fprs,
+                    "class_tprs": class_tprs,
+                    "class_aucs": class_aucs
+                })
+
+            # 创建输出数据
+            output_data = {
+                "chart_type": "roc_curve",
+                "chart_data": chart_data_formatted,
+                "view_info": {
+                    "type": "roc_curve",
+                    "title": title,
+                    "n_classes": int(n_classes),
+                    "classification_type": "binary" if n_classes == 2 else "multiclass",
+                    "classes": classes.tolist(),
+                    "show_auc": show_auc,
+                    "show_diagonal": show_diagonal,
+                    "line_width": line_width,
+                    "sample_count": len(y_true),
+                    "create_time": datetime.now().isoformat(),
+                },
+            }
+
+            # 确保所有数据都可以JSON序列化
+            output_data = ensure_json_serializable(output_data)
+
+            # 保存输出数据
+            saved_output = self.save_outputs(output_data)
+
+            classification_type = (
+                "二分类" if n_classes == 2 else f"多分类({n_classes}类)"
+            )
+            return (
+                True,
+                f"ROC曲线创建成功: {classification_type}, {len(y_true)}个样本",
+                saved_output,
+            )
+
+        except Exception as e:
+            error_msg = f"ROC曲线创建失败: {str(e)}"
             self.log(error_msg, "error")
             return False, error_msg, {}

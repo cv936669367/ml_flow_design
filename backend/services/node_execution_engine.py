@@ -64,7 +64,6 @@ class NodeExecutionEngine:
             "model_evaluation": ModelEvaluationExecutor,
             "confusion_matrix": ModelEvaluationExecutor,
             "classification_report": ModelEvaluationExecutor,
-            "roc_curve": ModelEvaluationExecutor,
             # 可视化类型
             "bar_chart": VisualizationExecutor,
             "line_chart": VisualizationExecutor,
@@ -85,6 +84,7 @@ class NodeExecutionEngine:
             "prediction_line_comparison": VisualizationExecutor,  # 预测折线对比图
             "prediction_scatter_cross": VisualizationExecutor,  # 预测散点交叉图
             "loss_curve": VisualizationExecutor,  # 损失曲线图
+            "roc_curve": VisualizationExecutor,  # ROC曲线
             # 预测类型
             "predict_data": PredictionExecutor,
             "field_transform": PredictionExecutor,

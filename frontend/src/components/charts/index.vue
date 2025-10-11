@@ -32,8 +32,13 @@
     <!-- 损失曲线图视图 -->
     <LossCurveView v-if="shouldShowLossCurve" :execution-data="executionData" />
 
+    <!-- ROC曲线视图 -->
+    <ROCCurveView v-if="shouldShowROCCurve" :execution-data="executionData" />
+
     <!-- 暂无数据提示 -->
-    <div v-if="!shouldShowTable && !shouldShowHeatmap && !shouldShowFeatureImportance && !shouldShowFactorTrendLine && !shouldShowFactorDistribution && !shouldShowPredictionLineComparison && !shouldShowPredictionScatterCross && !shouldShowLossCurve" class="no-data">
+    <div
+      v-if="!shouldShowTable && !shouldShowHeatmap && !shouldShowFeatureImportance && !shouldShowFactorTrendLine && !shouldShowFactorDistribution && !shouldShowPredictionLineComparison && !shouldShowPredictionScatterCross && !shouldShowLossCurve && !shouldShowROCCurve"
+      class="no-data">
       <p>暂无可视化数据</p>
     </div>
   </div>
@@ -49,6 +54,7 @@ import FactorDistributionView from './FactorDistributionView.vue'
 import PredictionLineComparisonView from './PredictionLineComparisonView.vue'
 import PredictionScatterCrossView from './PredictionScatterCrossView.vue'
 import LossCurveView from './LossCurveView.vue'
+import ROCCurveView from './ROCCurveView.vue'
 
 const props = defineProps({
   executionData: {
@@ -116,6 +122,13 @@ const shouldShowLossCurve = computed(() => {
     props.executionData.chart_data &&
     props.executionData.chart_data.epochs &&
     props.executionData.chart_data.losses
+})
+
+// 判断是否显示ROC曲线
+const shouldShowROCCurve = computed(() => {
+  return props.executionData &&
+    props.executionData.chart_type === 'roc_curve' &&
+    props.executionData.chart_data
 })
 </script>
 

@@ -1,7 +1,7 @@
 /*
  * @Author: H_x
  * @Date: 2025-09-03 13:14:44
- * @LastEditTime: 2025-10-06 23:19:07
+ * @LastEditTime: 2025-10-11 12:31:20
  * @LastEditors: H_x
  * @Description: 
  * @FilePath: /ai_flow_design/frontend/src/utils/nodeTypes.js
@@ -1360,6 +1360,47 @@ export const VISUALIZATION_NODES = [
     },
   },
   {
+    type: "roc_curve",
+    label: "ROC曲线",
+    icon: "TrendCharts",
+    category: NODE_CATEGORIES.VISUALIZATION,
+    color: "#eb2f96",
+    description: "绘制ROC曲线，自动适配二分类和多分类场景",
+    inputs: [
+      { name: "y_true", label: "真实值", type: "dataframe" },
+      { name: "y_pred", label: "预测值", type: "dataframe" }
+    ],
+    outputs: [],
+    config: {
+      title: {
+        type: "string",
+        label: "图表标题",
+        default: "ROC曲线",
+        description: "ROC曲线图的标题"
+      },
+      show_auc: {
+        type: "boolean",
+        label: "显示AUC值",
+        default: true,
+        description: "是否在图例中显示AUC值"
+      },
+      show_diagonal: {
+        type: "boolean",
+        label: "显示对角线",
+        default: true,
+        description: "是否显示随机分类器的对角线"
+      },
+      line_width: {
+        type: "number",
+        label: "线条宽度",
+        default: 2,
+        min: 1,
+        max: 5,
+        description: "ROC曲线的线条宽度"
+      },
+    },
+  },
+  {
     type: "chart_view",
     label: "图表展示",
     icon: "DataAnalysis",
@@ -1385,6 +1426,7 @@ export const VISUALIZATION_NODES = [
       title: { type: "string", label: "图表标题" },
     },
   },
+
 ];
 
 // 预测节点
@@ -1734,35 +1776,6 @@ export const EVALUATION_NODES = [
         min: 0,
         max: 10,
         description: "报告中数值的小数位数"
-      }
-    },
-  },
-  {
-    type: "roc_curve",
-    label: "ROC曲线",
-    icon: "DataLine",
-    category: NODE_CATEGORIES.EVALUATION,
-    color: "#f5222d",
-    description: "绘制ROC曲线并计算AUC值",
-    inputs: [
-      { name: "y_true", label: "真实值", type: "dataframe" },
-      { name: "y_score", label: "预测概率", type: "dataframe" }
-    ],
-    outputs: [
-      { name: "roc_data", label: "ROC数据", type: "dataframe" },
-      { name: "auc_score", label: "AUC分数", type: "number" }
-    ],
-    config: {
-      pos_label: {
-        type: "string",
-        label: "正类标签",
-        description: "二分类中的正类标签，留空则自动推断"
-      },
-      drop_intermediate: {
-        type: "boolean",
-        label: "删除中间点",
-        default: true,
-        description: "是否删除ROC曲线上的中间点以减少数据量"
       }
     },
   },

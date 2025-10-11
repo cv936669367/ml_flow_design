@@ -764,7 +764,37 @@ export const SVG_ICON_LIBRARY = {
         <!-- 损失曲线（简洁的下降趋势） -->
         <path d="M6 8 Q9 15 12 16 Q15 16.5 18 17" stroke="#1890ff" stroke-width="2" fill="none"/>
 
-        <text x="10.5" y="8.5" font-size="3.5" fill="currentColor">LOSS</text>
+        <text x="9.5" y="8.5" font-size="3.5" fill="currentColor">LOSS</text>
+      </svg>
+    `,
+
+    // ROC曲线
+    roc_curve: `
+      <svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <!-- 图表框架 -->
+        <rect x="3" y="3" width="18" height="18" rx="2" stroke="currentColor" stroke-width="2" fill="none"/>
+        
+        <!-- 坐标轴 -->
+        <line x1="5" y1="19" x2="19" y2="19" stroke="currentColor" stroke-width="1" opacity="0.6"/>
+        <line x1="5" y1="19" x2="5" y2="5" stroke="currentColor" stroke-width="1" opacity="0.6"/>
+        
+        <!-- 对角线（随机分类器基准线） -->
+        <line x1="5" y1="19" x2="19" y2="5" stroke="#d9d9d9" stroke-width="1" stroke-dasharray="2,2" opacity="0.8"/>
+        
+        <!-- ROC曲线（向左上角弯曲的良好分类器曲线） -->
+        <path d="M5 19 Q6 14 8 10 Q10 7 13 6 Q16 5 19 5" stroke="#52c41a" stroke-width="1" fill="none"/>
+        
+        <!-- 关键点标记 -->
+        <circle cx="5" cy="19" r="1.2" fill="#52c41a"/>
+        <circle cx="8" cy="10" r="1.2" fill="#52c41a"/>
+        <circle cx="13" cy="6" r="1.2" fill="#52c41a"/>
+        <circle cx="19" cy="5" r="1.2" fill="#52c41a"/>
+        
+        <!-- AUC区域填充（简化表示） -->
+        <path d="M5 19 Q6 14 8 10 Q10 7 13 6 Q16 5 19 5 L19 19 Z" fill="#52c41a" opacity="0.1"/>
+        
+        <!-- ROC标识 -->
+        <text x="12" y="18" font-size="3" fill="currentColor" font-weight="bold">ROC</text>
       </svg>
     `
   },
@@ -1037,6 +1067,7 @@ export const NODE_TYPE_TO_SVG_ICON = {
   "prediction_line_comparison": SVG_ICON_LIBRARY.VISUALIZATION.prediction_line_comparison,
   "prediction_scatter_cross": SVG_ICON_LIBRARY.VISUALIZATION.prediction_scatter_cross,
   "loss_curve": SVG_ICON_LIBRARY.VISUALIZATION.loss_curve,
+  "roc_curve": SVG_ICON_LIBRARY.VISUALIZATION.roc_curve,
   // 预测
   "predict_data": SVG_ICON_LIBRARY.PREDICTION.predict_data,
 
