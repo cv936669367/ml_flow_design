@@ -248,7 +248,7 @@
           <template #default="{ row }">
             <el-tag :type="row.status === 'active' ? 'success' : 'info'">{{
               row.status
-            }}</el-tag>
+              }}</el-tag>
           </template>
         </el-table-column>
         <el-table-column prop="created_at" label="创建时间" width="180" />
@@ -660,6 +660,7 @@ const handleValidateFlow = async () => {
 
 const handleExecuteFlow = async () => {
   try {
+    flowStore.isUpdateInstanceSender = true;
     // 检查是否有当前流程实例
     if (!flowStore.currentInstanceId) {
       ElMessage.warning("请先保存流程实例后再执行流程");
@@ -705,6 +706,7 @@ const handleSaveFlow = async () => {
 };
 
 const confirmSaveFlow = async () => {
+  flowStore.isUpdateInstanceSender = true;
   if (!saveForm.name.trim()) {
     ElMessage.warning("请输入流程名称");
     return;
@@ -862,11 +864,11 @@ const handleClearFlow = () => {
 onMounted(() => {
   // 初始化WebSocket连接
   flowStore.initWebSocket();
-  
+
   // 注册画布刷新回调
   flowStore.setCanvasRefreshCallback(() => {
     if (flowCanvasRef.value && flowCanvasRef.value.refreshGraph) {
-      console.log('执行画布刷新回调',flowCanvasRef.value);
+      console.log('执行画布刷新回调', flowCanvasRef.value);
       flowCanvasRef.value.refreshGraph();
     }
   });

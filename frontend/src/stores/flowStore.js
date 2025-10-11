@@ -14,28 +14,7 @@ export const useFlowStore = defineStore("flow", () => {
   const flowData = reactive({});
   const isExecuting = ref(false);
   const executionResults = reactive({});
-  const statusDict = {
-    pending: {
-      label: "待执行",
-      color: "#000000",
-    },
-    running: {
-      label: "执行中",
-      color: "#000000",
-    },
-    cancelled: {
-      label: "已取消",
-      color: "#000000",
-    },
-    success: {
-      label: "执行成功",
-      color: "#000000",
-    },
-    error: {
-      label: "执行失败",
-      color: "#000000",
-    },
-  };
+  const isUpdateInstanceSender = ref(false);
   // 计算属性
   const nodeCount = computed(() => nodes.value.length);
   const edgeCount = computed(() => edges.value.length);
@@ -808,7 +787,10 @@ export const useFlowStore = defineStore("flow", () => {
     });
     wsClient.on("instance_update", (data) => {
       console.log("收到流程实例更新:", data);
-
+      if (isUpdateInstanceSender.value) {
+        isUpdateInstanceSender.value = false;
+        return;
+      }
       // 检查是否是当前实例的更新
       if (data.id && currentInstanceId.value && data.id !== currentInstanceId.value) {
         console.log("忽略其他实例的更新:", data.id);
@@ -850,10 +832,9 @@ export const useFlowStore = defineStore("flow", () => {
 
         // 清除选中状态
         clearSelection();
-        
+
         // 触发画布刷新
         triggerCanvasRefresh();
-        
         ElMessage.success("流程数据已同步更新");
       }
 
@@ -1012,6 +993,7 @@ export const useFlowStore = defineStore("flow", () => {
     systemStatus,
     gpuStatus,
     memoryStatus,
+    isUpdateInstanceSender,
 
     // 计算属性
     nodeCount,
