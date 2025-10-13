@@ -71,14 +71,14 @@
               <span class="param-name">{{ input.label || input.name }}</span>
               <el-tag size="small" class="param-type">{{ input.type }}</el-tag>
             </div>
-            <div class="param-value">
+            <!-- <div class="param-value">
               <template v-if="getInputValue(input.name)">
                 <pre class="value-display">{{
                   formatValue(getInputValue(input.name))
                 }}</pre>
               </template>
-              <span v-else class="no-value">暂无数据</span>
-            </div>
+<span v-else class="no-value">暂无数据</span>
+</div> -->
           </div>
           <div v-if="!node.data?.inputs?.length" class="no-params">
             该节点无输入参数
@@ -97,9 +97,17 @@
             </div>
             <div class="param-value">
               <template v-if="getOutputValue(output.name)">
-                <pre class="value-display">{{
-                  formatValue(getOutputValue(output.name))
-                }}</pre>
+                <template v-if="isMinioRef(getOutputValue(output.name))">
+                  <el-button style="width: 100%;" size="small" type="primary"
+                    @click.stop="downloadData(getOutputValue(output.name))">
+                    下载文件
+                  </el-button>
+                </template>
+                <template v-else>
+                  <pre class="value-display">{{
+                    formatValue(getOutputValue(output.name))
+                  }}</pre>
+                </template>
               </template>
               <span v-else class="no-value">暂无数据</span>
             </div>
@@ -145,6 +153,8 @@
 import { ref, computed } from "vue";
 import { ArrowRight } from "@element-plus/icons-vue";
 import { useFlowStore } from "@/stores/flowStore";
+import { ElMessage } from "element-plus";
+import { api } from "@/api";
 
 // Props
 const props = defineProps({
@@ -284,6 +294,33 @@ const getExecutionId = () => {
 // 获取当前状态
 const getCurrentStatus = () => {
   return props.node?.executionData?.status;
+};
+
+// ====== MinIO下载相关 ======
+const isMinioRef = (val) => {
+  if (!val || typeof val !== 'object') return false;
+  // 支持 object_name 或 objectName 两种键名
+  const hasBucket = 'bucket' in val;
+  const hasObjectName = ('object_name' in val) || ('objectName' in val);
+  return hasBucket && hasObjectName;
+};
+
+const downloadData = async (val) => {
+  try {
+    const bucket = val.bucket;
+    const objectName = val.object_name || val.objectName;
+    const resp = await api.fileStorage.getDownloadUrl(bucket, objectName);
+    console.log(resp, 'resp')
+    if (resp?.success && resp?.data?.downloadUrl) {
+      const url = resp.data.downloadUrl;
+      window.open(url, '_blank');
+    } else {
+      ElMessage.error('获取下载链接失败');
+    }
+  } catch (e) {
+    console.error('下载失败', e);
+    ElMessage.error('下载失败，请稍后重试');
+  }
 };
 </script>
 

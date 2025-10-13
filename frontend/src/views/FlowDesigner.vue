@@ -20,6 +20,7 @@
           <el-button @click="handleSaveFlow" :icon="Document" :disabled="flowStore.isExecuting">保存实例</el-button>
           <el-button @click="handleLoadFlow" :icon="FolderOpened" :disabled="flowStore.isExecuting">加载实例</el-button>
           <el-button @click="handleClearFlow" :icon="Delete" :disabled="flowStore.isExecuting">清空</el-button>
+          <el-button @click="handleAddExcelXY" :icon="Plus" :disabled="flowStore.isExecuting">一键Excel→X-Y</el-button>
         </el-button-group>
       </div>
       <div class="toolbar-right">
@@ -248,7 +249,7 @@
           <template #default="{ row }">
             <el-tag :type="row.status === 'active' ? 'success' : 'info'">{{
               row.status
-              }}</el-tag>
+            }}</el-tag>
           </template>
         </el-table-column>
         <el-table-column prop="created_at" label="创建时间" width="180" />
@@ -285,6 +286,7 @@ import {
   Connection,
   Close,
   Monitor,
+  Plus,
 } from "@element-plus/icons-vue";
 import { useFlowStore } from "@/stores/flowStore";
 import { flowApi } from "@/api";
@@ -329,6 +331,56 @@ const toggleRightPanel = () => {
   showRightPanel.value = !showRightPanel.value;
 };
 
+
+// 一键添加：Excel导入 → X-Y分离，并连线
+const handleAddExcelXY = () => {
+  if (flowStore.isExecuting) {
+    ElMessage.warning("流程执行中，无法修改节点");
+    return;
+  }
+
+  // 添加Excel导入节点
+  const excelNode = flowStore.addNode(
+    { type: "excel_import" },
+    { x: 120, y: 220 }
+  );
+  if (!excelNode) {
+    ElMessage.error("添加Excel导入节点失败");
+    return;
+  }
+
+  // 添加X-Y分离节点
+  const xyNode = flowStore.addNode(
+    { type: "xy_split" },
+    { x: 420, y: 220 }
+  );
+  if (!xyNode) {
+    ElMessage.error("添加X-Y分离节点失败");
+    return;
+  }
+
+  // 连接数据端口：excel_import.data -> xy_split.data
+  const edge = flowStore.addEdge({
+    from: excelNode.id,
+    to: xyNode.id,
+    fromPort: "data",
+    toPort: "data",
+    connectionType: "data",
+  });
+
+  if (!edge) {
+    ElMessage.error("创建连线失败：data -> data");
+    return;
+  }
+
+  // 可选：连接列信息（如需）
+  // flowStore.addEdge({ from: excelNode.id, to: xyNode.id, fromPort: "columns", toPort: "columns", connectionType: "data" });
+
+  // 触发画布刷新
+  // flowStore.triggerCanvasRefresh();
+
+  ElMessage.success("已添加并连线：Excel导入 → X-Y分离");
+};
 
 
 // 获取进度条颜色
