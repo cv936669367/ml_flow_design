@@ -104,9 +104,17 @@
                   </el-button>
                 </template>
                 <template v-else>
-                  <pre class="value-display">{{
-                    formatValue(getOutputValue(output.name))
-                  }}</pre>
+                  <div class="value-display-wrapper">
+                    <pre class="value-display">{{
+                      formatValue(getOutputValue(output.name))
+                    }}</pre>
+                    <el-button class="copy-btn" circle size="small"
+                      @click.stop="copyText(formatValue(getOutputValue(output.name)))" title="复制">
+                      <el-icon>
+                        <CopyDocument />
+                      </el-icon>
+                    </el-button>
+                  </div>
                 </template>
               </template>
               <span v-else class="no-value">暂无数据</span>
@@ -151,7 +159,7 @@
 
 <script setup>
 import { ref, computed } from "vue";
-import { ArrowRight } from "@element-plus/icons-vue";
+import { ArrowRight, CopyDocument } from "@element-plus/icons-vue";
 import { useFlowStore } from "@/stores/flowStore";
 import { ElMessage } from "element-plus";
 import { api } from "@/api";
@@ -310,7 +318,6 @@ const downloadData = async (val) => {
     const bucket = val.bucket;
     const objectName = val.object_name || val.objectName;
     const resp = await api.fileStorage.getDownloadUrl(bucket, objectName);
-    console.log(resp, 'resp')
     if (resp?.success && resp?.data?.downloadUrl) {
       const url = resp.data.downloadUrl;
       window.open(url, '_blank');
@@ -320,6 +327,17 @@ const downloadData = async (val) => {
   } catch (e) {
     console.error('下载失败', e);
     ElMessage.error('下载失败，请稍后重试');
+  }
+};
+
+// 复制到剪贴板
+const copyText = async (text) => {
+  try {
+    await navigator.clipboard.writeText(text || "");
+    ElMessage.success("已复制到剪贴板");
+  } catch (e) {
+    console.error("复制失败", e);
+    ElMessage.error("复制失败，请稍后重试");
   }
 };
 </script>
@@ -496,6 +514,24 @@ const downloadData = async (val) => {
   white-space: pre-wrap;
   word-break: break-all;
   box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.3);
+}
+
+.value-display-wrapper {
+  position: relative;
+}
+
+.copy-btn {
+  position: absolute;
+  top: 6px;
+  left: 6px;
+  opacity: 0;
+  transition: opacity 0.2s ease;
+  background: rgba(85, 0, 255, 0.15);
+  border: 1px solid rgba(0, 213, 255, 0.3);
+}
+
+.value-display-wrapper:hover .copy-btn {
+  opacity: 1;
 }
 
 .no-value,

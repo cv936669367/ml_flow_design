@@ -18,7 +18,7 @@
       <div class="toolbar-center">
         <el-button-group>
           <el-button @click="handleSaveFlow" :icon="Document" :disabled="flowStore.isExecuting">保存实例</el-button>
-          <el-button @click="handleLoadFlow" :icon="FolderOpened" :disabled="flowStore.isExecuting">加载实例</el-button>
+          <el-button @click="handleLoadFlow(1)" :icon="FolderOpened" :disabled="flowStore.isExecuting">加载实例</el-button>
           <el-button @click="handleClearFlow" :icon="Delete" :disabled="flowStore.isExecuting">清空</el-button>
           <el-button @click="handleAddExcelXY" :icon="Plus" :disabled="flowStore.isExecuting">一键Excel→X-Y</el-button>
         </el-button-group>
@@ -230,7 +230,7 @@
     </el-dialog>
 
     <!-- 加载流程实例对话框 -->
-    <el-dialog v-model="loadDialogVisible" title="加载流程实例" width="600px">
+    <el-dialog v-model="loadDialogVisible" title="加载流程实例" width="900px">
       <div v-if="selectedFlowId" style="
           margin-bottom: 16px;
           padding: 8px;
@@ -247,13 +247,13 @@
         <el-table-column prop="description" label="描述" show-overflow-tooltip />
         <el-table-column prop="status" label="状态" width="100">
           <template #default="{ row }">
-            <el-tag :type="row.status === 'active' ? 'success' : 'info'">{{
-              row.status
-            }}</el-tag>
+            <el-tag :type="row.status === 1 ? 'success' : 'info'">{{
+              row.status === 1 ? "启用" : "停用"
+              }}</el-tag>
           </template>
         </el-table-column>
-        <el-table-column prop="created_at" label="创建时间" width="180" />
-        <el-table-column prop="updated_at" label="更新时间" width="180" />
+        <el-table-column prop="create_time" label="创建时间" width="180" />
+        <el-table-column prop="update_time" label="更新时间" width="180" />
         <el-table-column label="操作" width="100" fixed="right">
           <template #default="{ row }">
             <el-button type="primary" size="small" @click.stop="copyFlow(row)" title="复制流程">
@@ -262,6 +262,12 @@
           </template>
         </el-table-column>
       </el-table>
+      <!-- 分页器 -->
+      <div class="flow-pagination-wrapper">
+        <el-pagination v-model:current-page="currentPage" v-model:page-size="pageSize" :total="totalItems"
+          :page-sizes="[10, 20, 50, 100]" layout="total, sizes, prev, pager, next, jumper"
+          @current-change="handlePageChange" @size-change="handleSizeChange" />
+      </div>
       <template #footer>
         <el-button @click="loadDialogVisible = false">取消</el-button>
         <el-button type="primary" @click="confirmLoadFlow" :disabled="!selectedFlowId" :loading="loadingFlow">
@@ -317,6 +323,13 @@ const saveForm = reactive({
 const flowList = ref([]);
 const selectedFlowId = ref(null);
 const loadingFlow = ref(false);
+// 列表分页状态
+const currentPage = ref(1);
+const pageSize = ref(10);
+const totalItems = ref(0);
+const totalPages = ref(0);
+const hasNext = ref(false);
+const hasPrev = ref(false);
 
 // 使用flowStore中的系统状态
 const systemStatus = computed(() => flowStore.systemStatus);
@@ -803,9 +816,10 @@ const copyFlow = async (row) => {
   }
 };
 
-const handleLoadFlow = async () => {
+const handleLoadFlow = async (page = 1) => {
   try {
-    const result = await flowApi.getFlowInstances();
+    const safePage = typeof page === 'number' && isFinite(page) ? page : 1;
+    const result = await flowApi.getFlowInstances(safePage, pageSize.value);
 
     if (result.success) {
       // Handle different API response structures
@@ -815,14 +829,28 @@ const handleLoadFlow = async () => {
         // Check if it's a paginated response with items array
         if (Array.isArray(result.data.items)) {
           flowData = result.data.items;
+          // 同步分页信息
+          currentPage.value = result.data.page ?? page;
+          pageSize.value = result.data.per_page ?? pageSize.value;
+          totalItems.value = result.data.total ?? flowData.length;
+          totalPages.value = result.data.pages ?? Math.ceil(totalItems.value / pageSize.value);
+          hasNext.value = !!result.data.has_next;
+          hasPrev.value = !!result.data.has_prev;
         }
         // Check if it's a direct array
         else if (Array.isArray(result.data)) {
           flowData = result.data;
+          // 无分页信息时，按当前设置计算
+          totalItems.value = flowData.length;
+          totalPages.value = Math.ceil(totalItems.value / pageSize.value);
+          currentPage.value = page;
         }
         // Handle other possible structures
         else if (result.data.data && Array.isArray(result.data.data)) {
           flowData = result.data.data;
+          totalItems.value = flowData.length;
+          totalPages.value = Math.ceil(totalItems.value / pageSize.value);
+          currentPage.value = page;
         }
       }
 
@@ -838,7 +866,19 @@ const handleLoadFlow = async () => {
     ElMessage.error("获取流程实例列表出错");
     // Ensure flowList is reset to empty array on error
     flowList.value = [];
+    totalItems.value = 0;
   }
+};
+
+// 分页事件处理
+const handlePageChange = (page) => {
+  handleLoadFlow(page);
+};
+
+const handleSizeChange = (size) => {
+  pageSize.value = size;
+  // 切换每页数量后回到第一页
+  handleLoadFlow(1);
 };
 
 const selectFlow = (flow) => {
