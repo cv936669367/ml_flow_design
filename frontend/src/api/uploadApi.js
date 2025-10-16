@@ -1,12 +1,13 @@
 /*
  * @Author: H_x
  * @Date: 2025-09-01 18:32:26
- * @LastEditTime: 2025-09-13 14:59:53
+ * @LastEditTime: 2025-10-15 23:27:35
  * @LastEditors: H_x
  * @Description: 
  * @FilePath: /ai_flow_design/frontend/src/api/uploadApi.js
  */
 import axios from 'axios';
+import { ElMessage } from 'element-plus';
 
 /**
  * 上传临时文件
@@ -30,6 +31,7 @@ export const uploadFileToMinio = async (file, bucket, path) => {
     return response.data;
   } catch (error) {
     console.error('文件上传失败:', error);
+    ElMessage.error(error.response?.data?.message || '文件上传失败');
     throw error;
   }
 };

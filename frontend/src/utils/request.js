@@ -50,7 +50,7 @@ request.interceptors.response.use(
     if (error.response) {
       // 服务器响应了错误状态码
       const { status, data } = error.response;
-
+      console.log(status, data, 'status, data')
       switch (status) {
         case 400:
           errorMsg = data.message || "请求参数错误";

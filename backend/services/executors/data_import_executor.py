@@ -27,7 +27,7 @@ class DataImportExecutor(BaseNodeExecutor):
     - excel_import: Excel文件导入
     - csv_import: CSV文件导入
     - api_import: API数据导入
-    - database_import: 数据库导入
+    - db_import: 数据库导入
     """
 
     def __init__(
@@ -66,7 +66,7 @@ class DataImportExecutor(BaseNodeExecutor):
                 return self._execute_csv_import()
             elif self.node_type == "api_import":
                 return self._execute_api_import()
-            elif self.node_type == "database_import":
+            elif self.node_type == "db_import":
                 return self._execute_database_import()
             else:
                 return False, f"不支持的数据导入类型: {self.node_type}", {}
@@ -421,61 +421,250 @@ class DataImportExecutor(BaseNodeExecutor):
 
     def _execute_database_import(self) -> Tuple[bool, str, Dict[str, Any]]:
         """
-        执行数据库导入
+        执行数据库导入（支持异步上传的 JDBC JAR，从 MinIO 下载到临时目录后使用 jaydebeapi 连接）
         """
+        # 基本配置参数
+        bucket = self.get_config_value("bucket", "ai-instance-files")
+        object_name = self.get_config_value(
+            "object_name"
+        )  # 主驱动JAR 在 MinIO 的对象名
+        file_name = self.get_config_value("file_name")  # 前端展示的文件名
+        username = self.get_config_value("username")
+        password = self.get_config_value("password")
+        driver_class = self.get_config_value("driver_class")
+        connection_string = self.get_config_value("connection_string")  # JDBC URL
+        query = self.get_config_value("query")
+
+        # 校验必填参数
+        if not connection_string:
+            return False, "缺少connection_string参数", {}
+        if not driver_class:
+            return False, "缺少driver_class参数", {}
+        if not object_name:
+            return False, "缺少object_name参数，用于从MinIO获取JAR", {}
+        if not query:
+            return False, "必须提供query参数", {}
+
+        # 构建查询语句
+        if not query:
+            query = f"SELECT 1"
+
+        self.log("开始执行数据库导入（JDBC）")
+        self.log(f"MinIO获取JAR: bucket={bucket}, object_name={object_name}")
+
+        import tempfile
+        import os
+
+        tmp_jar_paths = []
+        df = None
+
+        # 下载主JAR
+        file_data = self.minio_service.download_file(bucket, object_name)
+        self.log(f"JAR文件下载成功，大小: {len(file_data)} 字节")
+        fd, main_jar_path = tempfile.mkstemp(suffix=".jar")
+        with os.fdopen(fd, "wb") as f:
+            f.write(file_data)
+
+        # 使用 URLClassLoader 直接连接并查询
+        self.log("开始尝试数据库连接...")
+        # 构建JAR路径列表
+        jar_paths = [main_jar_path]
+        if tmp_jar_paths and len(tmp_jar_paths) > 1:  # 额外的JAR文件（排除主JAR）
+            jar_paths.extend(tmp_jar_paths[1:])
+        self.log(f"JAR路径: {jar_paths}")
+        self.log(f"驱动类: {driver_class}")
+        self.log(f"连接字符串: {connection_string}")
+        self.log(f"用户名: {username}")
+
+        import jpype
+
+        if not jpype.isJVMStarted():
+            # 开启自动将 Java String 转换为 Python str，避免后续序列化问题
+            jpype.startJVM(convertStrings=True)
+        URL = jpype.JClass("java.net.URL")
+        File = jpype.JClass("java.io.File")
+        URLClassLoader = jpype.JClass("java.net.URLClassLoader")
+        Thread = jpype.JClass("java.lang.Thread")
+        Class = jpype.JClass("java.lang.Class")
+        Properties = jpype.JClass("java.util.Properties")
+
+        # 以主JAR + 额外JAR 创建新的上下文类加载器
+        urls = [File(p).toURI().toURL() for p in jar_paths]
+        urls_arr = jpype.JArray(URL)(urls)
+        parent = Thread.currentThread().getContextClassLoader()
+        new_loader = URLClassLoader.newInstance(urls_arr, parent)
+        Thread.currentThread().setContextClassLoader(new_loader)
+        self.log("使用URLClassLoader加载所有JAR并设置为上下文加载器")
+
+        # 加载驱动类并创建实例
+        drv_class = Class.forName(driver_class, True, new_loader)
+        drv = drv_class.newInstance()
+
+        # 构建连接属性
+        info = Properties()
+        if username is not None:
+            info.setProperty("user", str(username))
+            # OSIsoft/部分驱动使用不同的键名
+            info.setProperty("User ID", str(username))
+            info.setProperty("UID", str(username))
+        if password is not None:
+            info.setProperty("password", str(password))
+            info.setProperty("Password", str(password))
+        # 额外属性（来自配置）
+        extra_props = (
+            self.get_config_value("jdbc_properties")
+            or self.get_config_value("properties")
+            or {}
+        )
+        if isinstance(extra_props, dict):
+            for k, v in extra_props.items():
+                try:
+                    info.setProperty(str(k), str(v))
+                except Exception:
+                    pass
+        # 打印连接属性明细（屏蔽密码）
         try:
-            # 获取配置参数
-            connection_string = self.get_config_value("connection_string")
-            query = self.get_config_value("query")
-            table_name = self.get_config_value("table_name")
+            names = list(info.stringPropertyNames())
+            pairs = []
+            for k in names:
+                v = info.getProperty(k)
+                v_repr = "***" if str(k).lower().startswith("pass") else str(v)
+                pairs.append(f"{k}={v_repr}")
+            if pairs:
+                self.log("连接属性明细: " + "; ".join(pairs))
+        except Exception:
+            pass
 
-            if not connection_string:
-                return False, "缺少connection_string参数", {}
+        conn_url = connection_string
 
-            if not query and not table_name:
-                return False, "必须提供query或table_name参数", {}
+        # 直接调用驱动connect（不依赖DriverManager注册）
+        jconn = drv.connect(conn_url, info)
+        if jconn is None:
+            raise Exception("驱动不接受该URL或属性，连接失败")
+        self.log("✅ URLClassLoader直接驱动连接成功! 开始执行查询")
 
-            self.log(f"开始从数据库导入数据")
+        # 直接使用JDBC Statement执行查询并转换为DataFrame
+        stmt = jconn.createStatement()
+        rs = stmt.executeQuery(query)
+        md = rs.getMetaData()
+        col_count = md.getColumnCount()
+        columns = [str(md.getColumnName(i)) for i in range(1, col_count + 1)]
 
-            # 构建查询语句
-            if not query:
-                query = f"SELECT * FROM {table_name}"
+        # 将 JDBC 值转换为 Python 原生类型，避免 Arrow 序列化报错
+        def _to_py(v):
+            try:
+                if v is None:
+                    return None
+                # jpype Java对象：通过 javaClass 判断类型
+                if hasattr(v, "javaClass"):
+                    jname = v.javaClass().getName()
+                    if jname == "java.lang.String":
+                        return str(v)
+                    if jname in ("java.lang.Integer", "java.lang.Long"):
+                        try:
+                            return int(v)
+                        except Exception:
+                            return int(str(v))
+                    if jname in ("java.lang.Double", "java.lang.Float"):
+                        try:
+                            return float(v)
+                        except Exception:
+                            return float(str(v))
+                    if jname in ("java.math.BigDecimal",):
+                        # 保守转换为字符串或浮点，避免 Arrow 识别失败
+                        try:
+                            return float(str(v))
+                        except Exception:
+                            return str(v)
+                    if jname in (
+                        "java.sql.Date",
+                        "java.util.Date",
+                        "java.sql.Timestamp",
+                    ):
+                        try:
+                            get_time = getattr(v, "getTime", None)
+                            if callable(get_time):
+                                return pd.to_datetime(get_time(), unit="ms")
+                            return pd.to_datetime(str(v))
+                        except Exception:
+                            return str(v)
+                    # 其他未识别类型统一转字符串，防止 Arrow 失败
+                    return str(v)
+                # 已是 Python 类型
+                return v
+            except Exception:
+                try:
+                    return str(v)
+                except Exception:
+                    return v
 
-            # 连接数据库并执行查询
-            import sqlalchemy
+        rows_py = []
+        while rs.next():
+            row = []
+            for i in range(1, col_count + 1):
+                row.append(_to_py(rs.getObject(i)))
+            rows_py.append(row)
+        # 关闭ResultSet与Statement，并关闭连接
+        try:
+            rs.close()
+        except Exception:
+            pass
+        try:
+            stmt.close()
+        except Exception:
+            pass
+        try:
+            jconn.close()
+        except Exception:
+            pass
 
-            engine = sqlalchemy.create_engine(connection_string)
-            df = pd.read_sql(query, engine)
+        df = pd.DataFrame(rows_py, columns=columns)
+        # 额外保险：对整表进行一次对象转换，清理残留的 Java 值
+        try:
+            df = df.applymap(_to_py)
+        except Exception:
+            pass
+        self.log(f"数据库导入成功(URLClassLoader): {df.shape[0]}行 × {df.shape[1]}列")
 
-            self.log(f"数据库导入成功: {df.shape[0]}行 × {df.shape[1]}列")
+        # 输出数据准备与保存
+        # 保存前的最终清洗：将仍为 object 类型的列安全地转成字符串，避免 Arrow 类型推断失败
+        try:
+            obj_cols = list(df.select_dtypes(include=["object"]).columns)
+            if obj_cols:
 
-            # 准备输出数据
-            output_data = {
-                "data": df,
-                "columns": list(df.columns),
-                "columnNames": list(df.columns),
-                "shape": list(df.shape),
-                "dtypes": {col: str(dtype) for col, dtype in df.dtypes.items()},
-                "source_info": {
-                    "connection_string": connection_string.replace(
-                        connection_string.split("@")[0], "***"
-                    ),  # 隐藏密码
-                    "query": query,
-                    "table_name": table_name,
-                    "import_time": datetime.now().isoformat(),
-                },
-            }
+                def _safe_obj_to_str(x):
+                    try:
+                        # 保留原生 Python 基本类型；非原生则转字符串
+                        if isinstance(x, (str, int, float, bool, type(None))):
+                            return x
+                        return str(x)
+                    except Exception:
+                        return str(x)
 
-            # 保存输出数据
-            saved_output = self.save_outputs(output_data)
+                for c in obj_cols:
+                    df[c] = df[c].apply(_safe_obj_to_str)
+        except Exception:
+            pass
+        output_data = {
+            "data": df,
+            "columns": [str(c) for c in df.columns],
+            "columnNames": [str(c) for c in df.columns],
+            "shape": list(df.shape),
+            "dtypes": {str(col): str(dtype) for col, dtype in df.dtypes.items()},
+            "source_info": {
+                "bucket": bucket,
+                "object_name": object_name,
+                "file_name": file_name,
+                "driver_class": driver_class,
+                "connection_string": connection_string,
+                "query": query,
+                "import_time": datetime.now().isoformat(),
+            },
+        }
 
-            return (
-                True,
-                f"数据库导入成功，共{df.shape[0]}行{df.shape[1]}列数据",
-                saved_output,
-            )
-
-        except Exception as e:
-            error_msg = f"数据库导入失败: {str(e)}"
-            self.log(error_msg, "error")
-            return False, error_msg, {}
+        saved_output = self.save_outputs(output_data)
+        return (
+            True,
+            f"数据库导入成功，共{df.shape[0]}行{df.shape[1]}列数据",
+            saved_output,
+        )

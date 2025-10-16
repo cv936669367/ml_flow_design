@@ -34,12 +34,7 @@ logger = logging.getLogger(__name__)
 file_storage_bp = Blueprint("file_storage", __name__, url_prefix="/api/file-storage")
 
 # 允许的文件扩展名
-ALLOWED_EXTENSIONS = {
-    "xls",
-    "xlsx",
-    "csv",
-    "json",
-}
+ALLOWED_EXTENSIONS = {"xls", "xlsx", "csv", "json", "jar"}
 
 # 最大文件大小 (200MB)
 MAX_FILE_SIZE = 200 * 1024 * 1024

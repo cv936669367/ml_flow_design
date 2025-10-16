@@ -146,7 +146,7 @@ const shouldShowTable = computed(() => {
 
     const output = executionData.output;
     const result = output.view_info &&
-        ['table_view', 'relationship_heatmap', 'feature_importance', 'factor_trend_line', 'factor_distribution', 'prediction_line_comparison', 'prediction_scatter_cross', 'loss_curve', 'roc_curve'].includes(output.view_info.type);
+        ['table_view', 'relationship_heatmap', 'feature_importance', 'factor_trend_line', 'factor_distribution', 'prediction_line_comparison', 'prediction_scatter_cross', 'loss_curve', 'roc_curve', 'explained_variance_ratio'].includes(output.view_info.type);
 
     console.log('shouldShowTable check:', {
         nodeId: node.id,

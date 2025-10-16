@@ -39,7 +39,7 @@ class NodeExecutionEngine:
             "excel_import": DataImportExecutor,
             "csv_import": DataImportExecutor,
             "api_import": DataImportExecutor,
-            "database_import": DataImportExecutor,
+            "db_import": DataImportExecutor,
             # 数据处理类型
             "data_completion": DataProcessingExecutor,
             "data_cleaning": DataProcessingExecutor,
@@ -85,6 +85,7 @@ class NodeExecutionEngine:
             "prediction_scatter_cross": VisualizationExecutor,  # 预测散点交叉图
             "loss_curve": VisualizationExecutor,  # 损失曲线图
             "roc_curve": VisualizationExecutor,  # ROC曲线
+            "explained_variance_ratio": VisualizationExecutor,  # 主成分方差解释率
             # 预测类型
             "predict_data": PredictionExecutor,
             "field_transform": PredictionExecutor,

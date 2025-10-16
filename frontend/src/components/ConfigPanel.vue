@@ -520,25 +520,23 @@ const selectFile = (param) => {
 
 // 单文件上传处理
 const uploadSingleFile = async (file, param) => {
-  try {
-    // 显示上传中消息
-    ElMessage.info("正在上传文件...");
+  // 显示上传中消息
+  ElMessage.info("正在上传文件...");
 
-    // 使用uploadFileToMinio上传文件
-    const bucket = "ai-instance-files";
-    const path = `${flowStore.currentInstanceId}/${props.selectedNode.id}`;
+  // 使用uploadFileToMinio上传文件
+  const bucket = "ai-instance-files";
+  const path = `${flowStore.currentInstanceId}/${props.selectedNode.id}`;
 
-    const result = await uploadFileToMinio(file, bucket, path);
-    // 上传成功，保存文件路径到配置中
-    nodeConfig.value.config.object_name = result.data.objectName
-    nodeConfig.value.config.bucket = result.data.bucket
-    nodeConfig.value.config[param.name] = result.data.originalName
+  uploadFileToMinio(file, bucket, path).then((res) => {
+    nodeConfig.value.config.object_name = res.data.objectName
+    nodeConfig.value.config.bucket = res.data.bucket
+    nodeConfig.value.config[param.name] = res.data.originalName
     updateNodeConfig();
     ElMessage.success("文件上传成功");
-  } catch (error) {
+  }).catch((error) => {
     console.error("文件上传失败:", error);
-    ElMessage.error("文件上传失败，请重试");
-  }
+    ElMessage.error(error);
+  })
 };
 
 // 刷新选项方法

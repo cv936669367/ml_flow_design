@@ -22,6 +22,8 @@ from datetime import datetime
 from sklearn.metrics import roc_curve, auc
 from sklearn.preprocessing import label_binarize
 from sklearn.multiclass import OneVsRestClassifier
+from sklearn.decomposition import PCA, FactorAnalysis
+from sklearn.cross_decomposition import PLSRegression
 
 from .base_executor import BaseNodeExecutor
 
@@ -138,6 +140,8 @@ class VisualizationExecutor(BaseNodeExecutor):
                 return self._create_loss_curve(prepared_input)
             elif self.node_type == "roc_curve":
                 return self._create_roc_curve(prepared_input)
+            elif self.node_type == "explained_variance_ratio":
+                return self._create_explained_variance_ratio(prepared_input)
             else:
                 return False, f"不支持的可视化类型: {self.node_type}", {}
 
@@ -2519,24 +2523,26 @@ class VisualizationExecutor(BaseNodeExecutor):
             chart_data_formatted = {
                 "title": title,
                 "is_multiclass": n_classes > 2,
-                "show_diagonal": show_diagonal
+                "show_diagonal": show_diagonal,
             }
 
             if n_classes == 2:
                 # 二分类数据格式
                 binary_data = chart_data[0]  # 第一个是ROC曲线数据
-                chart_data_formatted.update({
-                    "fpr": binary_data["x"],
-                    "tpr": binary_data["y"],
-                    "auc": binary_data["auc"]
-                })
+                chart_data_formatted.update(
+                    {
+                        "fpr": binary_data["x"],
+                        "tpr": binary_data["y"],
+                        "auc": binary_data["auc"],
+                    }
+                )
             else:
                 # 多分类数据格式
                 class_fprs = {}
                 class_tprs = {}
                 class_aucs = {}
                 class_names = []
-                
+
                 for data in chart_data:
                     if "class" in data:  # 排除宏平均和对角线
                         class_name = f"类别 {data['class']}"
@@ -2544,22 +2550,28 @@ class VisualizationExecutor(BaseNodeExecutor):
                         class_fprs[class_name] = data["x"]
                         class_tprs[class_name] = data["y"]
                         class_aucs[class_name] = data["auc"]
-                
+
                 # 找到宏平均数据
-                macro_avg_data = next((d for d in chart_data if d.get("is_macro_avg")), None)
+                macro_avg_data = next(
+                    (d for d in chart_data if d.get("is_macro_avg")), None
+                )
                 if macro_avg_data:
-                    chart_data_formatted.update({
-                        "fpr": macro_avg_data["x"],
-                        "tpr": macro_avg_data["y"],
-                        "auc": macro_avg_data["auc"]
-                    })
-                
-                chart_data_formatted.update({
-                    "class_names": class_names,
-                    "class_fprs": class_fprs,
-                    "class_tprs": class_tprs,
-                    "class_aucs": class_aucs
-                })
+                    chart_data_formatted.update(
+                        {
+                            "fpr": macro_avg_data["x"],
+                            "tpr": macro_avg_data["y"],
+                            "auc": macro_avg_data["auc"],
+                        }
+                    )
+
+                chart_data_formatted.update(
+                    {
+                        "class_names": class_names,
+                        "class_fprs": class_fprs,
+                        "class_tprs": class_tprs,
+                        "class_aucs": class_aucs,
+                    }
+                )
 
             # 创建输出数据
             output_data = {
@@ -2598,3 +2610,403 @@ class VisualizationExecutor(BaseNodeExecutor):
             error_msg = f"ROC曲线创建失败: {str(e)}"
             self.log(error_msg, "error")
             return False, error_msg, {}
+
+    def _create_explained_variance_ratio(
+        self, input_data: Dict[str, Any]
+    ) -> Tuple[bool, str, Dict[str, Any]]:
+        """
+        创建主成分方差解释率图（柱状图），支持 PCA、PLS、FA 模型。
+        PLS 为有监督，其它为无监督，采用 isinstance 进行模型类型判断。
+        """
+        try:
+            model = input_data.get("model")
+            if model is None:
+                return False, "缺少输入模型", {}
+
+            title = self.get_config_value("title", "主成分方差解释率")
+            show_cumulative = self.get_config_value("show_cumulative", True)
+            max_components = self.get_config_value("max_components", 10)
+            color_scheme = self.get_config_value("color_scheme", "default")
+            show_values = self.get_config_value("show_values", True)
+
+            explained_variance_ratio = None
+            model_type = None
+            explained_variance_ratio_y = None
+
+            if isinstance(model, PCA):
+                explained_variance_ratio = getattr(
+                    model, "explained_variance_ratio_", None
+                )
+                model_type = "PCA"
+                self.log(
+                    f"PCA 模型解释率长度: {0 if explained_variance_ratio is None else len(explained_variance_ratio)}"
+                )
+            elif isinstance(model, PLSRegression):
+                # 仅依赖载荷矩阵计算每个成分的解释贡献：||P_j||^2 / sum_j ||P_j||^2
+                explained_variance_ratio_y = None
+                if hasattr(model, "x_loadings_") and getattr(model, "x_loadings_", None) is not None:
+                    x_loadings = np.asarray(model.x_loadings_)
+                    if x_loadings.ndim == 2 and x_loadings.shape[1] > 0:
+                        n_comp = x_loadings.shape[1]
+                        contrib_x = np.sum(x_loadings ** 2, axis=0)
+                        total_contrib_x = float(np.sum(contrib_x))
+                        tol = 1e-10
+                        if total_contrib_x > tol and np.isfinite(total_contrib_x):
+                            explained_variance_ratio = contrib_x / total_contrib_x
+                            sum_x = float(np.sum(explained_variance_ratio))
+                            # 若求和与1存在偏差或非有限，则进行归一化修正
+                            if (not np.isfinite(sum_x)) or abs(sum_x - 1.0) > tol:
+                                if sum_x <= tol or (not np.isfinite(sum_x)):
+                                    return False, "PLS 模型 X解释率求和非正或非有限，无法计算", {}
+                                explained_variance_ratio = explained_variance_ratio / sum_x
+                            # 限制到[0,1]范围避免数值异常
+                            explained_variance_ratio = np.clip(explained_variance_ratio, 0.0, 1.0)
+                            self.log(
+                                "PLS X载荷贡献(平方和)与解释率: contrib_x="
+                                + np.array2string(contrib_x, precision=6)
+                                + f", total_contrib_x={total_contrib_x:.6f}, sum_x={sum_x:.6f}"
+                            )
+                        else:
+                            return False, "PLS 模型 x_loadings_ 载荷平方和为0或非有限，无法计算解释率", {}
+
+                        # 计算Y的解释率：||Q_j||^2 / sum_j ||Q_j||^2（如有）
+                        if hasattr(model, "y_loadings_") and getattr(model, "y_loadings_", None) is not None:
+                            y_loadings = np.asarray(model.y_loadings_)
+                            if y_loadings.ndim == 2 and y_loadings.shape[1] == n_comp:
+                                contrib_y = np.sum(y_loadings ** 2, axis=0)
+                                total_contrib_y = float(np.sum(contrib_y))
+                                if total_contrib_y > tol and np.isfinite(total_contrib_y):
+                                    explained_variance_ratio_y = contrib_y / total_contrib_y
+                                    sum_y = float(np.sum(explained_variance_ratio_y))
+                                    if (not np.isfinite(sum_y)) or abs(sum_y - 1.0) > tol:
+                                        if sum_y <= tol or (not np.isfinite(sum_y)):
+                                            return False, "PLS 模型 Y解释率求和非正或非有限，无法计算", {}
+                                        explained_variance_ratio_y = explained_variance_ratio_y / sum_y
+                                    explained_variance_ratio_y = np.clip(explained_variance_ratio_y, 0.0, 1.0)
+                                    self.log(
+                                        "PLS Y载荷贡献(平方和)与解释率: contrib_y="
+                                        + np.array2string(contrib_y, precision=6)
+                                        + f", total_contrib_y={total_contrib_y:.6f}, sum_y={sum_y:.6f}"
+                                    )
+                                else:
+                                    return False, "PLS 模型 y_loadings_ 载荷平方和为0或非有限，无法计算Y解释率", {}
+
+                        model_type = "PLS"
+                        self.log(f"PLS 模型组件数: {n_comp}，使用载荷平方和估算X/Y解释率")
+                else:
+                    return False, "PLS 模型缺少 x_loadings_ 属性，无法计算解释率", {}
+            elif isinstance(model, FactorAnalysis):
+                # 使用因子载荷的平方和作为每个因子的解释量贡献
+                if hasattr(model, "loadings_") and getattr(model, "loadings_", None) is not None:
+                    loadings = np.asarray(model.loadings_)
+                    if loadings.ndim == 2 and loadings.shape[1] > 0:
+                        n_factors = loadings.shape[1]
+                        contrib_f = np.sum(loadings ** 2, axis=0)
+                        total_contrib_f = float(np.sum(contrib_f))
+                        if total_contrib_f > 0:
+                            explained_variance_ratio = contrib_f / total_contrib_f
+                        else:
+                            explained_variance_ratio = np.ones(n_factors) / max(n_factors, 1)
+                        model_type = "FA"
+                        self.log(f"FA 模型因子数: {n_factors}，使用载荷平方和估算解释率")
+                    else:
+                        return False, "因子分析模型 loadings_ 维度不合法", {}
+                else:
+                    return False, "因子分析模型缺少 loadings_ 属性", {}
+            else:
+                return False, f"不支持的模型类型: {type(model).__name__}", {}
+
+            if explained_variance_ratio is None:
+                return False, "模型未提供方差解释率信息", {}
+
+            explained_variance_ratio = np.array(explained_variance_ratio, dtype=float)
+            if len(explained_variance_ratio) > max_components:
+                explained_variance_ratio = explained_variance_ratio[:max_components]
+
+            cumulative_ratio = np.cumsum(explained_variance_ratio)
+            components = [f"PC{i+1}" for i in range(len(explained_variance_ratio))]
+
+            # 载荷/得分法计算R²贡献（无需重拟合）
+            r2_contributions = None
+            cumulative_r2 = None
+            # 直接从模型对象读取R²（仅PLS适用）；不依赖外部X/y
+            r2_score = None
+            try:
+                if model_type == "PLS":
+                    # 优先读取常见属性名
+                    for attr in ("r2_score", "r2", "score_", "best_score_", "train_r2"):
+                        if hasattr(model, attr):
+                            val = getattr(model, attr)
+                            try:
+                                r2_candidate = float(val)
+                                # 简单校验范围
+                                if 0.0 <= r2_candidate <= 1.0 or r2_candidate <= 0.0:
+                                    r2_score = r2_candidate
+                                    break
+                            except Exception:
+                                continue
+            except Exception as __e_outer:
+                self.log(f"从模型读取R²失败: {__e_outer}", level="warn")
+            try:
+                if model_type in ("PCA", "FA"):
+                    # 无监督：以对X的解释率作为R²贡献近似
+                    r2_contributions = explained_variance_ratio.copy()
+                    cumulative_r2 = np.cumsum(r2_contributions)
+                elif model_type == "PLS":
+                    if hasattr(model, "x_scores_") and hasattr(model, "y_loadings_"):
+                        T = np.asarray(getattr(model, "x_scores_"))
+                        Q = np.asarray(getattr(model, "y_loadings_"))
+                        if T.ndim == 2 and Q.ndim == 2 and T.shape[1] == Q.shape[1] and T.shape[1] == len(explained_variance_ratio):
+                            var_t = np.var(T, axis=0)
+                            norm_q_sq = np.sum(Q ** 2, axis=0)
+                            contrib_r2 = var_t * norm_q_sq
+                            total_r2_part = float(np.sum(contrib_r2))
+                            tol2 = 1e-10
+                            if total_r2_part > tol2 and np.isfinite(total_r2_part):
+                                r2_contributions = contrib_r2 / total_r2_part
+                                r2_contributions = np.clip(r2_contributions, 0.0, 1.0)
+                                cumulative_r2 = np.cumsum(r2_contributions)
+                                self.log(
+                                    "PLS R²贡献(载荷/得分法): var_t="
+                                    + np.array2string(var_t, precision=6)
+                                    + ", ||q||^2="
+                                    + np.array2string(norm_q_sq, precision=6)
+                                    + f", total={total_r2_part:.6f}"
+                                )
+            except Exception as _e:
+                self.log(f"R²贡献计算异常: {_e}", level="warn")
+
+            colors = self._get_color_scheme(color_scheme)
+
+            fig = go.Figure()
+            fig.add_trace(
+                go.Bar(
+                    x=components,
+                    y=explained_variance_ratio,
+                    name="方差解释率",
+                    marker_color=colors[0],
+                    text=(
+                        [f"{ratio:.3f}" for ratio in explained_variance_ratio]
+                        if show_values
+                        else None
+                    ),
+                    textposition="auto",
+                )
+            )
+
+            if show_cumulative and len(cumulative_ratio) > 0:
+                fig.add_trace(
+                    go.Scatter(
+                        x=components,
+                        y=cumulative_ratio,
+                        name="累积解释率",
+                        mode="lines+markers",
+                        line=dict(color=colors[1], width=3),
+                        marker=dict(size=8),
+                        yaxis="y2",
+                    )
+                )
+
+            fig.update_layout(
+                title={
+                    "text": f"{title} ({model_type})",
+                    "x": 0.5,
+                    "xanchor": "center",
+                    "font": {"size": 16},
+                },
+                xaxis=dict(title="主成分", tickangle=45),
+                yaxis=dict(
+                    title="方差解释率",
+                    tickformat=".1%",
+                    range=[
+                        0,
+                        (
+                            max(explained_variance_ratio) * 1.1
+                            if len(explained_variance_ratio)
+                            else 1
+                        ),
+                    ],
+                ),
+                showlegend=True,
+                legend=dict(x=0.85, y=0.95),
+            )
+
+            if show_cumulative:
+                fig.update_layout(
+                    yaxis2=dict(
+                        title="累积解释率",
+                        overlaying="y",
+                        side="right",
+                        tickformat=".1%",
+                        range=[0, 1.05],
+                    )
+                )
+
+            # 统计与推荐信息计算
+            total_explained = (
+                float(cumulative_ratio[-1]) if len(cumulative_ratio) else 0.0
+            )
+            avg_ratio = (
+                float(np.mean(explained_variance_ratio))
+                if len(explained_variance_ratio)
+                else 0.0
+            )
+            max_ratio = (
+                float(np.max(explained_variance_ratio))
+                if len(explained_variance_ratio)
+                else 0.0
+            )
+            min_ratio = (
+                float(np.min(explained_variance_ratio))
+                if len(explained_variance_ratio)
+                else 0.0
+            )
+            thresholds = [0.8, 0.9, 0.95]
+            component_details = [
+                {
+                    "component": components[i],
+                    "ratio": float(explained_variance_ratio[i]),
+                    "cumulative": (
+                        float(cumulative_ratio[i]) if show_cumulative else None
+                    ),
+                }
+                for i in range(len(explained_variance_ratio))
+            ]
+
+            # 计算 Y 的累计与统计（若存在）
+            cumulative_ratio_y = None
+            total_explained_y = None
+            avg_ratio_y = None
+            max_ratio_y = None
+            min_ratio_y = None
+            component_details_y = None
+            if (
+                "explained_variance_ratio_y" in locals()
+                and explained_variance_ratio_y is not None
+            ):
+                explained_variance_ratio_y = np.array(
+                    explained_variance_ratio_y, dtype=float
+                )
+                if len(explained_variance_ratio_y) > max_components:
+                    explained_variance_ratio_y = explained_variance_ratio_y[
+                        :max_components
+                    ]
+                cumulative_ratio_y = np.cumsum(explained_variance_ratio_y)
+                total_explained_y = (
+                    float(cumulative_ratio_y[-1]) if len(cumulative_ratio_y) else 0.0
+                )
+                avg_ratio_y = (
+                    float(np.mean(explained_variance_ratio_y))
+                    if len(explained_variance_ratio_y)
+                    else 0.0
+                )
+                max_ratio_y = (
+                    float(np.max(explained_variance_ratio_y))
+                    if len(explained_variance_ratio_y)
+                    else 0.0
+                )
+                min_ratio_y = (
+                    float(np.min(explained_variance_ratio_y))
+                    if len(explained_variance_ratio_y)
+                    else 0.0
+                )
+                component_details_y = [
+                    {
+                        "component": components[i],
+                        "ratio": float(explained_variance_ratio_y[i]),
+                        "cumulative": (
+                            float(cumulative_ratio_y[i]) if show_cumulative else None
+                        ),
+                    }
+                    for i in range(len(explained_variance_ratio_y))
+                ]
+
+            chart_html = self._save_plotly_figure(fig, "explained_variance_ratio")
+
+            output_data = {
+                "chart_type": "explained_variance_ratio",
+                "chart_data": {
+                    "components": components,
+                    "explained_variance_ratio": explained_variance_ratio.tolist(),
+                    "cumulative_ratio": (
+                        cumulative_ratio.tolist() if show_cumulative else None
+                    ),
+                    "explained_variance_ratio_y": (
+                        explained_variance_ratio_y.tolist()
+                        if explained_variance_ratio_y is not None
+                        else None
+                    ),
+                    "cumulative_ratio_y": (
+                        cumulative_ratio_y.tolist()
+                        if (show_cumulative and cumulative_ratio_y is not None)
+                        else None
+                    ),
+                    "r2_contributions": (
+                        r2_contributions.tolist() if r2_contributions is not None else None
+                    ),
+                    "cumulative_r2": (
+                        cumulative_r2.tolist() if (show_cumulative and cumulative_r2 is not None) else None
+                    ),
+                    "r2_score": r2_score,
+                    "model_type": model_type,
+                    "total_variance_explained": total_explained,
+                    "total_variance_explained_y": total_explained_y,
+                    "n_components": len(explained_variance_ratio),
+                    "statistics": {
+                        "total_variance_explained": total_explained,
+                        "avg_ratio": avg_ratio,
+                        "max_ratio": max_ratio,
+                        "min_ratio": min_ratio,
+                        "r2_score": r2_score,
+                    },
+                    "statistics_y": (
+                        {
+                            "total_variance_explained": total_explained_y,
+                            "avg_ratio": avg_ratio_y,
+                            "max_ratio": max_ratio_y,
+                            "min_ratio": min_ratio_y,
+                        }
+                        if explained_variance_ratio_y is not None
+                        else None
+                    ),
+                    "component_details": component_details,
+                    "component_details_y": component_details_y,
+                },
+                "view_info": {
+                    "type": "explained_variance_ratio",
+                    "title": title,
+                    "model_type": model_type,
+                    "n_components": len(explained_variance_ratio),
+                    "show_cumulative": show_cumulative,
+                    "color_scheme": color_scheme,
+                    "create_time": datetime.now().isoformat(),
+                    "recommendation_thresholds": thresholds,
+                },
+                "chart": chart_html,
+            }
+
+            output_data = ensure_json_serializable(output_data)
+            saved_output = self.save_outputs(output_data)
+
+            msg = (
+                f"主成分方差解释率图创建成功: {model_type}, {len(explained_variance_ratio)} 个成分, "
+                f"总解释方差: {cumulative_ratio[-1]:.1%}"
+                if len(cumulative_ratio)
+                else "主成分方差解释率图创建成功"
+            )
+            return True, msg, saved_output
+
+        except Exception as e:
+            error_msg = f"主成分方差解释率图创建失败: {str(e)}"
+            self.log(error_msg, "error")
+            return False, error_msg, {}
+
+    def _get_color_scheme(self, scheme_name: str) -> List[str]:
+        color_schemes = {
+            "default": ["#1f77b4", "#ff7f0e", "#2ca02c", "#d62728", "#9467bd"],
+            "blue": ["#1f77b4", "#87ceeb", "#4169e1", "#0000ff", "#6495ed"],
+            "green": ["#2ca02c", "#90ee90", "#32cd32", "#228b22", "#00ff00"],
+            "orange": ["#ff7f0e", "#ffa500", "#ff8c00", "#ff6347", "#ffd700"],
+            "purple": ["#9467bd", "#dda0dd", "#9370db", "#8a2be2", "#da70d6"],
+        }
+        return color_schemes.get(scheme_name, color_schemes["default"])

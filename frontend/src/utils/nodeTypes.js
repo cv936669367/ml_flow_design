@@ -1,7 +1,7 @@
 /*
  * @Author: H_x
  * @Date: 2025-09-03 13:14:44
- * @LastEditTime: 2025-10-11 12:31:20
+ * @LastEditTime: 2025-10-15 23:43:26
  * @LastEditors: H_x
  * @Description: 
  * @FilePath: /ai_flow_design/frontend/src/utils/nodeTypes.js
@@ -294,8 +294,44 @@ export const DATA_IMPORT_NODES = [
     color: "#52c41a",
     description: "从数据库查询数据",
     inputs: [],
-    outputs: [{ name: "data", label: "DataFrame", type: "dataframe" }],
+    outputs: [
+      { name: "data", label: "数据", type: "dataframe" },
+      { name: "columns", label: "列名", type: "array" },
+    ],
     config: {
+      bucket: {
+        type: "string",
+        label: "存储桶",
+        required: true,
+        show: false,
+      },
+      object_name: {
+        type: "string",
+        label: "对象名称",
+        required: true,
+        show: false,
+      },
+      file_name: {
+        type: "file",
+        label: "jar包",
+        required: true,
+        accept: ".jar",
+      },
+      username: {
+        type: "string",
+        label: "用户名",
+        required: true,
+      },
+      password: {
+        type: "string",
+        label: "密码",
+        required: true,
+      },
+      driver_class: {
+        type: "string",
+        label: "驱动类",
+        required: true,
+      },
       connection_string: {
         type: "string",
         label: "连接字符串",
@@ -1080,12 +1116,6 @@ export const VISUALIZATION_NODES = [
         default: true,
         description: "是否在热力图上显示相关系数数值"
       },
-      figure_size: {
-        type: "text",
-        label: "图形尺寸",
-        default: "10,8",
-        description: "图形尺寸，格式：宽,高（英寸）"
-      }
     },
   },
   {
@@ -1426,7 +1456,57 @@ export const VISUALIZATION_NODES = [
       title: { type: "string", label: "图表标题" },
     },
   },
-
+  {
+    type: "explained_variance_ratio",
+    label: "主成分方差解释率图",
+    icon: "BarChart",
+    category: NODE_CATEGORIES.VISUALIZATION,
+    color: "#eb2f96",
+    description: "展示主成分分析(PCA)、偏最小二乘(PLS)、因子分析(FA)等模型的方差解释率",
+    inputs: [{ name: "model", label: "训练模型", type: "model" }],
+    outputs: [],
+    config: {
+      title: {
+        type: "string",
+        label: "图表标题",
+        default: "主成分方差解释率",
+        description: "图表的标题"
+      },
+      show_cumulative: {
+        type: "boolean",
+        label: "显示累积解释率",
+        default: true,
+        description: "是否显示累积方差解释率"
+      },
+      max_components: {
+        type: "number",
+        label: "最大成分数",
+        default: 10,
+        min: 1,
+        max: 50,
+        description: "显示的最大主成分数量"
+      },
+      color_scheme: {
+        type: "select",
+        label: "颜色方案",
+        default: "default",
+        options: [
+          { value: "default", label: "默认配色" },
+          { value: "blue", label: "蓝色系" },
+          { value: "green", label: "绿色系" },
+          { value: "orange", label: "橙色系" },
+          { value: "purple", label: "紫色系" }
+        ],
+        description: "柱状图的颜色配色方案"
+      },
+      show_values: {
+        type: "boolean",
+        label: "显示数值",
+        default: true,
+        description: "是否在柱状图上显示方差解释率数值"
+      },
+    },
+  },
 ];
 
 // 预测节点

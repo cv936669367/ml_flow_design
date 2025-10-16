@@ -35,9 +35,12 @@
     <!-- ROC曲线视图 -->
     <ROCCurveView v-if="shouldShowROCCurve" :execution-data="executionData" />
 
+    <!-- 主成分方差解释率视图 -->
+    <ExplainedVarianceRatioView v-if="shouldShowExplainedVarianceRatio" :execution-data="executionData" />
+
     <!-- 暂无数据提示 -->
     <div
-      v-if="!shouldShowTable && !shouldShowHeatmap && !shouldShowFeatureImportance && !shouldShowFactorTrendLine && !shouldShowFactorDistribution && !shouldShowPredictionLineComparison && !shouldShowPredictionScatterCross && !shouldShowLossCurve && !shouldShowROCCurve"
+      v-if="!shouldShowTable && !shouldShowHeatmap && !shouldShowFeatureImportance && !shouldShowFactorTrendLine && !shouldShowFactorDistribution && !shouldShowPredictionLineComparison && !shouldShowPredictionScatterCross && !shouldShowLossCurve && !shouldShowROCCurve && !shouldShowExplainedVarianceRatio"
       class="no-data">
       <p>暂无可视化数据</p>
     </div>
@@ -55,6 +58,7 @@ import PredictionLineComparisonView from './PredictionLineComparisonView.vue'
 import PredictionScatterCrossView from './PredictionScatterCrossView.vue'
 import LossCurveView from './LossCurveView.vue'
 import ROCCurveView from './ROCCurveView.vue'
+import ExplainedVarianceRatioView from './ExplainedVarianceRatioView.vue'
 
 const props = defineProps({
   executionData: {
@@ -128,6 +132,13 @@ const shouldShowLossCurve = computed(() => {
 const shouldShowROCCurve = computed(() => {
   return props.executionData &&
     props.executionData.chart_type === 'roc_curve' &&
+    props.executionData.chart_data
+})
+
+// 判断是否显示主成分方差解释率图
+const shouldShowExplainedVarianceRatio = computed(() => {
+  return props.executionData &&
+    props.executionData.chart_type === 'explained_variance_ratio' &&
     props.executionData.chart_data
 })
 </script>
