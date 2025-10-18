@@ -12,6 +12,8 @@ import logging
 from typing import Dict, Any, Tuple, List, Union
 from datetime import datetime
 import warnings
+import ast
+import re
 
 from sklearn.metrics import (
     accuracy_score,
@@ -25,6 +27,12 @@ from sklearn.metrics import (
     r2_score,
     classification_report,
     confusion_matrix,
+)
+from sklearn.model_selection import (
+    KFold,
+    TimeSeriesSplit,
+    GridSearchCV,
+    cross_val_score,
 )
 
 warnings.filterwarnings("ignore")
@@ -43,6 +51,7 @@ class ModelEvaluationExecutor(BaseNodeExecutor):
     - confusion_matrix: 混淆矩阵生成
     - classification_report: 分类报告生成
     - roc_curve: ROC曲线数据生成
+    - cross_validation: 交叉验证
     """
 
     def execute(self, input_data: Dict[str, Any]) -> Tuple[bool, str, Dict[str, Any]]:
@@ -73,8 +82,8 @@ class ModelEvaluationExecutor(BaseNodeExecutor):
                 return self._execute_confusion_matrix(prepared_input)
             elif self.node_type == "classification_report":
                 return self._execute_classification_report(prepared_input)
-            elif self.node_type == "roc_curve":
-                return self._execute_roc_curve(prepared_input)
+            elif self.node_type == "cross_validation":
+                return self._execute_cross_validation(prepared_input)
             else:
                 return False, f"不支持的模型评估类型: {self.node_type}", {}
 
@@ -292,85 +301,251 @@ class ModelEvaluationExecutor(BaseNodeExecutor):
             self.log(error_msg, "error")
             return False, error_msg, {}
 
-    def _execute_roc_curve(
+    def _execute_cross_validation(
         self, input_data: Dict[str, Any]
     ) -> Tuple[bool, str, Dict[str, Any]]:
         """
-        执行ROC曲线数据生成
+        执行交叉验证
 
-        Args:
-            input_data: 输入数据
+        Inputs (依据前端配置):
+        - X_train: 训练特征矩阵 (dataframe)
+        - y_train: 训练目标向量 (dataframe)
+        - model: 模型 (model)
 
-        Returns:
-            (是否成功, 消息, 输出数据)
+        Config:
+        - is_time_series: 是否时间序列 (bool, 默认 False)
+        - cv: 折数 (int, 默认 5)
+        - scoring: 指标 (字符串，默认 'r2')
+
+        Outputs:
+        - cv_scores: 各折评分的DataFrame
+        - best_params: 最佳参数 (若存在参数网格)
+        - best_model: 最佳模型 (若进行了参数搜索，否则为在全量数据上拟合的原模型)
         """
         try:
-            # 准备数据
-            y_true_data = input_data.get("y_true")
-            y_score_data = input_data.get("y_score")
+            # 读取输入
+            X_train = input_data.get("X_train")
+            y_train = input_data.get("y_train")
+            model = input_data.get("model")
 
-            if y_true_data is None:
-                return False, "缺少真实值数据 (y_true)", {}
-            if y_score_data is None:
-                return False, "缺少预测概率数据 (y_score)", {}
+            if X_train is None:
+                return False, "缺少训练特征矩阵 X_train", {}
+            if y_train is None:
+                return False, "缺少训练目标向量 y_train", {}
+            if model is None:
+                return False, "缺少模型对象 model", {}
 
-            # 转换数据
-            if isinstance(y_true_data, dict):
-                y_true_df = pd.DataFrame(y_true_data)
+            # 转换y为恰当形状
+            if isinstance(y_train, pd.DataFrame):
+                if y_train.shape[1] == 1:
+                    # 单列目标 -> 一维向量
+                    y = y_train.iloc[:, 0].values
+                else:
+                    # 多输出目标 -> 保留二维形状 (n_samples, n_outputs)
+                    y = y_train.values
+            elif isinstance(y_train, pd.Series):
+                y = y_train.values
             else:
-                y_true_df = y_true_data
+                # 数组或其他类型 -> 尝试保持原始形状
+                y = np.array(y_train)
 
-            if isinstance(y_score_data, dict):
-                y_score_df = pd.DataFrame(y_score_data)
+            # X转为numpy或保持DataFrame，sklearn可直接接受DataFrame
+            X = X_train
+
+            # 配置参数
+            is_time_series = self.get_config_value("is_time_series", False)
+            cv_folds = int(self.get_config_value("cv", 5))
+            metric = self.get_config_value("scoring", "r2")
+
+            # 选择CV拆分器
+            if is_time_series:
+                if cv_folds < 2:
+                    cv_folds = 2
+                cv_splitter = TimeSeriesSplit(n_splits=cv_folds)
             else:
-                y_score_df = y_score_data
+                cv_splitter = KFold(n_splits=cv_folds, shuffle=True, random_state=42)
 
-            # 提取数值
-            if isinstance(y_true_df, pd.DataFrame):
-                y_true = (
-                    y_true_df.iloc[:, 0].values
-                    if len(y_true_df.columns) == 1
-                    else y_true_df.values.flatten()
-                )
-            else:
-                y_true = np.array(y_true_df).flatten()
+            # 为分类评分选择合适的一维y（多列时只用第一列）
+            classification_metrics = {
+                "accuracy",
+                "precision",
+                "recall",
+                "f1",
+                "auc_roc",
+            }
+            metric_lower = (metric or "").lower()
+            y_for_metric = y
+            if metric_lower in classification_metrics and np.ndim(y) != 1:
+                try:
+                    y_for_metric = y[:, 0]
+                    self.log("y为多列，分类类评分仅使用第一列进行评分", "warning")
+                except Exception:
+                    y_for_metric = np.array(y).reshape(-1)
+                    self.log("y为多列且无法索引，退化为展平处理进行评分", "warning")
 
-            if isinstance(y_score_df, pd.DataFrame):
-                y_score = (
-                    y_score_df.iloc[:, 0].values
-                    if len(y_score_df.columns) == 1
-                    else y_score_df.values.flatten()
-                )
-            else:
-                y_score = np.array(y_score_df).flatten()
+            # 映射scoring到sklearn可识别的字符串
+            def _map_scoring(metric_name: str, y_vec: np.ndarray) -> str:
+                m = (metric_name or "").lower()
+                if m == "mse":
+                    return "neg_mean_squared_error"
+                if m == "rmse":
+                    # 使用MSE评分，后续再sqrt转换成RMSE
+                    return "neg_mean_squared_error"
+                if m == "mae":
+                    return "neg_mean_absolute_error"
+                if m == "r2":
+                    return "r2"
+                if m == "accuracy":
+                    return "accuracy"
+                if m == "precision":
+                    return "precision_macro"
+                if m == "recall":
+                    return "recall_macro"
+                if m == "f1":
+                    return "f1_macro"
+                if m == "auc_roc":
+                    # 二分类使用roc_auc，多分类用ovr
+                    try:
+                        n_classes = len(np.unique(y_vec))
+                    except Exception:
+                        n_classes = 2
+                    return "roc_auc" if n_classes <= 2 else "roc_auc_ovr"
+                # 默认回归的r2
+                return "r2"
 
-            # 获取配置
-            pos_label = self.get_config_value("pos_label", None)
-            drop_intermediate = self.get_config_value("drop_intermediate", True)
+            scoring_str = _map_scoring(metric, y_for_metric)
 
-            # 计算ROC曲线
-            fpr, tpr, thresholds = roc_curve(
-                y_true,
-                y_score,
-                pos_label=pos_label,
-                drop_intermediate=drop_intermediate,
+            # 运行交叉验证
+            # 针对不同评分选择适当的y（分类/ROC使用一维，回归保留多输出）
+            y_for_scoring = (
+                y if metric_lower in ["mse", "rmse", "mae", "r2"] else y_for_metric
             )
 
-            # 计算AUC
-            auc_score = roc_auc_score(y_true, y_score)
+            try:
+                scores_raw = cross_val_score(
+                    model, X, y_for_scoring, cv=cv_splitter, scoring=scoring_str
+                )
+            except Exception as e:
+                # 针对AUC在多分类的兼容回退到ovo
+                if metric.lower() == "auc_roc" and "roc_auc" in scoring_str:
+                    self.log(f"roc_auc评分失败，尝试使用ovo方案: {str(e)}", "warning")
+                    scoring_str = "roc_auc_ovo"
+                    scores_raw = cross_val_score(
+                        model, X, y_for_scoring, cv=cv_splitter, scoring=scoring_str
+                    )
+                else:
+                    raise
 
-            # 创建ROC数据DataFrame
-            roc_data = pd.DataFrame({"fpr": fpr, "tpr": tpr, "thresholds": thresholds})
+            # 将负向指标转换为正向表示，并处理RMSE
+            if metric_lower in ["mse", "mae", "rmse"]:
+                scores_pos = -scores_raw
+                if metric_lower == "rmse":
+                    scores_pos = np.sqrt(scores_pos)
+            else:
+                scores_pos = scores_raw
 
-            # 保存输出数据
-            output_data = {"roc_data": roc_data, "auc_score": float(auc_score)}
+            # 构建结果DataFrame
+            cv_scores_df = pd.DataFrame(
+                {
+                    "fold": np.arange(1, len(scores_pos) + 1),
+                    "score": scores_pos,
+                    "scoring": [metric] * len(scores_pos),
+                }
+            )
+
+            # 计算汇总
+            mean_score = float(np.mean(scores_pos))
+            std_score = float(np.std(scores_pos))
+
+            # 可选的参数搜索
+            best_params = None
+            best_model = None
+            param_grid = self.get_config_value("param_grid", None)
+            # 解析字符串型的param_grid（支持带#注释的Python字面量）
+            param_grid_obj = None
+            try:
+                if isinstance(param_grid, str):
+                    lines = []
+                    for line in param_grid.splitlines():
+                        # 去除行内注释
+                        if "#" in line:
+                            line = line.split("#", 1)[0]
+                        lines.append(line)
+                    cleaned = "\n".join(lines).strip()
+                    if cleaned:
+                        param_grid_obj = ast.literal_eval(cleaned)
+                        self.log(
+                            f"param_grid字符串解析成功: 类型={type(param_grid_obj)}"
+                        )
+                elif isinstance(param_grid, (dict, list)):
+                    param_grid_obj = param_grid
+            except Exception as pe:
+                self.log(
+                    f"param_grid字符串解析失败，将跳过参数搜索: {str(pe)}", "warning"
+                )
+                param_grid_obj = None
+            try:
+                print(
+                    param_grid,
+                    isinstance(param_grid, (dict, list)),
+                    len(param_grid) > 0,
+                    "xxxxxxxxxx",
+                )
+                if isinstance(param_grid_obj, (dict, list)) and len(param_grid_obj) > 0:
+                    grid = GridSearchCV(
+                        estimator=model,
+                        param_grid=param_grid_obj,
+                        cv=cv_splitter,
+                        scoring=scoring_str,
+                        n_jobs=-1,
+                    )
+                    # 对于分类评分，使用一维y；回归评分保留原始y
+                    grid.fit(X, y_for_scoring)
+                    best_model = grid.best_estimator_
+                    best_params = grid.best_params_
+                    self.log(f"参数搜索完成: 最佳参数={best_params}")
+                else:
+                    # 不进行参数搜索，直接在全量数据上拟合原模型
+                    try:
+                        model.fit(X, y)
+                        best_model = model
+                        best_params = {}
+                        self.log("未提供参数网格，返回全量拟合的原模型作为best_model")
+                    except Exception as fe:
+                        self.log(f"模型拟合失败: {str(fe)}", "warning")
+                        best_model = model
+                        best_params = {"fit_status": f"fit_failed: {str(fe)}"}
+            except Exception as e:
+                # 参数搜索失败，回退
+                self.log(f"参数搜索失败，回退到原模型: {str(e)}", "warning")
+                try:
+                    model.fit(X, y)
+                except Exception as fe:
+                    self.log(f"原模型拟合失败: {str(fe)}", "warning")
+                best_model = model
+                best_params = {"grid_error": str(e)}
+
+            # 输出数据
+            output_data = {
+                "cv_scores": cv_scores_df,
+                "best_params": best_params if best_params is not None else {},
+                "best_model": best_model,
+                "summary": {
+                    "scoring": metric,
+                    "mean_score": mean_score,
+                    "std_score": std_score,
+                    "cv": cv_folds,
+                    "is_time_series": bool(is_time_series),
+                },
+            }
+
             saved_output = self.save_outputs(output_data)
-
-            self.log(f"ROC曲线生成完成，AUC: {auc_score:.4f}")
-            return True, f"ROC曲线生成完成，AUC: {auc_score:.4f}", saved_output
+            msg = f"交叉验证完成: scoring={metric}, mean={mean_score:.4f}, std={std_score:.4f}, folds={cv_folds}"
+            self.log(msg)
+            return True, msg, saved_output
 
         except Exception as e:
-            error_msg = f"ROC曲线生成失败: {str(e)}"
+            error_msg = f"交叉验证失败: {str(e)}"
             self.log(error_msg, "error")
             return False, error_msg, {}
 

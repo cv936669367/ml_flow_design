@@ -400,6 +400,7 @@ class DataManager:
         # 首先检查是否是PyTorch模型（包括继承自nn.Module的自定义模型）
         try:
             import torch.nn as nn
+
             if isinstance(model, nn.Module):
                 return "torch"
         except ImportError:
@@ -543,18 +544,20 @@ class DataManager:
             try:
                 model = torch.load(data_stream, weights_only=False)
                 logger.info(f"成功加载 PyTorch 模型: {type(model)}")
-                
+
                 # 检查加载的对象是否为 OrderedDict（状态字典）
-                if isinstance(model, dict) or hasattr(model, 'keys'):
-                    logger.warning(f"加载的对象是字典类型 {type(model)}，可能是状态字典而不是完整模型")
-                    
+                if isinstance(model, dict) or hasattr(model, "keys"):
+                    logger.warning(
+                        f"加载的对象是字典类型 {type(model)}，可能是状态字典而不是完整模型"
+                    )
+
                 return model
             except Exception as torch_error:
                 logger.warning(f"PyTorch 模型加载失败: {torch_error}")
                 # 重置流位置并尝试 pickle
                 data_stream.seek(0)
                 raise torch_error
-                
+
         except Exception as e:
             logger.warning(f"PyTorch 模型加载失败，尝试使用 pickle: {e}")
             data_stream.seek(0)  # 重置流位置

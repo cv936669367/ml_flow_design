@@ -40,7 +40,10 @@
                   <!-- 字符串输入 -->
                   <el-input v-if="param.type === 'string'" v-model="nodeConfig.config[param.name]"
                     :placeholder="param.placeholder || param.default" @input="updateNodeConfig" />
-
+                  <!-- 字符串输入 -->
+                  <el-input v-else-if="param.type === 'password'" type="password" show-password
+                    v-model="nodeConfig.config[param.name]" :placeholder="param.placeholder || param.default"
+                    @input="updateNodeConfig" />
                   <!-- 数字输入 -->
                   <el-input-number v-else-if="param.type === 'number'" v-model="nodeConfig.config[param.name]"
                     :min="param.min" :max="param.max" :step="param.step || 1" :precision="param.precision"

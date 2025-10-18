@@ -334,6 +334,40 @@ export const SVG_ICON_LIBRARY = {
         <path d="M18 7.5l2 4.5" stroke="#722ed1" stroke-width="1"/>
         <text x="12" y="19" text-anchor="middle" font-size="3" fill="currentColor">lightGBM</text>
       </svg>
+    `,
+
+    // Ridge Regression
+    ridge_regression: `
+      <svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <rect x="3" y="3" width="18" height="18" rx="2" stroke="currentColor" stroke-width="2" fill="none"/>
+        <path d="M5 16l3-4 3 2 3-6 3 4" stroke="#722ed1" stroke-width="2" fill="none"/>
+        <circle cx="5" cy="16" r="1" fill="#722ed1"/>
+        <circle cx="8" cy="12" r="1" fill="#722ed1"/>
+        <circle cx="11" cy="14" r="1" fill="#722ed1"/>
+        <circle cx="14" cy="8" r="1" fill="#722ed1"/>
+        <circle cx="17" cy="12" r="1" fill="#722ed1"/>
+        <text x="9" y="8" text-anchor="middle" font-size="3.5" fill="currentColor">L2</text>
+      </svg>
+    `,
+
+    // SVM
+    svm: `
+      <svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <rect x="3" y="3" width="18" height="18" rx="2" stroke="currentColor" stroke-width="2" fill="none"/>
+        <!-- 中间决策边界（实线） -->
+        <path d="M5 19 L19 5" stroke="#9254de" stroke-width="2"/>
+        <!-- 两侧支持线（虚线） -->
+        <path d="M7 19 L22 7" stroke="#9254de" stroke-width="1.3" stroke-dasharray="2,2" opacity="0.7"/>
+        <path d="M3 15 L17 3" stroke="#9254de" stroke-width="1.3" stroke-dasharray="2,2" opacity="0.7"/>
+        <!-- 两类点：蓝色与红色，分隔于两侧 -->
+        <circle cx="6" cy="10" r="1.3" fill="#1890ff"/>
+        <circle cx="9" cy="9" r="1.3" fill="#1890ff"/>
+        <circle cx="9" cy="5" r="1.3" fill="#1890ff"/>
+        <circle cx="14" cy="16" r="1.3" fill="#f5222d"/>
+        <circle cx="18" cy="16" r="1.3" fill="#f5222d"/>
+        <circle cx="17" cy="12" r="1.3" fill="#f5222d"/>
+        <text x="15" y="19" text-anchor="middle" font-size="3.5" fill="currentColor">SVM</text>
+      </svg>
     `
   },
 
@@ -1042,6 +1076,8 @@ export const NODE_TYPE_TO_SVG_ICON = {
   "sarima": SVG_ICON_LIBRARY.MODEL.sarima,
   "xgboost": SVG_ICON_LIBRARY.MODEL.xgboost,
   "lightgbm": SVG_ICON_LIBRARY.MODEL.lightgbm,
+  "ridge_regression": SVG_ICON_LIBRARY.MODEL.ridge_regression,
+  "svm": SVG_ICON_LIBRARY.MODEL.svm,
 
   // 深度学习模型节点图标映射
   "bp_neural_network": SVG_ICON_LIBRARY.DEEP_LEARNING.bp_neural_network,

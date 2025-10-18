@@ -343,7 +343,7 @@ export const useFlowStore = defineStore("flow", () => {
           );
         }
 
-        ElMessage.success("流程执行成功");
+        ElMessage.success("流程开始执行");
         return true;
       } else {
         ElMessage.error(`流程执行失败: ${result.error}`);
@@ -405,67 +405,6 @@ export const useFlowStore = defineStore("flow", () => {
     }
   };
 
-  // 执行流程（兼容旧API）
-  const executeFlow = async () => {
-    console.warn("executeFlow is deprecated, use executeFlowInstance instead");
-    if (currentInstanceId.value) {
-      return executeFlowInstance();
-    }
-
-    isExecuting.value = true;
-
-    try {
-      // 重置所有节点状态
-      nodes.value.forEach((node) => {
-        updateNodeStatus(node.id, "pending");
-      });
-
-      const flowConfig = {
-        nodes: nodes.value.map((node) => ({
-          id: node.id,
-          type: node.data.type,
-          config: node.data.config,
-        })),
-        edges: edges.value.map((edge) => ({
-          from: edge.from,
-          to: edge.to,
-          fromPort: edge.fromPort,
-          toPort: edge.toPort,
-        })),
-      };
-
-      const result = await flowApi.executeFlow(flowConfig);
-
-      // 更新执行结果
-      if (result.success) {
-        Object.entries(result.node_results || {}).forEach(
-          ([nodeId, nodeResult]) => {
-            updateNodeStatus(
-              nodeId,
-              nodeResult.success ? "success" : "error",
-              {
-                output_data: nodeResult.result,
-                error: nodeResult.error
-              }
-            );
-          },
-        );
-
-        executionResults.value = result;
-        ElMessage.success("流程执行成功");
-        return true;
-      } else {
-        ElMessage.error(`流程执行失败: ${result.error}`);
-        return false;
-      }
-    } catch (error) {
-      console.error("Flow execution error:", error);
-      ElMessage.error("流程执行出错");
-      return false;
-    } finally {
-      isExecuting.value = false;
-    }
-  };
 
   // ========== 流程实例管理 ==========
   // 当前流程实例ID
@@ -863,9 +802,6 @@ export const useFlowStore = defineStore("flow", () => {
         "category": data.category,
         "output": data.output,
       });
-      if (data.status === "error") {
-        ElMessage.error(`流程执行失败: ${data.error || "未知错误"}`);
-      }
     });
 
     // 监听流程执行状态更新
@@ -1013,7 +949,6 @@ export const useFlowStore = defineStore("flow", () => {
     selectEdge,
     clearSelection,
     validateFlow,
-    executeFlow,
     clearFlow,
     refreshCanvas,
     getNodeInputData,

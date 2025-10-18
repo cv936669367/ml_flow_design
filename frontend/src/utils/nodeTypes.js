@@ -1,7 +1,7 @@
 /*
  * @Author: H_x
  * @Date: 2025-09-03 13:14:44
- * @LastEditTime: 2025-10-15 23:43:26
+ * @LastEditTime: 2025-10-19 00:16:08
  * @LastEditors: H_x
  * @Description: 
  * @FilePath: /ai_flow_design/frontend/src/utils/nodeTypes.js
@@ -321,23 +321,27 @@ export const DATA_IMPORT_NODES = [
         type: "string",
         label: "用户名",
         required: true,
+        description: "数据库用户名",
       },
       password: {
-        type: "string",
+        type: "password",
         label: "密码",
         required: true,
+        description: "数据库密码",
       },
       driver_class: {
         type: "string",
         label: "驱动类",
         required: true,
+        description: "数据库驱动类名如: com.mysql.cj.jdbc.Driver",
       },
       connection_string: {
         type: "string",
         label: "连接字符串",
         required: true,
+        description: "数据库连接字符串如: jdbc:mysql://localhost:3306/",
       },
-      query: { type: "textarea", label: "SQL查询", required: true },
+      query: { type: "textarea", label: "SQL查询", required: true, description: "要执行的SQL查询语句" },
     },
   },
 
@@ -555,6 +559,110 @@ export const MODEL_NODES = [
         acceptedTypes: ["number", "optimization_result"],
       },
       whiten: { type: "boolean", label: "白化", default: false },
+    },
+  },
+  {
+    type: "ridge_regression",
+    label: "岭回归",
+    icon: "DataLine",
+    category: NODE_CATEGORIES.MODEL,
+    color: "#722ed1",
+    description: "线性回归的L2正则化版本，需要特征数据X和目标数据y",
+    inputs: [
+      { name: "X", label: "特征数据(X)", type: "dataframe" },
+      { name: "y", label: "目标数据(y)", type: "dataframe" }
+    ],
+    outputs: [{ name: "model", label: "岭回归模型", type: "model" }],
+    config: {
+      alpha: {
+        type: "number",
+        label: "正则化强度(alpha)",
+        default: 1.0,
+        min: 0.0,
+        step: 0.1,
+        acceptedTypes: ["number", "optimization_result"],
+      },
+      fit_intercept: {
+        type: "boolean",
+        label: "拟合截距",
+        default: true
+      }
+    },
+  },
+  {
+    type: "svm",
+    label: "SVM支持向量机",
+    icon: "Histogram",
+    category: NODE_CATEGORIES.MODEL,
+    color: "#722ed1",
+    description: "支持向量机算法，适用于分类和回归任务",
+    inputs: [
+      { name: "X", label: "特征数据(X)", type: "dataframe" },
+      { name: "y", label: "目标数据(y)", type: "dataframe" }
+    ],
+    outputs: [{ name: "model", label: "SVM模型", type: "model" }],
+    config: {
+      task_type: {
+        type: "select",
+        label: "任务类型",
+        options: [
+          { label: "回归", value: "regression" },
+          { label: "分类", value: "classification" },
+        ],
+        default: "regression",
+      },
+      kernel: {
+        type: "select",
+        label: "核函数",
+        options: [
+          { label: "RBF", value: "rbf" },
+          { label: "线性", value: "linear" },
+          { label: "多项式", value: "poly" },
+          { label: "Sigmoid", value: "sigmoid" },
+        ],
+        default: "rbf",
+      },
+      C: {
+        type: "number",
+        label: "正则化参数(C)",
+        default: 1.0,
+        min: 0.0,
+        step: 0.1,
+        connectable: true,
+        acceptedTypes: ["number", "optimization_result"],
+      },
+      gamma: {
+        type: "select",
+        label: "gamma",
+        options: [
+          { label: "scale", value: "scale" },
+          { label: "auto", value: "auto" },
+        ],
+        default: "scale",
+      },
+      degree: {
+        type: "number",
+        label: "多项式阶数(degree)",
+        default: 3,
+        min: 1,
+        step: 1,
+        connectable: true,
+        acceptedTypes: ["number", "optimization_result"],
+      },
+      epsilon: {
+        type: "number",
+        label: "ε（SVR）",
+        default: 0.1,
+        min: 0.0,
+        step: 0.01,
+        connectable: true,
+        acceptedTypes: ["number", "optimization_result"],
+      },
+      probability: {
+        type: "boolean",
+        label: "概率输出（SVC）",
+        default: false,
+      },
     },
   },
   {
@@ -807,6 +915,7 @@ export const MODEL_NODES = [
       random_state: { type: "number", label: "随机种子", default: 42 },
     },
   },
+
 ];
 
 // 深度学习模型节点
@@ -1793,6 +1902,70 @@ export const EVALUATION_NODES = [
         default: ["mse", "rmse", "mae", "r2"],
         description: "选择要计算的评估指标"
       }
+    },
+  },
+  {
+    type: "cross_validation",
+    label: "交叉验证",
+    icon: "cross_validation",
+    category: NODE_CATEGORIES.EVALUATION,
+    color: "#f5222d",
+    description: "使用交叉验证评估模型性能",
+    inputs: [
+      { name: "X_train", label: "训练特征矩阵", type: "dataframe" },
+      { name: "y_train", label: "训练目标向量", type: "dataframe" },
+      { name: "model", label: "模型", type: "model" },
+    ],
+    outputs: [
+      { name: "cv_scores", label: "交叉验证分数", type: "dataframe" },
+      { name: "best_params", label: "最佳参数", type: "object" },
+      { name: "best_model", label: "最好模型", type: "model" }
+    ],
+    config: {
+      is_time_series: {
+        type: "select",
+        label: "是否时间序列数据",
+        required: true,
+        options: [
+          { label: "是", value: true },
+          { label: "否", value: false }
+        ],
+        default: false,
+        description: "选择是否为时间序列数据"
+      },
+      cv: {
+        type: "number",
+        label: "交叉验证折数",
+        default: 5,
+        required: true,
+        min: 2,
+        description: "选择用于交叉验证的折数"
+      },
+      param_grid: {
+        type: "textarea",
+        label: "参数网格",
+        required: true,
+        default: '{}',
+        description: "用于网格搜索的参数网格"
+      },
+      scoring: {
+        type: "select",
+        label: "评估指标",
+        required: true,
+        options: [
+          { label: "均方误差(MSE)", value: "mse" },
+          { label: "均方根误差(RMSE)", value: "rmse" },
+          { label: "平均绝对误差(MAE)", value: "mae" },
+          { label: "R²决定系数", value: "r2" },
+          { label: "准确率(Accuracy)", value: "accuracy" },
+          { label: "精确率(Precision)", value: "precision" },
+          { label: "召回率(Recall)", value: "recall" },
+          { label: "F1分数", value: "f1" },
+          { label: "AUC-ROC", value: "auc_roc" }
+        ],
+        default: "r2",
+        description: "选择要计算的评估指标"
+      },
     },
   },
   {

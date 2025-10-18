@@ -11,7 +11,7 @@ import numpy as np
 import joblib
 import pickle
 from sklearn.ensemble import RandomForestClassifier, RandomForestRegressor
-from sklearn.linear_model import LogisticRegression, LinearRegression
+from sklearn.linear_model import LogisticRegression, LinearRegression, Ridge
 from sklearn.svm import SVC, SVR
 from sklearn.tree import DecisionTreeClassifier, DecisionTreeRegressor
 from sklearn.neighbors import KNeighborsClassifier, KNeighborsRegressor
@@ -19,6 +19,7 @@ from sklearn.naive_bayes import GaussianNB
 from sklearn.cluster import KMeans, DBSCAN
 from sklearn.decomposition import PCA
 from sklearn.cross_decomposition import PLSRegression
+from sklearn.multioutput import MultiOutputRegressor
 from sklearn.model_selection import GridSearchCV, RandomizedSearchCV, cross_val_score
 from sklearn.metrics import (
     accuracy_score,
@@ -235,12 +236,16 @@ class MachineLearningExecutor(BaseNodeExecutor):
                 return self._execute_pca(prepared_input)
             elif self.node_type == "pls":
                 return self._execute_pls(prepared_input)
+            elif self.node_type == "ridge_regression":
+                return self._execute_ridge_regression(prepared_input)
             elif self.node_type == "sarima":
                 return self._execute_sarima(prepared_input)
             elif self.node_type == "xgboost":
                 return self._execute_xgboost(prepared_input)
             elif self.node_type == "lightgbm":
                 return self._execute_lightgbm(prepared_input)
+            elif self.node_type == "svm":
+                return self._execute_svm(prepared_input)
             else:
                 return False, f"不支持的机器学习类型: {self.node_type}", {}
 
@@ -484,6 +489,141 @@ class MachineLearningExecutor(BaseNodeExecutor):
         except Exception as e:
             self.log(f"PLS执行失败: {str(e)}", level="error")
             return False, f"PLS执行失败: {str(e)}", {}
+
+    def _execute_ridge_regression(
+        self, input_data: Dict[str, Any]
+    ) -> Tuple[bool, str, Dict[str, Any]]:
+        """执行岭回归模型"""
+        try:
+            alpha = self.get_config_value("alpha", 1.0)
+            fit_intercept = self.get_config_value("fit_intercept", True)
+
+            X = input_data.get("X")
+            y = input_data.get("y")
+
+            if X is None:
+                return False, "缺少输入数据X", {}
+            if y is None:
+                return False, "缺少目标变量y", {}
+
+            X, y, error_msg = self._validate_and_clean_data(X, y)
+            if error_msg:
+                return False, error_msg, {}
+
+            model = Ridge(alpha=alpha, fit_intercept=fit_intercept)
+            model.fit(X, y)
+            self.log("岭回归模型训练完成")
+
+            output_data = {
+                "model": self._save_model_to_minio(model, "ridge_regression_model"),
+                "coefficients": np.atleast_2d(model.coef_).tolist(),
+                "intercept": (
+                    model.intercept_.tolist()
+                    if isinstance(model.intercept_, np.ndarray)
+                    else float(model.intercept_)
+                ),
+                "model_info": {
+                    "model_type": "RidgeRegression",
+                    "alpha": alpha,
+                    "fit_intercept": fit_intercept,
+                    "n_features": X.shape[1],
+                    "n_samples": len(X),
+                },
+            }
+
+            saved_output = self.save_outputs(output_data)
+            return True, "岭回归模型训练完成", saved_output
+
+        except Exception as e:
+            self.log(f"岭回归执行失败: {str(e)}", level="error")
+            return False, f"岭回归执行失败: {str(e)}", {}
+
+    def _execute_svm(
+        self, input_data: Dict[str, Any]
+    ) -> Tuple[bool, str, Dict[str, Any]]:
+        """执行SVM模型（分类/回归）"""
+        try:
+            # 获取配置
+            task_type = self.get_config_value("task_type", "regression")
+            kernel = self.get_config_value("kernel", "rbf")
+            C = self.get_config_value("C", 1.0)
+            gamma = self.get_config_value("gamma", "scale")
+            degree = self.get_config_value("degree", 3)
+            epsilon = self.get_config_value("epsilon", 0.1)
+            probability = self.get_config_value("probability", False)
+
+            # 获取数据
+            X = input_data.get("X")
+            y = input_data.get("y")
+            if X is None:
+                return False, "缺少输入数据X", {}
+            if y is None:
+                return False, "缺少目标变量y", {}
+
+            X, y, error_msg = self._validate_and_clean_data(X, y)
+            if error_msg:
+                return False, error_msg, {}
+
+            # 分类或回归
+            if task_type == "classification":
+                # 如果y是二维，取第一列
+                if y.ndim > 1:
+                    self.log("y为多列，分类任务将使用第一列", level="warning")
+                    y_used = y[:, 0]
+                else:
+                    y_used = y
+                model = SVC(kernel=kernel, C=C, gamma=gamma, degree=degree, probability=probability)
+                model.fit(X, y_used)
+                model_info = {
+                    "model_type": "SVC",
+                    "task_type": task_type,
+                    "kernel": kernel,
+                    "C": C,
+                    "gamma": gamma,
+                    "degree": degree,
+                    "probability": probability,
+                    "n_features": X.shape[1],
+                    "n_samples": len(X),
+                }
+                extra = {"n_support": model.n_support_.tolist()} if hasattr(model, "n_support_") else {}
+            else:
+                # 回归支持多输出
+                try:
+                    base = SVR(kernel=kernel, C=C, gamma=gamma, degree=degree, epsilon=epsilon)
+                    if y.ndim > 1:
+                        model = MultiOutputRegressor(base)
+                    else:
+                        model = base
+                    model.fit(X, y)
+                except Exception as e:
+                    return False, f"SVR训练失败: {str(e)}", {}
+                model_info = {
+                    "model_type": "SVR",
+                    "task_type": task_type,
+                    "kernel": kernel,
+                    "C": C,
+                    "gamma": gamma,
+                    "degree": degree,
+                    "epsilon": epsilon,
+                    "n_features": X.shape[1],
+                    "n_samples": len(X),
+                }
+                extra = {}
+
+            self.log("SVM模型训练完成")
+
+            output_data = {
+                "model": self._save_model_to_minio(model, "svm_model"),
+                "model_info": model_info,
+            }
+            output_data.update(extra)
+
+            saved_output = self.save_outputs(output_data)
+            return True, "SVM模型训练完成", saved_output
+
+        except Exception as e:
+            self.log(f"SVM执行失败: {str(e)}", level="error")
+            return False, f"SVM执行失败: {str(e)}", {}
 
     def _execute_sarima(
         self, input_data: Dict[str, Any]

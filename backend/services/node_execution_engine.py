@@ -64,6 +64,7 @@ class NodeExecutionEngine:
             "model_evaluation": ModelEvaluationExecutor,
             "confusion_matrix": ModelEvaluationExecutor,
             "classification_report": ModelEvaluationExecutor,
+            "cross_validation": ModelEvaluationExecutor,
             # 可视化类型
             "bar_chart": VisualizationExecutor,
             "line_chart": VisualizationExecutor,

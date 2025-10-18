@@ -64,7 +64,9 @@
                             <div class="c-col-right">
                                 <el-tooltip :content="truncateText(`${opt.value}\n`, 100)"
                                     :disabled="!shouldShowTooltip(opt.value)" placement="top" effect="dark">
-                                    <div class="truncated-text">{{ truncateText(opt.value) }}</div>
+                                    <div class="truncated-text">{{ truncateText(['password', 'pwd'].includes(opt.name) ?
+                                        '******' : opt.value)
+                                    }}</div>
                                 </el-tooltip>
                             </div>
                         </div>
@@ -112,8 +114,13 @@ import NodeStatusPanel from './NodeStatusPanel.vue';
 import ChartsIndex from './charts/index.vue';
 import { Grid } from '@element-plus/icons-vue';
 
+// 扩展 RGNode，添加新属性
+interface ExtendedRGNode extends RGNode {
+    data?: any;
+    executionData?: any;
+}
 const { node, dataTypeColorMap } = defineProps<{
-    node: RGNode,
+    node: ExtendedRGNode,
     dataTypeColorMap: any
 }>();
 const emit = defineEmits(['port-mousedown', 'execute-node']);
