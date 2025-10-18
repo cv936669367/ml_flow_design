@@ -10,6 +10,16 @@
       <template #graph-plug>
         <RGMiniView width="300px" height="130px" position="tr" />
         <RGEditingReferenceLine />
+        <RGBackground>
+          <div :style="{
+            width: '100%',
+            height: '100%',
+            backgroundImage: `url('/watermark.png')`,
+            backgroundSize: '200px 200px',
+            backgroundRepeat: 'repeat',
+            backgroundColor: '#25242ce6'
+          }" />
+        </RGBackground>
       </template>
     </RelationGraph>
   </div>
@@ -30,6 +40,7 @@ import {
   RelationGraph,
   RGMiniView,
   RGEditingReferenceLine,
+  RGBackground
 } from "relation-graph-vue3";
 
 import { useFlowStore } from "@/stores/flowStore";

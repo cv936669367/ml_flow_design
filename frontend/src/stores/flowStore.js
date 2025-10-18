@@ -470,6 +470,26 @@ export const useFlowStore = defineStore("flow", () => {
       if (result.success) {
         currentInstanceId.value = result.data?.id || result.id;
         ElMessage.success("流程实例保存成功");
+        // 先取消订阅当前实例
+        if (wsConnected.value && currentInstanceId.value) {
+          wsClient.send({
+            type: "unsubscribe_flow",
+            payload: {
+              instance_id: currentInstanceId.value
+            }
+          });
+        }
+        // 订阅WebSocket房间（仅使用instance_id）
+        if (wsConnected.value && currentInstanceId.value) {
+          console.log('订阅WebSocket房间，实例ID:', currentInstanceId.value);
+          wsClient.send({
+            type: 'subscribe_flow',
+            payload: {
+              instance_id: currentInstanceId.value
+            }
+          });
+          console.log('订阅消息已发送，房间: instance:' + currentInstanceId.value);
+        }
         return currentInstanceId.value;
       } else {
         ElMessage.error(`流程实例保存失败: ${result.error}`);
