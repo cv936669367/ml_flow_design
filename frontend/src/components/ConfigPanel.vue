@@ -528,6 +528,10 @@ const uploadSingleFile = async (file, param) => {
 
   // 使用uploadFileToMinio上传文件
   const bucket = "ai-instance-files";
+  if (!flowStore.currentInstanceId) {
+    ElMessage.error("请先保存流程实例");
+    return;
+  }
   const path = `${flowStore.currentInstanceId}/${props.selectedNode.id}`;
 
   uploadFileToMinio(file, bucket, path).then((res) => {
