@@ -134,7 +134,7 @@
                     @input="updateNodeConfig" />
 
                   <!-- Excel行列选择器 -->
-                  <ExcelSelectColRow v-else-if="param.type === 'excelSelectColRow'"
+                  <ExcelSelectColRow v-else-if="param.type === 'excelSelectColRow'" :min="param.min || 0"
                     v-model="nodeConfig.config[param.name]" :excel-config="getExcelConfig()"
                     :selection-type="param.selectionType || 'row'"
                     @update:modelValue="updateExcelSelection(param.name, $event)"

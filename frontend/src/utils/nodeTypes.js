@@ -1,7 +1,7 @@
 /*
  * @Author: H_x
  * @Date: 2025-09-03 13:14:44
- * @LastEditTime: 2025-10-19 00:16:08
+ * @LastEditTime: 2025-10-20 00:16:45
  * @LastEditors: H_x
  * @Description: 
  * @FilePath: /ai_flow_design/frontend/src/utils/nodeTypes.js
@@ -148,7 +148,8 @@ export const DATA_IMPORT_NODES = [
         type: "excelSelectColRow",
         label: "时间列",
         required: false,
-        default: 1,
+        min: 0,
+        description: "时间列索引，0表示不设置",
         selectionType: "column",
       },
       data_start_col: {
@@ -156,6 +157,8 @@ export const DATA_IMPORT_NODES = [
         label: "数据起始列",
         required: true,
         default: 2,
+        min: 1,
+        description: "数据起始列索引，从1开始",
         selectionType: "column",
       },
       data_start_row: {
@@ -163,6 +166,8 @@ export const DATA_IMPORT_NODES = [
         label: "数据起始行",
         required: true,
         default: 3,
+        min: 1,
+        description: "数据起始行索引，从1开始",
         selectionType: "row",
       },
       column_row: {
@@ -170,12 +175,16 @@ export const DATA_IMPORT_NODES = [
         label: "标题行",
         required: true,
         default: 1,
+        min: 1,
+        description: "标题行索引，从1开始",
         selectionType: "row",
       },
       column_name_row: {
         type: "excelSelectColRow",
         label: "标题名称行",
         default: 2,
+        min: 1,
+        description: "标题名称行索引，从1开始",
         selectionType: "row",
       },
     },
@@ -349,6 +358,57 @@ export const DATA_IMPORT_NODES = [
 
 // 数据处理节点
 export const DATA_PROCESS_NODES = [
+  {
+    type: "time_series_engineering",
+    label: "时间序列特征工程",
+    icon: "Tools",
+    category: NODE_CATEGORIES.DATA_PROCESS,
+    color: "#1890ff",
+    description: "对时间序列数据进行工程处理",
+    inputs: [
+      { name: 'columns', label: '处理列', type: 'array' },
+      { name: "data", label: "输入数据", type: "dataframe" },
+    ],
+    outputs: [
+      { name: "columns", label: "处理后列名", type: "array" },
+      { name: "data", label: "处理后数据", type: "dataframe" },
+    ],
+    config: {
+      feature_column: {
+        type: "select",
+        label: "处理列",
+        required: true,
+        description: "请选择需要处理的列",
+        refresh_button: true,
+        input_param_name: "columns"
+      },
+      feature_methods: {
+        type: "multiselect",
+        label: "特征方法",
+        required: true,
+        options: [
+          { label: "年", value: "year" },
+          { label: "月", value: "month" },
+          { label: "周", value: "week" },
+          { label: "星期几", value: "weekday" },
+          { label: "日", value: "day" },
+          { label: "时", value: "hour" },
+          { label: "分", value: "minute" },
+          { label: "秒", value: "second" },
+        ],
+      },
+      is_delete_feature_column: {
+        type: "select",
+        label: "删除处理列",
+        options: [
+          { label: "是", value: true },
+          { label: "否", value: false },
+        ],
+        default: true,
+        description: "是否删除处理列",
+      },
+    },
+  },
   {
     type: "data_completion",
     label: "数据补全",

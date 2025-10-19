@@ -207,6 +207,28 @@ export const SVG_ICON_LIBRARY = {
         <path d="M5 10l2-2 5 1 2-3 2 1 2-1" stroke="currentColor" stroke-width="2" fill="none"/>
       </svg>
     `,
+
+    // 时间序列特征工程
+    time_series_engineering: `
+      <svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <rect x="3" y="3" width="18" height="18" rx="2" stroke="currentColor" stroke-width="2" fill="none"/>
+        <!-- 左侧时钟 -->
+        <circle cx="8" cy="12" r="3" stroke="#1890ff" stroke-width="1.5" fill="none"/>
+        <line x1="8" y1="12" x2="8" y2="10.2" stroke="#1890ff" stroke-width="1.3"/>
+        <line x1="8" y1="12" x2="9.6" y2="12" stroke="#1890ff" stroke-width="1.3"/>
+        <circle cx="8" cy="12" r="0.5" fill="#1890ff"/>
+        <!-- 连接箭头 -->
+        <path d="M11 12h2" stroke="#1890ff" stroke-width="1.5"/>
+        <path d="M12.5 11l1.5 1-1.5 1" stroke="#1890ff" stroke-width="1.5" fill="none"/>
+        <!-- 右侧特征芯片 -->
+        <rect x="14" y="8" width="7" height="2.2" rx="1.1" fill="#52c41a" opacity="0.75"/>
+        <text x="17.5" y="9.6" text-anchor="middle" font-size="2.5" fill="#ffffff">Y</text>
+        <rect x="14" y="11" width="7" height="2.2" rx="1.1" fill="#52c41a" opacity="0.75"/>
+        <text x="17.5" y="12.6" text-anchor="middle" font-size="2.5" fill="#ffffff">M</text>
+        <rect x="14" y="14" width="7" height="2.2" rx="1.1" fill="#52c41a" opacity="0.75"/>
+        <text x="17.5" y="15.6" text-anchor="middle" font-size="2.5" fill="#ffffff">D</text>
+      </svg>
+    `,
   },
 
   // ==================== 机器学习模型节点图标 ====================
@@ -1067,6 +1089,7 @@ export const NODE_TYPE_TO_SVG_ICON = {
   "data_normalization": SVG_ICON_LIBRARY.DATA_PROCESS.data_normalization,
   "apply_scaler": SVG_ICON_LIBRARY.DATA_PROCESS.apply_scaler,
   "feature_importance": SVG_ICON_LIBRARY.DATA_PROCESS.feature_importance,
+  "time_series_engineering": SVG_ICON_LIBRARY.DATA_PROCESS.time_series_engineering,
 
   // 机器学习模型
   "pca": SVG_ICON_LIBRARY.MODEL.pca,

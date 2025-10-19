@@ -73,6 +73,8 @@ class DataProcessingExecutor(BaseNodeExecutor):
                 return self._execute_xy_split(prepared_input)
             elif self.node_type == "data_sampling":
                 return self._execute_data_sampling(prepared_input)
+            elif self.node_type == "time_series_engineering":
+                return self._execute_time_series_engineering(prepared_input)
             else:
                 return False, f"不支持的数据处理类型: {self.node_type}", {}
 
@@ -841,6 +843,120 @@ class DataProcessingExecutor(BaseNodeExecutor):
 
         except Exception as e:
             error_msg = f"特征工程失败: {str(e)}"
+            self.log(error_msg, "error")
+            return False, error_msg, {}
+
+    def _execute_time_series_engineering(
+        self, input_data: Dict[str, Any]
+    ) -> Tuple[bool, str, Dict[str, Any]]:
+        """
+        执行时间序列特征工程
+        根据配置从指定时间列提取年/月/日/时/分/秒等离散特征。
+        """
+        try:
+            # 获取输入数据
+            df = input_data.get("data")
+            if df is None:
+                return False, "缺少输入数据", {}
+
+            if not isinstance(df, pd.DataFrame):
+                return False, "输入数据必须是DataFrame", {}
+
+            # 获取配置与输入列
+            feature_column = self.get_config_value("feature_column")
+            columns_input = input_data.get("columns")
+            if not feature_column:
+                if isinstance(columns_input, list) and len(columns_input) > 0:
+                    feature_column = str(columns_input[0])
+                elif isinstance(columns_input, str) and columns_input.strip():
+                    feature_column = columns_input.strip()
+
+            if not feature_column:
+                return False, "缺少时间列配置，请选择时间列", {}
+
+            if feature_column not in df.columns:
+                return False, f"时间列 {feature_column} 不存在于输入数据中", {}
+
+            # 解析为datetime
+            self.log(f"开始时间特征工程，时间列: {feature_column}")
+            print(df[feature_column], "adasdasdasds")
+            parsed_dt = pd.to_datetime(
+                df[feature_column], errors="coerce", infer_datetime_format=True
+            )
+            invalid_count = int(parsed_dt.isna().sum())
+            if invalid_count == len(parsed_dt):
+                return False, f"时间列 {feature_column} 无法解析为日期时间", {}
+
+            # 创建副本，统一时间列类型
+            result_df = df.copy()
+            result_df[feature_column] = parsed_dt
+
+            # 特征方法列表
+            feature_methods = (
+                self.get_config_value("feature_methods", ["year", "month", "day"]) or []
+            )
+            is_delete_feature_column = bool(
+                self.get_config_value("is_delete_feature_column", True)
+            )
+
+            created_columns: List[str] = []
+            for method in feature_methods:
+                new_col = f"{feature_column}_{method}"
+                if method == "year":
+                    result_df[new_col] = result_df[feature_column].dt.year
+                elif method == "month":
+                    result_df[new_col] = result_df[feature_column].dt.month
+                elif method == "weekday":
+                    # 星期几：1=周一，2=周二，...，7=周日
+                    result_df[new_col] = result_df[feature_column].dt.weekday + 1
+                elif method == "week":
+                    # ISO 周数：每年最多 53 周，每周从周一开始（国际标准）
+                    result_df[new_col] = result_df[feature_column].dt.isocalendar().week
+                elif method == "day":
+                    result_df[new_col] = result_df[feature_column].dt.day
+                elif method == "hour":
+                    result_df[new_col] = result_df[feature_column].dt.hour
+                elif method == "minute":
+                    result_df[new_col] = result_df[feature_column].dt.minute
+                elif method == "second":
+                    result_df[new_col] = result_df[feature_column].dt.second
+                else:
+                    # 忽略未知方法但记录日志
+                    self.log(f"忽略未知时间特征方法: {method}")
+                    continue
+                created_columns.append(new_col)
+
+            self.log(f"时间特征工程完成，新建列: {created_columns}")
+
+            # 是否删除原始时间列
+            if is_delete_feature_column and feature_column in result_df.columns:
+                result_df = result_df.drop(columns=[feature_column])
+
+            # 准备输出
+            output_data = {
+                "data": result_df,
+                "columns": result_df.columns.tolist(),
+                "shape": list(result_df.shape),
+                "dtypes": {col: str(dtype) for col, dtype in result_df.dtypes.items()},
+                "time_series_engineering_info": {
+                    "feature_column": feature_column,
+                    "feature_methods": feature_methods,
+                    "created_columns": created_columns,
+                    "invalid_datetime_rows": invalid_count,
+                    "deleted_original_column": is_delete_feature_column,
+                    "process_time": datetime.now().isoformat(),
+                },
+            }
+
+            saved_output = self.save_outputs(output_data)
+            return (
+                True,
+                f"时间序列特征工程成功，生成{len(created_columns)}个特征",
+                saved_output,
+            )
+
+        except Exception as e:
+            error_msg = f"时间序列特征工程失败: {str(e)}"
             self.log(error_msg, "error")
             return False, error_msg, {}
 

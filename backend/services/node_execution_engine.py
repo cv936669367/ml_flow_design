@@ -42,6 +42,7 @@ class NodeExecutionEngine:
             "db_import": DataImportExecutor,
             # 数据处理类型
             "data_completion": DataProcessingExecutor,
+            "time_series_engineering": DataProcessingExecutor,
             "data_cleaning": DataProcessingExecutor,
             "feature_engineering": DataProcessingExecutor,
             "data_normalization": DataProcessingExecutor,

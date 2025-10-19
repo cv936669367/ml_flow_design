@@ -2,7 +2,7 @@
   <div class="excel-select-container">
     <!-- 主输入区域 -->
     <div class="input-container">
-      <el-input-number v-model="inputValue" :placeholder="placeholder" :min="1"
+      <el-input-number v-model="inputValue" :placeholder="placeholder" :min="min"
         :max="selectionType === 'column' ? 16384 : 1048576" @change="handleInputChange" style="width: 200px;" />
       <el-button type="primary" @click="openDialog" :disabled="!hasExcelFile" style="margin-left: 8px;">
         选择{{ selectionType === 'column' ? '列' : '行' }}
@@ -65,6 +65,9 @@ const props = defineProps({
   excelConfig: {
     type: Object,
     default: () => ({})
+  },
+  min: {
+    type: Number,
   },
   selectionType: {
     type: String,
