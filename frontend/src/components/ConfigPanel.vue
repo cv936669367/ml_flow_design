@@ -485,7 +485,7 @@ const duplicateNode = () => {
     },
   };
 
-  flowStore.addNode(newNode.data, { x: newNode.x, y: newNode.y });
+  flowStore.addNode(newNode.data, { x: newNode.x, y: newNode.y }, 'copy');
   ElMessage.success("节点已复制");
 };
 

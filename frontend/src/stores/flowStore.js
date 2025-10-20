@@ -20,7 +20,7 @@ export const useFlowStore = defineStore("flow", () => {
   const edgeCount = computed(() => edges.value.length);
 
   // 添加节点
-  const addNode = (nodeData, position = { x: 100, y: 100 }) => {
+  const addNode = (nodeData, position = { x: 100, y: 100 }, type = 'add') => {
     const nodeDefinition = getNodeDefinition(nodeData.type);
     if (!nodeDefinition) {
       ElMessage.error("未知的节点类型");
@@ -34,13 +34,12 @@ export const useFlowStore = defineStore("flow", () => {
       data: {
         type: nodeData.type,
         category: nodeDefinition.category,
-        config: getDefaultConfig(nodeDefinition),
+        config: type === 'copy' ? nodeData.config : getDefaultConfig(nodeDefinition),
         inputs: [...nodeDefinition.inputs],
         outputs: [...nodeDefinition.outputs],
         status: "pending", // pending, running, success, error
         result: null,
         error: null,
-        ...nodeData,
       },
       styleClass: `node-${nodeDefinition.category}`,
       color: nodeDefinition.color,
