@@ -1,7 +1,7 @@
 /*
  * @Author: H_x
  * @Date: 2025-09-03 13:14:44
- * @LastEditTime: 2025-10-20 00:16:45
+ * @LastEditTime: 2025-10-20 15:43:15
  * @LastEditors: H_x
  * @Description: 
  * @FilePath: /ai_flow_design/frontend/src/utils/nodeTypes.js
@@ -398,12 +398,8 @@ export const DATA_PROCESS_NODES = [
         ],
       },
       is_delete_feature_column: {
-        type: "select",
+        type: "boolean",
         label: "删除处理列",
-        options: [
-          { label: "是", value: true },
-          { label: "否", value: false },
-        ],
         default: true,
         description: "是否删除处理列",
       },
@@ -449,7 +445,7 @@ export const DATA_PROCESS_NODES = [
     category: NODE_CATEGORIES.DATA_PROCESS,
     color: "#1890ff",
     description: "分离特征数据和目标数据",
-    inputs: [{ name: "data", label: "输入数据", type: "dataframe" }, { name: "columns", label: "处理列", type: "array" }],
+    inputs: [{ name: "columns", label: "处理列", type: "array" }, { name: "data", label: "输入数据", type: "dataframe" }],
     outputs: [
       { name: "X_columns", label: "特征数据(X)", type: "array" },
       { name: "X_data", label: "特征数据(X)", type: "dataframe" },

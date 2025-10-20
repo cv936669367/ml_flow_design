@@ -26,7 +26,6 @@ export const useFlowStore = defineStore("flow", () => {
       ElMessage.error("未知的节点类型");
       return null;
     }
-
     const newNode = {
       id: generateNodeId(),
       text: nodeDefinition.label,
@@ -41,11 +40,11 @@ export const useFlowStore = defineStore("flow", () => {
         status: "pending", // pending, running, success, error
         result: null,
         error: null,
+        ...nodeData,
       },
       styleClass: `node-${nodeDefinition.category}`,
       color: nodeDefinition.color,
     };
-
     nodes.value.push(newNode);
     return newNode;
   };
@@ -194,6 +193,12 @@ export const useFlowStore = defineStore("flow", () => {
     }
   };
 
+  const resetNodeConfig = (nodeId) => {
+    const node = nodes.value.find((n) => n.id === nodeId);
+    if (node) {
+      node.data.config = getDefaultConfig(getNodeDefinition(node.data.type));
+    }
+  };
   // 更新节点
   const updateNode = (updatedNode) => {
     const nodeIndex = nodes.value.findIndex((n) => n.id === updatedNode.id);
@@ -266,7 +271,7 @@ export const useFlowStore = defineStore("flow", () => {
   };
 
   // 验证流程
-  const validateFlow = () => {
+  const validateFlow = (nodeId = null) => {
     const errors = [];
 
     // 检查是否有节点
@@ -275,27 +280,43 @@ export const useFlowStore = defineStore("flow", () => {
       return errors;
     }
 
-    // 检查节点配置
-    nodes.value.forEach((node) => {
+    // 检查节点配置（改为for循环，支持中断）
+    for (let i = 0; i < nodes.value.length; i++) {
+      const node = nodes.value[i];
       const nodeDefinition = getNodeDefinition(node.data.type);
+      // 如果指定了nodeId且当前节点是目标节点，终止后续节点检查
+      if (nodeId !== null && node.id === nodeId) {
+        break;
+      }
       if (nodeDefinition) {
         Object.entries(nodeDefinition.config).forEach(([key, configDef]) => {
-          if (configDef.required && (node.data.config[key] === undefined || node.data.config[key] === null || node.data.config[key] === '')) {
+          if (configDef.required && (
+            node.data.config[key] === undefined ||
+            node.data.config[key] === null ||
+            node.data.config[key] === ''
+          )) {
             errors.push(`节点 "${node.text}" 缺少必需配置: ${configDef.label}`);
           }
         });
       }
-    });
+    }
 
-    // 检查连接
-    nodes.value.forEach((node) => {
+    // 检查连接（改为for循环，支持中断）
+    for (let i = 0; i < nodes.value.length; i++) {
+      const node = nodes.value[i];
+
       if (node.data.inputs.length > 0) {
         const hasInput = edges.value.some((edge) => edge.to === node.id);
         if (!hasInput) {
           errors.push(`节点 "${node.text}" 缺少输入连接`);
         }
       }
-    });
+
+      // 如果指定了nodeId且当前节点是目标节点，终止后续连接检查
+      if (nodeId !== null && node.id === nodeId) {
+        break;
+      }
+    }
 
     return errors;
   };
@@ -369,8 +390,7 @@ export const useFlowStore = defineStore("flow", () => {
       ElMessage.error("请指定要执行前置节点的目标节点");
       return false;
     }
-
-    const errors = validateFlow();
+    const errors = validateFlow(nodeId);
     if (errors.length > 0) {
       ElMessage.error(`流程验证失败: ${errors.join(", ")}`);
       return false;
@@ -963,6 +983,7 @@ export const useFlowStore = defineStore("flow", () => {
     updateEdge,
     updateNode,
     updateNodeConfig,
+    resetNodeConfig,
     updateNodeStatus,
     getNodeStatus,
     selectNode,

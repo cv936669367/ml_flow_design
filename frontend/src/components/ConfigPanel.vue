@@ -154,67 +154,65 @@
           </el-form>
         </div>
 
-        <template v-if="flowStore.currentExecutionId">
-          <!-- 执行状态 -->
-          <div class="config-section">
-            <h4>执行状态</h4>
-            <div class="status-info">
-              <el-tag :type="getStatusType(selectedNode?.executionData?.status)" size="small">
-                {{ getStatusText(getCurrentStatus()) }}
-              </el-tag>
-              <div v-if="selectedNode.data.error" class="error-message">
-                <el-alert :title="selectedNode.data.error" type="error" :closable="false" show-icon />
-              </div>
-              <div v-if="selectedNode.data.result" class="result-info">
-                <el-collapse>
-                  <el-collapse-item title="执行结果" name="result">
-                    <pre class="result-content">{{
-                      formatResult(selectedNode.data.result)
-                    }}</pre>
-                  </el-collapse-item>
-                </el-collapse>
-              </div>
+        <!-- 执行状态 -->
+        <div class="config-section">
+          <h4>执行状态</h4>
+          <div class="status-info">
+            <el-tag :type="getStatusType(selectedNode?.executionData?.status)" size="small">
+              {{ getStatusText(getCurrentStatus()) }}
+            </el-tag>
+            <div v-if="selectedNode.data.error" class="error-message">
+              <el-alert :title="selectedNode.data.error" type="error" :closable="false" show-icon />
+            </div>
+            <div v-if="selectedNode.data.result" class="result-info">
+              <el-collapse>
+                <el-collapse-item title="执行结果" name="result">
+                  <pre class="result-content">{{
+                    formatResult(selectedNode.data.result)
+                  }}</pre>
+                </el-collapse-item>
+              </el-collapse>
             </div>
           </div>
+        </div>
 
-          <!-- 操作按钮 -->
-          <div class="config-section">
-            <h4>操作</h4>
-            <div class="action-buttons">
-              <div class="button-row">
-                <el-button type="success" size="small" @click="executePreviousNodes" :loading="isExecutingPrevious"
-                  :disabled="!canExecutePreviousNodes" class="action-btn">
-                  <el-icon>
-                    <CaretRight />
-                  </el-icon>
-                  执行前置节点
-                </el-button>
-                <el-button type="primary" size="small" @click="executeNode" :loading="getCurrentStatus() === 'running'"
-                  :disabled="!canExecuteNode" class="action-btn">
-                  <el-icon>
-                    <VideoPlay />
-                  </el-icon>
-                  执行节点
-                </el-button>
-              </div>
-              <div class="button-row">
-                <el-button type="warning" size="small" @click="duplicateNode" class="action-btn">
-                  <el-icon>
-                    <CopyDocument />
-                  </el-icon>
-                  复制节点
-                </el-button>
-                <el-button type="danger" size="small" @click="resetNode" :disabled="getCurrentStatus() === 'running'"
-                  class="action-btn">
-                  <el-icon>
-                    <RefreshLeft />
-                  </el-icon>
-                  重置状态
-                </el-button>
-              </div>
+        <!-- 操作按钮 -->
+        <div class="config-section">
+          <h4>操作</h4>
+          <div class="action-buttons">
+            <div class="button-row">
+              <el-button type="success" size="small" @click="executePreviousNodes" :loading="isExecutingPrevious"
+                :disabled="!canExecutePreviousNodes" class="action-btn">
+                <el-icon>
+                  <CaretRight />
+                </el-icon>
+                执行前置节点
+              </el-button>
+              <el-button type="primary" size="small" @click="executeNode" :loading="getCurrentStatus() === 'running'"
+                :disabled="!canExecuteNode" class="action-btn">
+                <el-icon>
+                  <VideoPlay />
+                </el-icon>
+                执行节点
+              </el-button>
+            </div>
+            <div class="button-row">
+              <el-button type="warning" size="small" @click="duplicateNode" class="action-btn">
+                <el-icon>
+                  <CopyDocument />
+                </el-icon>
+                复制节点
+              </el-button>
+              <el-button type="danger" size="small" @click="resetNode" :disabled="getCurrentStatus() === 'running'"
+                class="action-btn">
+                <el-icon>
+                  <RefreshLeft />
+                </el-icon>
+                重置状态
+              </el-button>
             </div>
           </div>
-        </template>
+        </div>
       </div>
 
       <!-- 连线配置 -->
@@ -382,7 +380,7 @@ watch(
       });
     }
   },
-  { immediate: true },
+  { deep: true, immediate: true },
 );
 
 // 更新节点配置
@@ -465,18 +463,7 @@ const executePreviousNodes = async () => {
 // 重置节点状态
 const resetNode = () => {
   if (!props.selectedNode) return;
-
-  const updatedNode = {
-    ...props.selectedNode,
-    data: {
-      ...props.selectedNode.data,
-      status: "pending",
-      error: null,
-      result: null,
-    },
-  };
-
-  emit("update-node", updatedNode);
+  flowStore.resetNodeConfig(props.selectedNode.id);
   ElMessage.success("节点状态已重置");
 };
 
