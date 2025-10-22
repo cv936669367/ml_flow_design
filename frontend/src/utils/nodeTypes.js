@@ -1,7 +1,7 @@
 /*
  * @Author: H_x
  * @Date: 2025-09-03 13:14:44
- * @LastEditTime: 2025-10-20 15:43:15
+ * @LastEditTime: 2025-10-21 23:33:23
  * @LastEditors: H_x
  * @Description: 
  * @FilePath: /ai_flow_design/frontend/src/utils/nodeTypes.js
@@ -144,14 +144,6 @@ export const DATA_IMPORT_NODES = [
         required: true,
         default: "Sheet1",
       },
-      time_col: {
-        type: "excelSelectColRow",
-        label: "时间列",
-        required: false,
-        min: 0,
-        description: "时间列索引，0表示不设置",
-        selectionType: "column",
-      },
       data_start_col: {
         type: "excelSelectColRow",
         label: "数据起始列",
@@ -159,6 +151,14 @@ export const DATA_IMPORT_NODES = [
         default: 2,
         min: 1,
         description: "数据起始列索引，从1开始",
+        selectionType: "column",
+      },
+      time_col: {
+        type: "excelSelectColRow",
+        label: "时间列",
+        required: false,
+        min: 0,
+        description: "0表示不设置;如若设置要大于等于数据起始列",
         selectionType: "column",
       },
       data_start_row: {
@@ -1628,7 +1628,10 @@ export const VISUALIZATION_NODES = [
     category: NODE_CATEGORIES.VISUALIZATION,
     color: "#eb2f96",
     description: "展示主成分分析(PCA)、偏最小二乘(PLS)、因子分析(FA)等模型的方差解释率",
-    inputs: [{ name: "model", label: "训练模型", type: "model" }],
+    inputs: [{ name: "model", label: "训练模型", type: "model" },
+    { name: "X_data", label: "输入数据", type: "dataframe" },
+    { name: "y_data", label: "目标数据", type: "dataframe" }
+    ],
     outputs: [],
     config: {
       title: {
@@ -1642,14 +1645,6 @@ export const VISUALIZATION_NODES = [
         label: "显示累积解释率",
         default: true,
         description: "是否显示累积方差解释率"
-      },
-      max_components: {
-        type: "number",
-        label: "最大成分数",
-        default: 10,
-        min: 1,
-        max: 50,
-        description: "显示的最大主成分数量"
       },
       color_scheme: {
         type: "select",

@@ -100,7 +100,11 @@ class DataImportExecutor(BaseNodeExecutor):
             data_start_row = int(self.get_config_value("data_start_row", 3))
             data_start_col = int(self.get_config_value("data_start_col", 2))
             time_col = int(self.get_config_value("time_col", 0))
-
+            print(
+                column_row,
+                column_name_row,
+                "column_row,column_name_row123123",
+            )
             # 检查参数有效性，如果是0则表示错误配置
             if column_name_row == 0:
                 self.log("警告: column_name_row不能为0，使用默认值2", "warning")
@@ -118,6 +122,11 @@ class DataImportExecutor(BaseNodeExecutor):
             # 转换为pandas索引（减1）
             column_name_row_idx = column_name_row - 1
             column_row_idx = column_row - 1
+            print(
+                column_row_idx,
+                column_name_row_idx,
+                "column_row_idx,column_name_row_idx",
+            )
             data_start_row_idx = data_start_row - 1
             data_start_col_idx = data_start_col - 1
 
@@ -173,7 +182,13 @@ class DataImportExecutor(BaseNodeExecutor):
             if column_name_row > 0 and column_name_row_idx < len(df):
                 column_names = df.iloc[column_name_row_idx].tolist()
                 self.log(f"读取中文列名行 (第{column_name_row}行): {column_names}")
-
+            print(
+                columns,
+                column_names,
+                column_row_idx,
+                column_name_row_idx,
+                "columns,column_names",
+            )
             df.columns = columns
 
             # 从数据开始行开始截取数据
@@ -197,17 +212,23 @@ class DataImportExecutor(BaseNodeExecutor):
             df_converted = df.copy()
 
             # 如果配置了时间列，则优先将该列解析为datetime
-            time_col_idx = time_col - 1 if time_col and time_col > 0 else None
+            time_col_idx = time_col - 1 if time_col > 0 else None
             time_col_name = None
-            if time_col_idx is not None and 0 <= time_col_idx < len(df_converted.columns):
+            if time_col_idx is not None and 0 <= time_col_idx < len(
+                df_converted.columns
+            ):
                 time_col_name = df_converted.columns[time_col_idx]
                 self.log(f"检测到时间列配置: 索引{time_col} -> 列名 {time_col_name}")
                 raw_series = df[time_col_name]
-                parsed_dt = pd.to_datetime(raw_series, errors="coerce", infer_datetime_format=True)
+                parsed_dt = pd.to_datetime(
+                    raw_series, errors="coerce", infer_datetime_format=True
+                )
                 if parsed_dt.isna().sum() == len(parsed_dt):
                     # 尝试Excel序列日期（从1899-12-30开始）
                     ser_num = pd.to_numeric(raw_series, errors="coerce")
-                    parsed_dt = pd.to_datetime(ser_num, unit="d", origin="1899-12-30", errors="coerce")
+                    parsed_dt = pd.to_datetime(
+                        ser_num, unit="d", origin="1899-12-30", errors="coerce"
+                    )
                 df_converted[time_col_name] = parsed_dt
                 self.log(f"时间列解析完成，无法解析行数: {int(parsed_dt.isna().sum())}")
 

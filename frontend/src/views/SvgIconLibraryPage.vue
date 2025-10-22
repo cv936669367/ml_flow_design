@@ -13,33 +13,33 @@
         <div class="header-left">
           <h1 class="page-title">
             <svg viewBox="0 0 24 24" class="page-icon">
-              <rect x="3" y="3" width="18" height="18" rx="2" stroke="currentColor" stroke-width="2" fill="none"/>
-              <path d="M9 9h6v6H9z" fill="currentColor" opacity="0.3"/>
-              <circle cx="7.5" cy="7.5" r="1.5" fill="currentColor"/>
-              <circle cx="16.5" cy="7.5" r="1.5" fill="currentColor"/>
-              <circle cx="7.5" cy="16.5" r="1.5" fill="currentColor"/>
-              <circle cx="16.5" cy="16.5" r="1.5" fill="currentColor"/>
+              <rect x="3" y="3" width="18" height="18" rx="2" stroke="currentColor" stroke-width="2" fill="none" />
+              <path d="M9 9h6v6H9z" fill="currentColor" opacity="0.3" />
+              <circle cx="7.5" cy="7.5" r="1.5" fill="currentColor" />
+              <circle cx="16.5" cy="7.5" r="1.5" fill="currentColor" />
+              <circle cx="7.5" cy="16.5" r="1.5" fill="currentColor" />
+              <circle cx="16.5" cy="16.5" r="1.5" fill="currentColor" />
             </svg>
-            AI Flow Design - SVG图标库
+            幻想机器学习低代码流程设计器 - SVG图标库
           </h1>
           <p class="page-description">
             基于 nodeTypes.js 中所有节点类型生成的专业SVG图标集合，支持搜索、分类和一键复制
           </p>
         </div>
-        
+
         <div class="header-actions">
           <router-link to="/" class="back-btn">
             <svg viewBox="0 0 24 24">
-              <path d="M19 12H5M12 19l-7-7 7-7" stroke="currentColor" stroke-width="2" fill="none"/>
+              <path d="M19 12H5M12 19l-7-7 7-7" stroke="currentColor" stroke-width="2" fill="none" />
             </svg>
             返回流程设计器
           </router-link>
-          
+
           <button @click="showUsageGuide = true" class="guide-btn">
             <svg viewBox="0 0 24 24">
-              <circle cx="12" cy="12" r="10" stroke="currentColor" stroke-width="2" fill="none"/>
-              <path d="M9.09 9a3 3 0 015.83 1c0 2-3 3-3 3" stroke="currentColor" stroke-width="2" fill="none"/>
-              <line x1="12" y1="17" x2="12.01" y2="17" stroke="currentColor" stroke-width="2"/>
+              <circle cx="12" cy="12" r="10" stroke="currentColor" stroke-width="2" fill="none" />
+              <path d="M9.09 9a3 3 0 015.83 1c0 2-3 3-3 3" stroke="currentColor" stroke-width="2" fill="none" />
+              <line x1="12" y1="17" x2="12.01" y2="17" stroke="currentColor" stroke-width="2" />
             </svg>
             使用指南
           </button>
@@ -53,9 +53,9 @@
         <div class="stat-card">
           <div class="stat-icon data-import">
             <svg viewBox="0 0 24 24">
-              <rect x="3" y="4" width="18" height="16" rx="2" stroke="currentColor" stroke-width="2" fill="none"/>
-              <path d="M3 8h18" stroke="currentColor" stroke-width="2"/>
-              <circle cx="6" cy="6" r="1" fill="currentColor"/>
+              <rect x="3" y="4" width="18" height="16" rx="2" stroke="currentColor" stroke-width="2" fill="none" />
+              <path d="M3 8h18" stroke="currentColor" stroke-width="2" />
+              <circle cx="6" cy="6" r="1" fill="currentColor" />
             </svg>
           </div>
           <div class="stat-info">
@@ -67,8 +67,8 @@
         <div class="stat-card">
           <div class="stat-icon data-process">
             <svg viewBox="0 0 24 24">
-              <rect x="3" y="3" width="18" height="18" rx="2" stroke="currentColor" stroke-width="2" fill="none"/>
-              <path d="M9 12l2 2 4-4" stroke="currentColor" stroke-width="2"/>
+              <rect x="3" y="3" width="18" height="18" rx="2" stroke="currentColor" stroke-width="2" fill="none" />
+              <path d="M9 12l2 2 4-4" stroke="currentColor" stroke-width="2" />
             </svg>
           </div>
           <div class="stat-info">
@@ -80,11 +80,11 @@
         <div class="stat-card">
           <div class="stat-icon model">
             <svg viewBox="0 0 24 24">
-              <circle cx="12" cy="4" r="2" stroke="currentColor" stroke-width="2" fill="none"/>
-              <circle cx="8" cy="10" r="1.5" stroke="currentColor" stroke-width="2" fill="none"/>
-              <circle cx="16" cy="10" r="1.5" stroke="currentColor" stroke-width="2" fill="none"/>
-              <path d="M12 6l-4 4" stroke="currentColor" stroke-width="2"/>
-              <path d="M12 6l4 4" stroke="currentColor" stroke-width="2"/>
+              <circle cx="12" cy="4" r="2" stroke="currentColor" stroke-width="2" fill="none" />
+              <circle cx="8" cy="10" r="1.5" stroke="currentColor" stroke-width="2" fill="none" />
+              <circle cx="16" cy="10" r="1.5" stroke="currentColor" stroke-width="2" fill="none" />
+              <path d="M12 6l-4 4" stroke="currentColor" stroke-width="2" />
+              <path d="M12 6l4 4" stroke="currentColor" stroke-width="2" />
             </svg>
           </div>
           <div class="stat-info">
@@ -96,8 +96,8 @@
         <div class="stat-card">
           <div class="stat-icon optimization">
             <svg viewBox="0 0 24 24">
-              <circle cx="12" cy="12" r="10" stroke="currentColor" stroke-width="2" fill="none"/>
-              <path d="M6 16c2-4 4-2 6-6s4-2 6 2" stroke="currentColor" stroke-width="2" fill="none"/>
+              <circle cx="12" cy="12" r="10" stroke="currentColor" stroke-width="2" fill="none" />
+              <path d="M6 16c2-4 4-2 6-6s4-2 6 2" stroke="currentColor" stroke-width="2" fill="none" />
             </svg>
           </div>
           <div class="stat-info">
@@ -109,10 +109,10 @@
         <div class="stat-card">
           <div class="stat-icon visualization">
             <svg viewBox="0 0 24 24">
-              <rect x="3" y="3" width="18" height="18" rx="2" stroke="currentColor" stroke-width="2" fill="none"/>
-              <rect x="5" y="15" width="2" height="4" fill="currentColor"/>
-              <rect x="8" y="12" width="2" height="7" fill="currentColor"/>
-              <rect x="11" y="8" width="2" height="11" fill="currentColor"/>
+              <rect x="3" y="3" width="18" height="18" rx="2" stroke="currentColor" stroke-width="2" fill="none" />
+              <rect x="5" y="15" width="2" height="4" fill="currentColor" />
+              <rect x="8" y="12" width="2" height="7" fill="currentColor" />
+              <rect x="11" y="8" width="2" height="11" fill="currentColor" />
             </svg>
           </div>
           <div class="stat-info">
@@ -124,8 +124,8 @@
         <div class="stat-card">
           <div class="stat-icon others">
             <svg viewBox="0 0 24 24">
-              <circle cx="12" cy="12" r="3" stroke="currentColor" stroke-width="2" fill="none"/>
-              <path d="M12 1v6m0 6v6m11-7h-6m-6 0H1" stroke="currentColor" stroke-width="2"/>
+              <circle cx="12" cy="12" r="3" stroke="currentColor" stroke-width="2" fill="none" />
+              <path d="M12 1v6m0 6v6m11-7h-6m-6 0H1" stroke="currentColor" stroke-width="2" />
             </svg>
           </div>
           <div class="stat-info">
@@ -148,17 +148,17 @@
           <h3>SVG图标库使用指南</h3>
           <button @click="showUsageGuide = false" class="close-guide">
             <svg viewBox="0 0 24 24">
-              <path d="M18 6L6 18M6 6l12 12" stroke="currentColor" stroke-width="2"/>
+              <path d="M18 6L6 18M6 6l12 12" stroke="currentColor" stroke-width="2" />
             </svg>
           </button>
         </div>
-        
+
         <div class="guide-content">
           <div class="guide-section">
             <h4>🔍 搜索功能</h4>
             <p>在搜索框中输入图标名称或分类名称，快速找到需要的图标。支持中文和英文搜索。</p>
           </div>
-          
+
           <div class="guide-section">
             <h4>📂 分类筛选</h4>
             <p>使用分类下拉菜单筛选特定类型的图标：</p>
@@ -171,12 +171,12 @@
               <li><strong>其他功能</strong> - 加载、保存、预测、评估图标</li>
             </ul>
           </div>
-          
+
           <div class="guide-section">
             <h4>📏 尺寸调节</h4>
             <p>使用右上角的尺寸按钮（小、中、大）调整图标显示大小，适应不同的查看需求。</p>
           </div>
-          
+
           <div class="guide-section">
             <h4>📋 复制功能</h4>
             <p>每个图标都提供两种复制方式：</p>
@@ -185,12 +185,12 @@
               <li><strong>复制图标名称</strong> - 点击名称按钮获取图标的标识名称</li>
             </ul>
           </div>
-          
+
           <div class="guide-section">
             <h4>🔍 详情查看</h4>
             <p>点击任意图标可在右侧面板查看详细信息，包括大尺寸预览和完整的SVG代码。</p>
           </div>
-          
+
           <div class="guide-section">
             <h4>💡 使用建议</h4>
             <ul>
@@ -201,7 +201,7 @@
             </ul>
           </div>
         </div>
-        
+
         <div class="guide-footer">
           <button @click="showUsageGuide = false" class="got-it-btn">
             知道了
@@ -215,14 +215,14 @@
       <div class="footer-content">
         <div class="footer-info">
           <p>
-            <strong>AI Flow Design SVG图标库</strong> - 
+            <strong>AI Flow Design SVG图标库</strong> -
             基于 <code>nodeTypes.js</code> 自动生成的专业图标集合
           </p>
           <p class="footer-note">
             所有图标均为SVG格式，支持自定义颜色和尺寸，适用于现代Web应用开发
           </p>
         </div>
-        
+
         <div class="footer-stats">
           <span>总计 <strong>{{ totalIconsCount }}</strong> 个图标</span>
           <span>涵盖 <strong>{{ totalCategoriesCount }}</strong> 个分类</span>
@@ -255,7 +255,7 @@ export default {
       })
       return count
     },
-    
+
     totalCategoriesCount() {
       return Object.keys(this.iconLibrary).length
     }
@@ -264,7 +264,7 @@ export default {
     getIconCountByCategory(categoryKey) {
       return this.iconLibrary[categoryKey] ? Object.keys(this.iconLibrary[categoryKey]).length : 0
     },
-    
+
     getOtherIconsCount() {
       const mainCategories = ['DATA_IMPORT', 'DATA_PROCESS', 'MODEL', 'OPTIMIZATION', 'VISUALIZATION']
       let count = 0
@@ -342,7 +342,8 @@ export default {
   gap: 12px;
 }
 
-.back-btn, .guide-btn {
+.back-btn,
+.guide-btn {
   display: flex;
   align-items: center;
   gap: 8px;
@@ -376,7 +377,8 @@ export default {
   border-color: #40a9ff;
 }
 
-.back-btn svg, .guide-btn svg {
+.back-btn svg,
+.guide-btn svg {
   width: 16px;
   height: 16px;
 }
@@ -424,12 +426,29 @@ export default {
   color: white;
 }
 
-.stat-icon.data-import { background: linear-gradient(135deg, #52c41a, #73d13d); }
-.stat-icon.data-process { background: linear-gradient(135deg, #1890ff, #40a9ff); }
-.stat-icon.model { background: linear-gradient(135deg, #722ed1, #9254de); }
-.stat-icon.optimization { background: linear-gradient(135deg, #fa8c16, #ffa940); }
-.stat-icon.visualization { background: linear-gradient(135deg, #eb2f96, #f759ab); }
-.stat-icon.others { background: linear-gradient(135deg, #13c2c2, #36cfc9); }
+.stat-icon.data-import {
+  background: linear-gradient(135deg, #52c41a, #73d13d);
+}
+
+.stat-icon.data-process {
+  background: linear-gradient(135deg, #1890ff, #40a9ff);
+}
+
+.stat-icon.model {
+  background: linear-gradient(135deg, #722ed1, #9254de);
+}
+
+.stat-icon.optimization {
+  background: linear-gradient(135deg, #fa8c16, #ffa940);
+}
+
+.stat-icon.visualization {
+  background: linear-gradient(135deg, #eb2f96, #f759ab);
+}
+
+.stat-icon.others {
+  background: linear-gradient(135deg, #13c2c2, #36cfc9);
+}
 
 .stat-info {
   flex: 1;
@@ -618,31 +637,31 @@ export default {
     gap: 16px;
     align-items: flex-start;
   }
-  
+
   .header-actions {
     width: 100%;
     justify-content: space-between;
   }
-  
+
   .stats-grid {
     grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
     gap: 16px;
   }
-  
+
   .stat-card {
     padding: 16px;
   }
-  
+
   .footer-content {
     flex-direction: column;
     gap: 20px;
     text-align: center;
   }
-  
+
   .footer-stats {
     text-align: center;
   }
-  
+
   .usage-guide-modal {
     margin: 20px;
     max-height: calc(100vh - 40px);

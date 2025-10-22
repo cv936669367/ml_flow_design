@@ -17,10 +17,18 @@
       </div>
       <div class="toolbar-center">
         <el-button-group>
-          <el-button @click="handleSaveFlow" :icon="Document" :disabled="flowStore.isExecuting">保存实例</el-button>
-          <el-button @click="handleLoadFlow(1)" :icon="FolderOpened" :disabled="flowStore.isExecuting">加载实例</el-button>
-          <el-button @click="handleClearFlow" :icon="Delete" :disabled="flowStore.isExecuting">清空</el-button>
-          <el-button @click="handleAddExcelXY" :icon="Plus" :disabled="flowStore.isExecuting">一键Excel→X-Y</el-button>
+          <el-tooltip content="保存实例" effect="dark" placement="bottom">
+            <el-button @click="handleSaveFlow" :icon="Document" :disabled="flowStore.isExecuting"></el-button>
+          </el-tooltip>
+          <el-tooltip content="加载实例" effect="dark" placement="bottom">
+            <el-button @click="handleLoadFlow(1)" :icon="FolderOpened" :disabled="flowStore.isExecuting"></el-button>
+          </el-tooltip>
+          <el-tooltip content="清空" effect="dark" placement="bottom">
+            <el-button @click="handleClearFlow" :icon="Delete" :disabled="flowStore.isExecuting"></el-button>
+          </el-tooltip>
+          <el-tooltip content="一键Excel→X-Y" effect="dark" placement="bottom">
+            <el-button @click="handleAddExcelXY" :icon="Plus" :disabled="flowStore.isExecuting"></el-button>
+          </el-tooltip>
         </el-button-group>
       </div>
       <div class="toolbar-right">
@@ -249,7 +257,7 @@
           <template #default="{ row }">
             <el-tag :type="row.status === 1 ? 'success' : 'info'">{{
               row.status === 1 ? "启用" : "停用"
-              }}</el-tag>
+            }}</el-tag>
           </template>
         </el-table-column>
         <el-table-column prop="create_time" label="创建时间" width="180" />

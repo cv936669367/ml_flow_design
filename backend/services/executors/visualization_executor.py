@@ -24,6 +24,7 @@ from sklearn.preprocessing import label_binarize
 from sklearn.multiclass import OneVsRestClassifier
 from sklearn.decomposition import PCA, FactorAnalysis
 from sklearn.cross_decomposition import PLSRegression
+from sklearn.metrics import r2_score as skl_r2_score
 
 from .base_executor import BaseNodeExecutor
 
@@ -102,28 +103,10 @@ class VisualizationExecutor(BaseNodeExecutor):
                 return False, f"输入验证失败: {'; '.join(errors)}", {}
 
             # 根据节点类型执行相应的可视化逻辑
-            if self.node_type == "bar_chart":
-                return self._create_bar_chart(prepared_input)
-            elif self.node_type == "line_chart":
-                return self._create_line_chart(prepared_input)
-            elif self.node_type == "scatter_plot":
-                return self._create_scatter_plot(prepared_input)
-            elif self.node_type == "histogram":
-                return self._create_histogram(prepared_input)
-            elif self.node_type == "box_plot":
-                return self._create_box_plot(prepared_input)
-            elif self.node_type == "heatmap":
-                return self._create_heatmap(prepared_input)
-            elif self.node_type == "pie_chart":
-                return self._create_pie_chart(prepared_input)
-            elif self.node_type == "correlation_matrix":
+            if self.node_type == "correlation_matrix":
                 return self._create_correlation_matrix(prepared_input)
             elif self.node_type == "relationship_heatmap":
                 return self._create_correlation_matrix(prepared_input)
-            elif self.node_type == "distribution_plot":
-                return self._create_distribution_plot(prepared_input)
-            elif self.node_type == "pair_plot":
-                return self._create_pair_plot(prepared_input)
             elif self.node_type == "table_view":
                 return self._create_table_view(prepared_input)
             elif self.node_type == "feature_importance":
@@ -147,410 +130,6 @@ class VisualizationExecutor(BaseNodeExecutor):
 
         except Exception as e:
             error_msg = f"可视化执行失败: {str(e)}"
-            self.log(error_msg, "error")
-            return False, error_msg, {}
-
-    def _save_matplotlib_figure(self, fig, filename_prefix: str) -> str:
-        """
-        保存matplotlib图形为base64字符串
-        """
-        buffer = io.BytesIO()
-        fig.savefig(buffer, format="png", dpi=300, bbox_inches="tight")
-        buffer.seek(0)
-        image_base64 = base64.b64encode(buffer.getvalue()).decode()
-        plt.close(fig)
-        return f"data:image/png;base64,{image_base64}"
-
-    def _save_plotly_figure(self, fig, filename_prefix: str) -> str:
-        """
-        保存plotly图形为HTML字符串
-        """
-        html_str = fig.to_html(include_plotlyjs="cdn")
-        return html_str
-
-    def _create_bar_chart(
-        self, input_data: Dict[str, Any]
-    ) -> Tuple[bool, str, Dict[str, Any]]:
-        """
-        创建柱状图
-        """
-        try:
-            # 获取输入数据
-            df = input_data.get("data")
-            if df is None:
-                return False, "缺少输入数据", {}
-
-            if not isinstance(df, pd.DataFrame):
-                return False, "输入数据必须是DataFrame", {}
-
-            # 获取配置参数
-            x_column = self.get_config_value("x_column", "")
-            y_column = self.get_config_value("y_column", "")
-            title = self.get_config_value("title", "柱状图")
-            color_column = self.get_config_value("color_column", "")
-            chart_library = self.get_config_value("chart_library", "plotly")
-
-            if not x_column or x_column not in df.columns:
-                return False, "必须指定有效的X轴列", {}
-
-            if not y_column or y_column not in df.columns:
-                return False, "必须指定有效的Y轴列", {}
-
-            self.log(f"创建柱状图: {x_column} vs {y_column}")
-
-            # 创建图表
-            if chart_library == "plotly":
-                fig = px.bar(
-                    df,
-                    x=x_column,
-                    y=y_column,
-                    color=(
-                        color_column
-                        if color_column and color_column in df.columns
-                        else None
-                    ),
-                    title=title,
-                )
-                chart_html = self._save_plotly_figure(fig, "bar_chart")
-                chart_type = "html"
-            else:
-                # matplotlib
-                fig, ax = plt.subplots(figsize=(10, 6))
-                if color_column and color_column in df.columns:
-                    # 分组柱状图
-                    df_grouped = (
-                        df.groupby([x_column, color_column])[y_column].sum().unstack()
-                    )
-                    df_grouped.plot(kind="bar", ax=ax)
-                else:
-                    df.plot(x=x_column, y=y_column, kind="bar", ax=ax)
-
-                ax.set_title(title)
-                ax.set_xlabel(x_column)
-                ax.set_ylabel(y_column)
-                plt.xticks(rotation=45)
-                plt.tight_layout()
-
-                chart_html = self._save_matplotlib_figure(fig, "bar_chart")
-                chart_type = "base64"
-
-            # 准备输出数据
-            output_data = {
-                "chart": chart_html,
-                "chart_type": chart_type,
-                "chart_info": {
-                    "type": "bar_chart",
-                    "title": title,
-                    "x_column": x_column,
-                    "y_column": y_column,
-                    "color_column": color_column,
-                    "library": chart_library,
-                    "data_points": len(df),
-                    "create_time": datetime.now().isoformat(),
-                },
-            }
-
-            # 保存输出数据
-            saved_output = self.save_outputs(output_data)
-
-            return True, f"柱状图创建成功: {x_column} vs {y_column}", saved_output
-
-        except Exception as e:
-            error_msg = f"柱状图创建失败: {str(e)}"
-            self.log(error_msg, "error")
-            return False, error_msg, {}
-
-    def _create_line_chart(
-        self, input_data: Dict[str, Any]
-    ) -> Tuple[bool, str, Dict[str, Any]]:
-        """
-        创建折线图
-        """
-        try:
-            # 获取输入数据
-            df = input_data.get("data")
-            if df is None:
-                return False, "缺少输入数据", {}
-
-            if not isinstance(df, pd.DataFrame):
-                return False, "输入数据必须是DataFrame", {}
-
-            # 获取配置参数
-            x_column = self.get_config_value("x_column", "")
-            y_columns_config = self.get_config_value("y_columns", "")
-            title = self.get_config_value("title", "折线图")
-            chart_library = self.get_config_value("chart_library", "plotly")
-
-            if not x_column or x_column not in df.columns:
-                return False, "必须指定有效的X轴列", {}
-
-            # 解析Y轴列 - 处理字符串和列表两种情况
-            if y_columns_config:
-                if isinstance(y_columns_config, list):
-                    y_columns = [str(col).strip() for col in y_columns_config]
-                elif isinstance(y_columns_config, str):
-                    y_columns = [col.strip() for col in y_columns_config.split(",")]
-                else:
-                    y_columns = [
-                        str(col).strip() for col in str(y_columns_config).split(",")
-                    ]
-                y_columns = [col for col in y_columns if col and col in df.columns]
-            else:
-                # 使用除X轴外的所有数值列
-                y_columns = df.select_dtypes(include=[np.number]).columns.tolist()
-                if x_column in y_columns:
-                    y_columns.remove(x_column)
-
-            if not y_columns:
-                return False, "没有找到有效的Y轴列", {}
-
-            self.log(f"创建折线图: {x_column} vs {y_columns}")
-
-            # 创建图表
-            if chart_library == "plotly":
-                fig = go.Figure()
-
-                for y_col in y_columns:
-                    fig.add_trace(
-                        go.Scatter(
-                            x=df[x_column],
-                            y=df[y_col],
-                            mode="lines+markers",
-                            name=y_col,
-                        )
-                    )
-
-                fig.update_layout(title=title, xaxis_title=x_column, yaxis_title="值")
-
-                chart_html = self._save_plotly_figure(fig, "line_chart")
-                chart_type = "html"
-            else:
-                # matplotlib
-                fig, ax = plt.subplots(figsize=(10, 6))
-
-                for y_col in y_columns:
-                    ax.plot(df[x_column], df[y_col], marker="o", label=y_col)
-
-                ax.set_title(title)
-                ax.set_xlabel(x_column)
-                ax.set_ylabel("值")
-                ax.legend()
-                plt.xticks(rotation=45)
-                plt.tight_layout()
-
-                chart_html = self._save_matplotlib_figure(fig, "line_chart")
-                chart_type = "base64"
-
-            # 准备输出数据
-            output_data = {
-                "chart": chart_html,
-                "chart_type": chart_type,
-                "chart_info": {
-                    "type": "line_chart",
-                    "title": title,
-                    "x_column": x_column,
-                    "y_columns": y_columns,
-                    "library": chart_library,
-                    "data_points": len(df),
-                    "create_time": datetime.now().isoformat(),
-                },
-            }
-
-            # 保存输出数据
-            saved_output = self.save_outputs(output_data)
-
-            return True, f"折线图创建成功: {len(y_columns)}条线", saved_output
-
-        except Exception as e:
-            error_msg = f"折线图创建失败: {str(e)}"
-            self.log(error_msg, "error")
-            return False, error_msg, {}
-
-    def _create_scatter_plot(
-        self, input_data: Dict[str, Any]
-    ) -> Tuple[bool, str, Dict[str, Any]]:
-        """
-        创建散点图
-        """
-        try:
-            # 获取输入数据
-            df = input_data.get("data")
-            if df is None:
-                return False, "缺少输入数据", {}
-
-            if not isinstance(df, pd.DataFrame):
-                return False, "输入数据必须是DataFrame", {}
-
-            # 获取配置参数
-            x_column = self.get_config_value("x_column", "")
-            y_column = self.get_config_value("y_column", "")
-            size_column = self.get_config_value("size_column", "")
-            color_column = self.get_config_value("color_column", "")
-            title = self.get_config_value("title", "散点图")
-            chart_library = self.get_config_value("chart_library", "plotly")
-
-            if not x_column or x_column not in df.columns:
-                return False, "必须指定有效的X轴列", {}
-
-            if not y_column or y_column not in df.columns:
-                return False, "必须指定有效的Y轴列", {}
-
-            self.log(f"创建散点图: {x_column} vs {y_column}")
-
-            # 创建图表
-            if chart_library == "plotly":
-                fig = px.scatter(
-                    df,
-                    x=x_column,
-                    y=y_column,
-                    size=(
-                        size_column
-                        if size_column and size_column in df.columns
-                        else None
-                    ),
-                    color=(
-                        color_column
-                        if color_column and color_column in df.columns
-                        else None
-                    ),
-                    title=title,
-                )
-
-                chart_html = self._save_plotly_figure(fig, "scatter_plot")
-                chart_type = "html"
-            else:
-                # matplotlib
-                fig, ax = plt.subplots(figsize=(10, 6))
-
-                scatter_kwargs = {"alpha": 0.6}
-
-                if size_column and size_column in df.columns:
-                    scatter_kwargs["s"] = df[size_column] * 10
-
-                if color_column and color_column in df.columns:
-                    scatter = ax.scatter(
-                        df[x_column], df[y_column], c=df[color_column], **scatter_kwargs
-                    )
-                    plt.colorbar(scatter)
-                else:
-                    ax.scatter(df[x_column], df[y_column], **scatter_kwargs)
-
-                ax.set_title(title)
-                ax.set_xlabel(x_column)
-                ax.set_ylabel(y_column)
-                plt.tight_layout()
-
-                chart_html = self._save_matplotlib_figure(fig, "scatter_plot")
-                chart_type = "base64"
-
-            # 准备输出数据
-            output_data = {
-                "chart": chart_html,
-                "chart_type": chart_type,
-                "chart_info": {
-                    "type": "scatter_plot",
-                    "title": title,
-                    "x_column": x_column,
-                    "y_column": y_column,
-                    "size_column": size_column,
-                    "color_column": color_column,
-                    "library": chart_library,
-                    "data_points": len(df),
-                    "create_time": datetime.now().isoformat(),
-                },
-            }
-
-            # 保存输出数据
-            saved_output = self.save_outputs(output_data)
-
-            return True, f"散点图创建成功: {len(df)}个数据点", saved_output
-
-        except Exception as e:
-            error_msg = f"散点图创建失败: {str(e)}"
-            self.log(error_msg, "error")
-            return False, error_msg, {}
-
-    def _create_histogram(
-        self, input_data: Dict[str, Any]
-    ) -> Tuple[bool, str, Dict[str, Any]]:
-        """
-        创建直方图
-        """
-        try:
-            # 获取输入数据
-            df = input_data.get("data")
-            if df is None:
-                return False, "缺少输入数据", {}
-
-            if not isinstance(df, pd.DataFrame):
-                return False, "输入数据必须是DataFrame", {}
-
-            # 获取配置参数
-            column = self.get_config_value("column", "")
-            bins = int(self.get_config_value("bins", 30))
-            title = self.get_config_value("title", "直方图")
-            chart_library = self.get_config_value("chart_library", "plotly")
-
-            if not column or column not in df.columns:
-                return False, "必须指定有效的列", {}
-
-            if not pd.api.types.is_numeric_dtype(df[column]):
-                return False, "指定的列必须是数值类型", {}
-
-            self.log(f"创建直方图: {column}")
-
-            # 创建图表
-            if chart_library == "plotly":
-                fig = px.histogram(df, x=column, nbins=bins, title=title)
-
-                chart_html = self._save_plotly_figure(fig, "histogram")
-                chart_type = "html"
-            else:
-                # matplotlib
-                fig, ax = plt.subplots(figsize=(10, 6))
-
-                ax.hist(df[column].dropna(), bins=bins, alpha=0.7, edgecolor="black")
-                ax.set_title(title)
-                ax.set_xlabel(column)
-                ax.set_ylabel("频数")
-                plt.tight_layout()
-
-                chart_html = self._save_matplotlib_figure(fig, "histogram")
-                chart_type = "base64"
-
-            # 计算统计信息
-            stats = {
-                "mean": float(df[column].mean()),
-                "median": float(df[column].median()),
-                "std": float(df[column].std()),
-                "min": float(df[column].min()),
-                "max": float(df[column].max()),
-                "count": int(df[column].count()),
-            }
-
-            # 准备输出数据
-            output_data = {
-                "chart": chart_html,
-                "chart_type": chart_type,
-                "statistics": stats,
-                "chart_info": {
-                    "type": "histogram",
-                    "title": title,
-                    "column": column,
-                    "bins": bins,
-                    "library": chart_library,
-                    "data_points": len(df),
-                    "create_time": datetime.now().isoformat(),
-                },
-            }
-
-            # 保存输出数据
-            saved_output = self.save_outputs(output_data)
-
-            return True, f"直方图创建成功: {column}", saved_output
-
-        except Exception as e:
-            error_msg = f"直方图创建失败: {str(e)}"
             self.log(error_msg, "error")
             return False, error_msg, {}
 
@@ -698,453 +277,6 @@ class VisualizationExecutor(BaseNodeExecutor):
 
         except Exception as e:
             error_msg = f"关系热力图创建失败: {str(e)}"
-            self.log(error_msg, "error")
-            return False, error_msg, {}
-
-    def _create_box_plot(
-        self, input_data: Dict[str, Any]
-    ) -> Tuple[bool, str, Dict[str, Any]]:
-        """
-        创建箱线图
-        """
-        try:
-            # 获取输入数据
-            df = input_data.get("data")
-            if df is None:
-                return False, "缺少输入数据", {}
-
-            if not isinstance(df, pd.DataFrame):
-                return False, "输入数据必须是DataFrame", {}
-
-            # 获取配置参数
-            y_column = self.get_config_value("y_column", "")
-            x_column = self.get_config_value("x_column", "")
-            title = self.get_config_value("title", "箱线图")
-            chart_library = self.get_config_value("chart_library", "plotly")
-
-            if not y_column or y_column not in df.columns:
-                return False, "必须指定有效的Y轴列", {}
-
-            if not pd.api.types.is_numeric_dtype(df[y_column]):
-                return False, "Y轴列必须是数值类型", {}
-
-            self.log(f"创建箱线图: {y_column}")
-
-            # 创建图表
-            if chart_library == "plotly":
-                if x_column and x_column in df.columns:
-                    fig = px.box(df, x=x_column, y=y_column, title=title)
-                else:
-                    fig = px.box(df, y=y_column, title=title)
-
-                chart_html = self._save_plotly_figure(fig, "box_plot")
-                chart_type = "html"
-            else:
-                # matplotlib + seaborn
-                fig, ax = plt.subplots(figsize=(10, 6))
-
-                if x_column and x_column in df.columns:
-                    sns.boxplot(data=df, x=x_column, y=y_column, ax=ax)
-                    plt.xticks(rotation=45)
-                else:
-                    sns.boxplot(data=df, y=y_column, ax=ax)
-
-                ax.set_title(title)
-                plt.tight_layout()
-
-                chart_html = self._save_matplotlib_figure(fig, "box_plot")
-                chart_type = "base64"
-
-            # 计算统计信息
-            stats = df[y_column].describe().to_dict()
-
-            # 准备输出数据
-            output_data = {
-                "chart": chart_html,
-                "chart_type": chart_type,
-                "statistics": stats,
-                "chart_info": {
-                    "type": "box_plot",
-                    "title": title,
-                    "y_column": y_column,
-                    "x_column": x_column,
-                    "library": chart_library,
-                    "data_points": len(df),
-                    "create_time": datetime.now().isoformat(),
-                },
-            }
-
-            # 保存输出数据
-            saved_output = self.save_outputs(output_data)
-
-            return True, f"箱线图创建成功: {y_column}", saved_output
-
-        except Exception as e:
-            error_msg = f"箱线图创建失败: {str(e)}"
-            self.log(error_msg, "error")
-            return False, error_msg, {}
-
-    def _create_pie_chart(
-        self, input_data: Dict[str, Any]
-    ) -> Tuple[bool, str, Dict[str, Any]]:
-        """
-        创建饼图
-        """
-        try:
-            # 获取输入数据
-            df = input_data.get("data")
-            if df is None:
-                return False, "缺少输入数据", {}
-
-            if not isinstance(df, pd.DataFrame):
-                return False, "输入数据必须是DataFrame", {}
-
-            # 获取配置参数
-            values_column = self.get_config_value("values_column", "")
-            names_column = self.get_config_value("names_column", "")
-            title = self.get_config_value("title", "饼图")
-            chart_library = self.get_config_value("chart_library", "plotly")
-
-            if not values_column or values_column not in df.columns:
-                return False, "必须指定有效的数值列", {}
-
-            if not names_column or names_column not in df.columns:
-                return False, "必须指定有效的标签列", {}
-
-            self.log(f"创建饼图: {names_column} - {values_column}")
-
-            # 聚合数据（如果有重复的标签）
-            pie_data = df.groupby(names_column)[values_column].sum().reset_index()
-
-            # 创建图表
-            if chart_library == "plotly":
-                fig = px.pie(
-                    pie_data, values=values_column, names=names_column, title=title
-                )
-
-                chart_html = self._save_plotly_figure(fig, "pie_chart")
-                chart_type = "html"
-            else:
-                # matplotlib
-                fig, ax = plt.subplots(figsize=(10, 8))
-
-                ax.pie(
-                    pie_data[values_column],
-                    labels=pie_data[names_column],
-                    autopct="%1.1f%%",
-                    startangle=90,
-                )
-
-                ax.set_title(title)
-                plt.tight_layout()
-
-                chart_html = self._save_matplotlib_figure(fig, "pie_chart")
-                chart_type = "base64"
-
-            # 准备输出数据
-            output_data = {
-                "chart": chart_html,
-                "chart_type": chart_type,
-                "pie_data": pie_data.to_dict("records"),
-                "chart_info": {
-                    "type": "pie_chart",
-                    "title": title,
-                    "values_column": values_column,
-                    "names_column": names_column,
-                    "library": chart_library,
-                    "categories": len(pie_data),
-                    "total_value": float(pie_data[values_column].sum()),
-                    "create_time": datetime.now().isoformat(),
-                },
-            }
-
-            # 保存输出数据
-            saved_output = self.save_outputs(output_data)
-
-            return True, f"饼图创建成功: {len(pie_data)}个类别", saved_output
-
-        except Exception as e:
-            error_msg = f"饼图创建失败: {str(e)}"
-            self.log(error_msg, "error")
-            return False, error_msg, {}
-
-    def _create_heatmap(
-        self, input_data: Dict[str, Any]
-    ) -> Tuple[bool, str, Dict[str, Any]]:
-        """
-        创建热力图
-        """
-        try:
-            # 获取输入数据
-            df = input_data.get("data")
-            if df is None:
-                return False, "缺少输入数据", {}
-
-            if not isinstance(df, pd.DataFrame):
-                return False, "输入数据必须是DataFrame", {}
-
-            # 获取配置参数
-            x_column = self.get_config_value("x_column", "")
-            y_column = self.get_config_value("y_column", "")
-            values_column = self.get_config_value("values_column", "")
-            title = self.get_config_value("title", "热力图")
-            chart_library = self.get_config_value("chart_library", "plotly")
-
-            # 如果没有指定列，使用数值列创建热力图
-            if not x_column or not y_column or not values_column:
-                numeric_cols = df.select_dtypes(include=[np.number]).columns.tolist()
-                if len(numeric_cols) < 2:
-                    return False, "需要至少2个数值列来创建热力图", {}
-
-                # 使用数值列的相关性矩阵
-                heatmap_data = df[numeric_cols].corr()
-                x_labels = y_labels = numeric_cols
-            else:
-                # 使用指定的列创建透视表
-                if not all(
-                    col in df.columns for col in [x_column, y_column, values_column]
-                ):
-                    return False, "指定的列不存在", {}
-
-                heatmap_data = df.pivot_table(
-                    index=y_column,
-                    columns=x_column,
-                    values=values_column,
-                    aggfunc="mean",
-                )
-                x_labels = heatmap_data.columns.tolist()
-                y_labels = heatmap_data.index.tolist()
-
-            self.log(f"创建热力图: {heatmap_data.shape[0]}x{heatmap_data.shape[1]}")
-
-            # 创建图表
-            if chart_library == "plotly":
-                fig = px.imshow(
-                    heatmap_data, text_auto=True, aspect="auto", title=title
-                )
-
-                chart_html = self._save_plotly_figure(fig, "heatmap")
-                chart_type = "html"
-            else:
-                # matplotlib + seaborn
-                fig, ax = plt.subplots(figsize=(12, 8))
-
-                sns.heatmap(heatmap_data, annot=True, cmap="viridis", ax=ax)
-
-                ax.set_title(title)
-                plt.tight_layout()
-
-                chart_html = self._save_matplotlib_figure(fig, "heatmap")
-                chart_type = "base64"
-
-            # 准备输出数据
-            output_data = {
-                "chart": chart_html,
-                "chart_type": chart_type,
-                "heatmap_data": heatmap_data.to_dict(),
-                "chart_info": {
-                    "type": "heatmap",
-                    "title": title,
-                    "x_column": x_column,
-                    "y_column": y_column,
-                    "values_column": values_column,
-                    "library": chart_library,
-                    "matrix_size": f"{heatmap_data.shape[0]}x{heatmap_data.shape[1]}",
-                    "create_time": datetime.now().isoformat(),
-                },
-            }
-
-            # 保存输出数据
-            saved_output = self.save_outputs(output_data)
-
-            return (
-                True,
-                f"热力图创建成功: {heatmap_data.shape[0]}x{heatmap_data.shape[1]}",
-                saved_output,
-            )
-
-        except Exception as e:
-            error_msg = f"热力图创建失败: {str(e)}"
-            self.log(error_msg, "error")
-            return False, error_msg, {}
-
-    def _create_distribution_plot(
-        self, input_data: Dict[str, Any]
-    ) -> Tuple[bool, str, Dict[str, Any]]:
-        """
-        创建分布图
-        """
-        try:
-            # 获取输入数据
-            df = input_data.get("data")
-            if df is None:
-                return False, "缺少输入数据", {}
-
-            if not isinstance(df, pd.DataFrame):
-                return False, "输入数据必须是DataFrame", {}
-
-            # 获取配置参数
-            column = self.get_config_value("column", "")
-            plot_type = self.get_config_value("plot_type", "histogram")
-            title = self.get_config_value("title", "分布图")
-            chart_library = self.get_config_value("chart_library", "plotly")
-
-            if not column or column not in df.columns:
-                return False, "必须指定有效的列", {}
-
-            if not pd.api.types.is_numeric_dtype(df[column]):
-                return False, "指定的列必须是数值类型", {}
-
-            self.log(f"创建分布图: {column} ({plot_type})")
-
-            # 创建图表
-            if chart_library == "plotly":
-                if plot_type == "histogram":
-                    fig = px.histogram(df, x=column, title=title, marginal="box")
-                elif plot_type == "box":
-                    fig = px.box(df, y=column, title=title)
-                elif plot_type == "violin":
-                    fig = px.violin(df, y=column, title=title, box=True)
-                else:
-                    fig = px.histogram(df, x=column, title=title)
-
-                chart_html = self._save_plotly_figure(fig, "distribution_plot")
-                chart_type = "html"
-            else:
-                # matplotlib + seaborn
-                fig, ax = plt.subplots(figsize=(10, 6))
-
-                if plot_type == "histogram":
-                    sns.histplot(data=df, x=column, kde=True, ax=ax)
-                elif plot_type == "box":
-                    sns.boxplot(data=df, y=column, ax=ax)
-                elif plot_type == "violin":
-                    sns.violinplot(data=df, y=column, ax=ax)
-                else:
-                    sns.histplot(data=df, x=column, ax=ax)
-
-                ax.set_title(title)
-                plt.tight_layout()
-
-                chart_html = self._save_matplotlib_figure(fig, "distribution_plot")
-                chart_type = "base64"
-
-            # 计算统计信息
-            stats = df[column].describe().to_dict()
-
-            # 准备输出数据
-            output_data = {
-                "chart": chart_html,
-                "chart_type": chart_type,
-                "statistics": stats,
-                "chart_info": {
-                    "type": "distribution_plot",
-                    "title": title,
-                    "column": column,
-                    "plot_type": plot_type,
-                    "library": chart_library,
-                    "data_points": len(df),
-                    "create_time": datetime.now().isoformat(),
-                },
-            }
-
-            # 保存输出数据
-            saved_output = self.save_outputs(output_data)
-
-            return True, f"分布图创建成功: {column} ({plot_type})", saved_output
-
-        except Exception as e:
-            error_msg = f"分布图创建失败: {str(e)}"
-            self.log(error_msg, "error")
-            return False, error_msg, {}
-
-    def _create_pair_plot(
-        self, input_data: Dict[str, Any]
-    ) -> Tuple[bool, str, Dict[str, Any]]:
-        """
-        创建配对图
-        """
-        try:
-            # 获取输入数据
-            df = input_data.get("data")
-            if df is None:
-                return False, "缺少输入数据", {}
-
-            if not isinstance(df, pd.DataFrame):
-                return False, "输入数据必须是DataFrame", {}
-
-            # 获取配置参数
-            columns_config = self.get_config_value("columns", "")
-            hue_column = self.get_config_value("hue_column", "")
-            title = self.get_config_value("title", "配对图")
-
-            # 选择数值列 - 处理字符串和列表两种情况
-            if columns_config:
-                if isinstance(columns_config, list):
-                    columns = [str(col).strip() for col in columns_config]
-                elif isinstance(columns_config, str):
-                    columns = [col.strip() for col in columns_config.split(",")]
-                else:
-                    columns = [
-                        str(col).strip() for col in str(columns_config).split(",")
-                    ]
-                columns = [
-                    col
-                    for col in columns
-                    if col
-                    and col in df.columns
-                    and pd.api.types.is_numeric_dtype(df[col])
-                ]
-            else:
-                columns = df.select_dtypes(include=[np.number]).columns.tolist()
-
-            if len(columns) < 2:
-                return False, "至少需要2个数值列来创建配对图", {}
-
-            # 限制列数以避免图表过大
-            if len(columns) > 5:
-                columns = columns[:5]
-                self.log(f"列数过多，仅使用前5列: {columns}")
-
-            self.log(f"创建配对图: {len(columns)}个变量")
-
-            # 使用seaborn创建配对图（matplotlib后端）
-            try:
-                if hue_column and hue_column in df.columns:
-                    pair_plot = sns.pairplot(df[columns + [hue_column]], hue=hue_column)
-                else:
-                    pair_plot = sns.pairplot(df[columns])
-
-                pair_plot.fig.suptitle(title, y=1.02)
-
-                chart_html = self._save_matplotlib_figure(pair_plot.fig, "pair_plot")
-                chart_type = "base64"
-
-            except Exception as e:
-                return False, f"配对图创建失败: {str(e)}", {}
-
-            # 准备输出数据
-            output_data = {
-                "chart": chart_html,
-                "chart_type": chart_type,
-                "chart_info": {
-                    "type": "pair_plot",
-                    "title": title,
-                    "columns": columns,
-                    "hue_column": hue_column,
-                    "library": "seaborn",
-                    "data_points": len(df),
-                    "create_time": datetime.now().isoformat(),
-                },
-            }
-
-            # 保存输出数据
-            saved_output = self.save_outputs(output_data)
-
-            return True, f"配对图创建成功: {len(columns)}个变量", saved_output
-
-        except Exception as e:
-            error_msg = f"配对图创建失败: {str(e)}"
             self.log(error_msg, "error")
             return False, error_msg, {}
 
@@ -2620,248 +1752,149 @@ class VisualizationExecutor(BaseNodeExecutor):
         """
         try:
             model = input_data.get("model")
+            X_data = input_data.get("X_data")
+            y_data = input_data.get("y_data")
+
             if model is None:
                 return False, "缺少输入模型", {}
+            if X_data is None:
+                return False, "缺少输入数据", {}
+            if isinstance(model, PLSRegression):
+                if y_data is None:
+                    return False, "PLS 需要目标数据Y用于计算R²", {}
 
             title = self.get_config_value("title", "主成分方差解释率")
             show_cumulative = self.get_config_value("show_cumulative", True)
-            max_components = self.get_config_value("max_components", 10)
             color_scheme = self.get_config_value("color_scheme", "default")
-            show_values = self.get_config_value("show_values", True)
 
             explained_variance_ratio = None
             model_type = None
             explained_variance_ratio_y = None
+            max_components = getattr(model, "n_components_", None) or getattr(model, "n_components", None)  # 兼容不同模型
 
+            # 计算各模型的 r² 与累积 r²（不标准化、不重新拟合）
             if isinstance(model, PCA):
-                explained_variance_ratio = getattr(
-                    model, "explained_variance_ratio_", None
+                explained_variance_ratio = np.array(
+                    getattr(model, "explained_variance_ratio_", []), dtype=float
                 )
                 model_type = "PCA"
-                self.log(
-                    f"PCA 模型解释率长度: {0 if explained_variance_ratio is None else len(explained_variance_ratio)}"
-                )
-            elif isinstance(model, PLSRegression):
-                # 仅依赖载荷矩阵计算每个成分的解释贡献：||P_j||^2 / sum_j ||P_j||^2
-                explained_variance_ratio_y = None
-                if hasattr(model, "x_loadings_") and getattr(model, "x_loadings_", None) is not None:
-                    x_loadings = np.asarray(model.x_loadings_)
-                    if x_loadings.ndim == 2 and x_loadings.shape[1] > 0:
-                        n_comp = x_loadings.shape[1]
-                        contrib_x = np.sum(x_loadings ** 2, axis=0)
-                        total_contrib_x = float(np.sum(contrib_x))
-                        tol = 1e-10
-                        if total_contrib_x > tol and np.isfinite(total_contrib_x):
-                            explained_variance_ratio = contrib_x / total_contrib_x
-                            sum_x = float(np.sum(explained_variance_ratio))
-                            # 若求和与1存在偏差或非有限，则进行归一化修正
-                            if (not np.isfinite(sum_x)) or abs(sum_x - 1.0) > tol:
-                                if sum_x <= tol or (not np.isfinite(sum_x)):
-                                    return False, "PLS 模型 X解释率求和非正或非有限，无法计算", {}
-                                explained_variance_ratio = explained_variance_ratio / sum_x
-                            # 限制到[0,1]范围避免数值异常
-                            explained_variance_ratio = np.clip(explained_variance_ratio, 0.0, 1.0)
-                            self.log(
-                                "PLS X载荷贡献(平方和)与解释率: contrib_x="
-                                + np.array2string(contrib_x, precision=6)
-                                + f", total_contrib_x={total_contrib_x:.6f}, sum_x={sum_x:.6f}"
-                            )
-                        else:
-                            return False, "PLS 模型 x_loadings_ 载荷平方和为0或非有限，无法计算解释率", {}
-
-                        # 计算Y的解释率：||Q_j||^2 / sum_j ||Q_j||^2（如有）
-                        if hasattr(model, "y_loadings_") and getattr(model, "y_loadings_", None) is not None:
-                            y_loadings = np.asarray(model.y_loadings_)
-                            if y_loadings.ndim == 2 and y_loadings.shape[1] == n_comp:
-                                contrib_y = np.sum(y_loadings ** 2, axis=0)
-                                total_contrib_y = float(np.sum(contrib_y))
-                                if total_contrib_y > tol and np.isfinite(total_contrib_y):
-                                    explained_variance_ratio_y = contrib_y / total_contrib_y
-                                    sum_y = float(np.sum(explained_variance_ratio_y))
-                                    if (not np.isfinite(sum_y)) or abs(sum_y - 1.0) > tol:
-                                        if sum_y <= tol or (not np.isfinite(sum_y)):
-                                            return False, "PLS 模型 Y解释率求和非正或非有限，无法计算", {}
-                                        explained_variance_ratio_y = explained_variance_ratio_y / sum_y
-                                    explained_variance_ratio_y = np.clip(explained_variance_ratio_y, 0.0, 1.0)
-                                    self.log(
-                                        "PLS Y载荷贡献(平方和)与解释率: contrib_y="
-                                        + np.array2string(contrib_y, precision=6)
-                                        + f", total_contrib_y={total_contrib_y:.6f}, sum_y={sum_y:.6f}"
-                                    )
-                                else:
-                                    return False, "PLS 模型 y_loadings_ 载荷平方和为0或非有限，无法计算Y解释率", {}
-
-                        model_type = "PLS"
-                        self.log(f"PLS 模型组件数: {n_comp}，使用载荷平方和估算X/Y解释率")
-                else:
-                    return False, "PLS 模型缺少 x_loadings_ 属性，无法计算解释率", {}
             elif isinstance(model, FactorAnalysis):
-                # 使用因子载荷的平方和作为每个因子的解释量贡献
-                if hasattr(model, "loadings_") and getattr(model, "loadings_", None) is not None:
+                if (
+                    hasattr(model, "loadings_")
+                    and getattr(model, "loadings_", None) is not None
+                ):
                     loadings = np.asarray(model.loadings_)
-                    if loadings.ndim == 2 and loadings.shape[1] > 0:
-                        n_factors = loadings.shape[1]
-                        contrib_f = np.sum(loadings ** 2, axis=0)
-                        total_contrib_f = float(np.sum(contrib_f))
-                        if total_contrib_f > 0:
-                            explained_variance_ratio = contrib_f / total_contrib_f
-                        else:
-                            explained_variance_ratio = np.ones(n_factors) / max(n_factors, 1)
-                        model_type = "FA"
-                        self.log(f"FA 模型因子数: {n_factors}，使用载荷平方和估算解释率")
+                    contrib = np.sum(loadings**2, axis=0)
+                    total = float(np.sum(contrib))
+                    if total > 0 and np.isfinite(total):
+                        explained_variance_ratio = contrib / total
                     else:
-                        return False, "因子分析模型 loadings_ 维度不合法", {}
+                        explained_variance_ratio = np.ones(loadings.shape[1]) / max(
+                            loadings.shape[1], 1
+                        )
+                    model_type = "FA"
                 else:
                     return False, "因子分析模型缺少 loadings_ 属性", {}
+            elif isinstance(model, PLSRegression):
+                model_type = "PLS"
+                if y_data is None:
+                    return False, "PLS 需要目标数据Y用于计算R²", {}
+                X = np.asarray(X_data)
+                Y = np.asarray(y_data)
+                if Y.ndim == 1:
+                    Y = Y.reshape(-1, 1)
+                if not hasattr(model, "x_scores_") or not hasattr(model, "x_loadings_"):
+                    return False, "PLS 模型缺少 x_scores_ 或 x_loadings_ 属性", {}
+                T = np.asarray(model.x_scores_)
+                # 如当前可视化数据与训练数据行数不一致，则使用transform(X)计算对应的scores
+                if T.shape[0] != X.shape[0]:
+                    try:
+                        T = np.asarray(model.transform(X))
+                    except Exception:
+                        T = np.asarray(model.x_scores_)
+                P = np.asarray(model.x_loadings_)
+                Q = (
+                    np.asarray(getattr(model, "y_loadings_", None))
+                    if hasattr(model, "y_loadings_") and getattr(model, "y_loadings_", None) is not None
+                    else None
+                )
+                # 反缩放所需的均值与标准差（PLSRegression(scale=True)会在fit时保存这些属性）
+                x_mean = getattr(model, "x_mean_", None)
+                x_std = getattr(model, "x_std_", None)
+                y_mean = getattr(model, "y_mean_", None)
+                y_std = getattr(model, "y_std_", None)
+                n_total = T.shape[1]
+                n_loop = min(max_components if isinstance(max_components, int) else n_total, n_total)
+                cumulative_r2x = []
+                marginal_r2x = []
+                cumulative_r2y = []
+                marginal_r2y = []
+                for k in range(1, n_loop + 1):
+                    # 重构 X（缩放空间）：X_hat_scaled_k = T_k P_k^T
+                    X_hat_scaled_k = T[:, :k] @ P[:, :k].T
+                    # 反缩放到原始尺度
+                    X_hat_k = (
+                        X_hat_scaled_k * x_std + x_mean
+                        if x_mean is not None and x_std is not None
+                        else X_hat_scaled_k
+                    )
+                    # 过滤NaN：仅在有效行上计算R²X
+                    mask_x_true = np.all(np.isfinite(X), axis=1)
+                    mask_x_pred = np.all(np.isfinite(X_hat_k), axis=1)
+                    mask_x = mask_x_true & mask_x_pred
+                    if np.sum(mask_x) >= 2:
+                        r2x_k = float(skl_r2_score(X[mask_x], X_hat_k[mask_x], multioutput="variance_weighted"))
+                        # 合理化范围，避免异常显示
+                        r2x_k = max(-1.0, min(1.0, r2x_k))
+                    else:
+                        r2x_k = 0.0
+                    cumulative_r2x.append(r2x_k)
+                    marginal_r2x.append(
+                        r2x_k if k == 1 else cumulative_r2x[-1] - cumulative_r2x[-2]
+                    )
+                    # 重构 Y（缩放空间）：Y_hat_scaled_k = T_k Q_k^T（若存在Q）
+                    if Q is not None:
+                        Y_hat_scaled_k = T[:, :k] @ Q[:, :k].T
+                        Y_hat_k = (
+                            Y_hat_scaled_k * y_std + y_mean
+                            if y_mean is not None and y_std is not None
+                            else Y_hat_scaled_k
+                        )
+                        # 过滤NaN：仅在有效行上计算R²Y
+                        mask_y_true = np.all(np.isfinite(Y), axis=1)
+                        mask_y_pred = np.all(np.isfinite(Y_hat_k), axis=1)
+                        mask_y = mask_y_true & mask_y_pred
+                        if np.sum(mask_y) >= 2:
+                            r2y_k = float(skl_r2_score(Y[mask_y], Y_hat_k[mask_y], multioutput="variance_weighted"))
+                            # 合理化范围，避免异常显示
+                            r2y_k = max(-1.0, min(1.0, r2y_k))
+                        else:
+                            r2y_k = 0.0
+                        cumulative_r2y.append(r2y_k)
+                        marginal_r2y.append(
+                            r2y_k if k == 1 else cumulative_r2y[-1] - cumulative_r2y[-2]
+                        )
+                explained_variance_ratio = np.array(marginal_r2x, dtype=float)
+                explained_variance_ratio_y = (
+                    np.array(marginal_r2y, dtype=float) if len(marginal_r2y) else None
+                )
             else:
                 return False, f"不支持的模型类型: {type(model).__name__}", {}
 
-            if explained_variance_ratio is None:
-                return False, "模型未提供方差解释率信息", {}
-
             explained_variance_ratio = np.array(explained_variance_ratio, dtype=float)
-            if len(explained_variance_ratio) > max_components:
-                explained_variance_ratio = explained_variance_ratio[:max_components]
-
+            max_components_effective = (
+                max_components if isinstance(max_components, int) else len(explained_variance_ratio)
+            )
+            if len(explained_variance_ratio) > max_components_effective:
+                explained_variance_ratio = explained_variance_ratio[:max_components_effective]
             cumulative_ratio = np.cumsum(explained_variance_ratio)
             components = [f"PC{i+1}" for i in range(len(explained_variance_ratio))]
 
-            # 载荷/得分法计算R²贡献（无需重拟合）
-            r2_contributions = None
-            cumulative_r2 = None
-            # 直接从模型对象读取R²（仅PLS适用）；不依赖外部X/y
-            r2_score = None
-            try:
-                if model_type == "PLS":
-                    # 优先读取常见属性名
-                    for attr in ("r2_score", "r2", "score_", "best_score_", "train_r2"):
-                        if hasattr(model, attr):
-                            val = getattr(model, attr)
-                            try:
-                                r2_candidate = float(val)
-                                # 简单校验范围
-                                if 0.0 <= r2_candidate <= 1.0 or r2_candidate <= 0.0:
-                                    r2_score = r2_candidate
-                                    break
-                            except Exception:
-                                continue
-            except Exception as __e_outer:
-                self.log(f"从模型读取R²失败: {__e_outer}", level="warn")
-            try:
-                if model_type in ("PCA", "FA"):
-                    # 无监督：以对X的解释率作为R²贡献近似
-                    r2_contributions = explained_variance_ratio.copy()
-                    cumulative_r2 = np.cumsum(r2_contributions)
-                elif model_type == "PLS":
-                    if hasattr(model, "x_scores_") and hasattr(model, "y_loadings_"):
-                        T = np.asarray(getattr(model, "x_scores_"))
-                        Q = np.asarray(getattr(model, "y_loadings_"))
-                        if T.ndim == 2 and Q.ndim == 2 and T.shape[1] == Q.shape[1] and T.shape[1] == len(explained_variance_ratio):
-                            var_t = np.var(T, axis=0)
-                            norm_q_sq = np.sum(Q ** 2, axis=0)
-                            contrib_r2 = var_t * norm_q_sq
-                            total_r2_part = float(np.sum(contrib_r2))
-                            tol2 = 1e-10
-                            if total_r2_part > tol2 and np.isfinite(total_r2_part):
-                                r2_contributions = contrib_r2 / total_r2_part
-                                r2_contributions = np.clip(r2_contributions, 0.0, 1.0)
-                                cumulative_r2 = np.cumsum(r2_contributions)
-                                self.log(
-                                    "PLS R²贡献(载荷/得分法): var_t="
-                                    + np.array2string(var_t, precision=6)
-                                    + ", ||q||^2="
-                                    + np.array2string(norm_q_sq, precision=6)
-                                    + f", total={total_r2_part:.6f}"
-                                )
-            except Exception as _e:
-                self.log(f"R²贡献计算异常: {_e}", level="warn")
-
-            colors = self._get_color_scheme(color_scheme)
-
-            fig = go.Figure()
-            fig.add_trace(
-                go.Bar(
-                    x=components,
-                    y=explained_variance_ratio,
-                    name="方差解释率",
-                    marker_color=colors[0],
-                    text=(
-                        [f"{ratio:.3f}" for ratio in explained_variance_ratio]
-                        if show_values
-                        else None
-                    ),
-                    textposition="auto",
-                )
-            )
-
-            if show_cumulative and len(cumulative_ratio) > 0:
-                fig.add_trace(
-                    go.Scatter(
-                        x=components,
-                        y=cumulative_ratio,
-                        name="累积解释率",
-                        mode="lines+markers",
-                        line=dict(color=colors[1], width=3),
-                        marker=dict(size=8),
-                        yaxis="y2",
-                    )
-                )
-
-            fig.update_layout(
-                title={
-                    "text": f"{title} ({model_type})",
-                    "x": 0.5,
-                    "xanchor": "center",
-                    "font": {"size": 16},
-                },
-                xaxis=dict(title="主成分", tickangle=45),
-                yaxis=dict(
-                    title="方差解释率",
-                    tickformat=".1%",
-                    range=[
-                        0,
-                        (
-                            max(explained_variance_ratio) * 1.1
-                            if len(explained_variance_ratio)
-                            else 1
-                        ),
-                    ],
-                ),
-                showlegend=True,
-                legend=dict(x=0.85, y=0.95),
-            )
-
-            if show_cumulative:
-                fig.update_layout(
-                    yaxis2=dict(
-                        title="累积解释率",
-                        overlaying="y",
-                        side="right",
-                        tickformat=".1%",
-                        range=[0, 1.05],
-                    )
-                )
-
-            # 统计与推荐信息计算
-            total_explained = (
-                float(cumulative_ratio[-1]) if len(cumulative_ratio) else 0.0
-            )
-            avg_ratio = (
-                float(np.mean(explained_variance_ratio))
-                if len(explained_variance_ratio)
-                else 0.0
-            )
-            max_ratio = (
-                float(np.max(explained_variance_ratio))
-                if len(explained_variance_ratio)
-                else 0.0
-            )
-            min_ratio = (
-                float(np.min(explained_variance_ratio))
-                if len(explained_variance_ratio)
-                else 0.0
-            )
-            thresholds = [0.8, 0.9, 0.95]
+            # 统计X侧信息与组件详情
+            total_explained = float(cumulative_ratio[-1]) if len(cumulative_ratio) else 0.0
+            avg_ratio = float(np.mean(explained_variance_ratio)) if len(explained_variance_ratio) else 0.0
+            max_ratio = float(np.max(explained_variance_ratio)) if len(explained_variance_ratio) else 0.0
+            min_ratio = float(np.min(explained_variance_ratio)) if len(explained_variance_ratio) else 0.0
             component_details = [
                 {
                     "component": components[i],
@@ -2872,6 +1905,25 @@ class VisualizationExecutor(BaseNodeExecutor):
                 }
                 for i in range(len(explained_variance_ratio))
             ]
+            # 推荐阈值占位（与前端结构保持一致）
+            thresholds = {
+                "variance_thresholds": {
+                    "0.80": next((i+1 for i, v in enumerate(cumulative_ratio) if v >= 0.80), None),
+                    "0.90": next((i+1 for i, v in enumerate(cumulative_ratio) if v >= 0.90), None),
+                }
+            }
+
+            # r²贡献与累计：PCA/FA使用解释率；PLS使用Y的边际/累计
+            r2_contributions = None
+            cumulative_r2 = None
+            r2_score = None
+            if model_type in ("PCA", "FA"):
+                r2_contributions = explained_variance_ratio.copy()
+                cumulative_r2 = np.cumsum(r2_contributions)
+            elif model_type == "PLS" and explained_variance_ratio_y is not None:
+                r2_contributions = np.array(explained_variance_ratio_y, dtype=float)
+                cumulative_r2 = np.cumsum(r2_contributions)
+                r2_score = float(cumulative_r2[-1]) if len(cumulative_r2) else None
 
             # 计算 Y 的累计与统计（若存在）
             cumulative_ratio_y = None
@@ -2880,17 +1932,10 @@ class VisualizationExecutor(BaseNodeExecutor):
             max_ratio_y = None
             min_ratio_y = None
             component_details_y = None
-            if (
-                "explained_variance_ratio_y" in locals()
-                and explained_variance_ratio_y is not None
-            ):
-                explained_variance_ratio_y = np.array(
-                    explained_variance_ratio_y, dtype=float
-                )
+            if explained_variance_ratio_y is not None:
+                explained_variance_ratio_y = np.array(explained_variance_ratio_y, dtype=float)
                 if len(explained_variance_ratio_y) > max_components:
-                    explained_variance_ratio_y = explained_variance_ratio_y[
-                        :max_components
-                    ]
+                    explained_variance_ratio_y = explained_variance_ratio_y[:max_components]
                 cumulative_ratio_y = np.cumsum(explained_variance_ratio_y)
                 total_explained_y = (
                     float(cumulative_ratio_y[-1]) if len(cumulative_ratio_y) else 0.0
@@ -2921,8 +1966,6 @@ class VisualizationExecutor(BaseNodeExecutor):
                     for i in range(len(explained_variance_ratio_y))
                 ]
 
-            chart_html = self._save_plotly_figure(fig, "explained_variance_ratio")
-
             output_data = {
                 "chart_type": "explained_variance_ratio",
                 "chart_data": {
@@ -2942,10 +1985,14 @@ class VisualizationExecutor(BaseNodeExecutor):
                         else None
                     ),
                     "r2_contributions": (
-                        r2_contributions.tolist() if r2_contributions is not None else None
+                        r2_contributions.tolist()
+                        if r2_contributions is not None
+                        else None
                     ),
                     "cumulative_r2": (
-                        cumulative_r2.tolist() if (show_cumulative and cumulative_r2 is not None) else None
+                        cumulative_r2.tolist()
+                        if (show_cumulative and cumulative_r2 is not None)
+                        else None
                     ),
                     "r2_score": r2_score,
                     "model_type": model_type,
@@ -2982,7 +2029,6 @@ class VisualizationExecutor(BaseNodeExecutor):
                     "create_time": datetime.now().isoformat(),
                     "recommendation_thresholds": thresholds,
                 },
-                "chart": chart_html,
             }
 
             output_data = ensure_json_serializable(output_data)

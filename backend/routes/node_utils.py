@@ -1,3 +1,12 @@
+"""
+Author: H_x
+Date: 2025-09-13 23:24:33
+LastEditTime: 2025-10-21 20:03:39
+LastEditors: H_x
+Description: 
+FilePath: /ai_flow_design/backend/routes/node_utils.py
+"""
+
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
@@ -74,7 +83,9 @@ def get_temp_input_options():
             "message" in result
             and result["message"] == "No connected source node found"
         ):
-            return success_response(data=result, message="该参数暂无连接的上游节点")
+            return error_response(
+                details=result, message="该参数暂无连接的上游节点", status_code=500
+            )
 
         return success_response(data=result, message="获取临时输入选项成功")
 

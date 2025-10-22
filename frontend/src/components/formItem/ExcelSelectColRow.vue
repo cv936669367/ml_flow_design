@@ -221,13 +221,17 @@ const loadFromMinIO = async () => {
     return fileCache.get(cacheKey)
   }
 
-  const downloadUrlApi = `/api/file-storage/download/ai-instance-files/${props.excelConfig.object_name}`
+  const downloadUrlApi = `/api/file-storage/download`
   console.log('📡 请求下载URL:', downloadUrlApi)
 
   try {
     // 获取预签名下载URL
     const urlResponse = await fetch(downloadUrlApi, {
-      method: 'GET',
+      method: 'POST',
+      body: JSON.stringify({
+        bucket: props.excelConfig.bucket,
+        object_name: props.excelConfig.object_name
+      }),
       headers: {
         'Content-Type': 'application/json'
       }

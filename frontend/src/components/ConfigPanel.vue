@@ -363,11 +363,9 @@ watch(
         name: newNode.text || "",
         type: newNode.data.type || "",
         description: newNode.data.description || "",
-        config: { ...newNode.data.config },
+        config: newNode.data.config,
       };
 
-      // 清理之前节点的动态选项
-      parameterOptions.value = {};
 
       // 初始化默认参数值
       nodeParameters.value.forEach((param) => {
@@ -562,7 +560,6 @@ const refreshOptions = async (param) => {
     }
   } catch (error) {
     console.error("刷新选项失败:", error);
-    ElMessage.error("刷新选项失败: " + (error.message || "未知错误"));
   } finally {
     // 清除loading状态
     refreshLoading.value[param.name] = false;

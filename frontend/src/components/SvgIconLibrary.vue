@@ -11,8 +11,8 @@
     <div class="library-header">
       <h2 class="library-title">
         <svg viewBox="0 0 24 24" class="title-icon">
-          <path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z" 
-                fill="currentColor"/>
+          <path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"
+            fill="currentColor" />
         </svg>
         SVG图标库
       </h2>
@@ -30,22 +30,13 @@
     <div class="library-controls">
       <div class="search-box">
         <svg viewBox="0 0 24 24" class="search-icon">
-          <circle cx="11" cy="11" r="8" stroke="currentColor" stroke-width="2" fill="none"/>
-          <path d="m21 21-4.35-4.35" stroke="currentColor" stroke-width="2"/>
+          <circle cx="11" cy="11" r="8" stroke="currentColor" stroke-width="2" fill="none" />
+          <path d="m21 21-4.35-4.35" stroke="currentColor" stroke-width="2" />
         </svg>
-        <input 
-          v-model="searchKeyword" 
-          type="text" 
-          placeholder="搜索图标名称或分类..."
-          class="search-input"
-        />
-        <button 
-          v-if="searchKeyword" 
-          @click="clearSearch" 
-          class="clear-search"
-        >
+        <input v-model="searchKeyword" type="text" placeholder="搜索图标名称或分类..." class="search-input" />
+        <button v-if="searchKeyword" @click="clearSearch" class="clear-search">
           <svg viewBox="0 0 24 24">
-            <path d="M18 6L6 18M6 6l12 12" stroke="currentColor" stroke-width="2"/>
+            <path d="M18 6L6 18M6 6l12 12" stroke="currentColor" stroke-width="2" />
           </svg>
         </button>
       </div>
@@ -59,21 +50,9 @@
         </select>
 
         <div class="view-controls">
-          <button 
-            @click="iconSize = 'small'" 
-            :class="{ active: iconSize === 'small' }"
-            class="size-btn"
-          >小</button>
-          <button 
-            @click="iconSize = 'medium'" 
-            :class="{ active: iconSize === 'medium' }"
-            class="size-btn"
-          >中</button>
-          <button 
-            @click="iconSize = 'large'" 
-            :class="{ active: iconSize === 'large' }"
-            class="size-btn"
-          >大</button>
+          <button @click="iconSize = 'small'" :class="{ active: iconSize === 'small' }" class="size-btn">小</button>
+          <button @click="iconSize = 'medium'" :class="{ active: iconSize === 'medium' }" class="size-btn">中</button>
+          <button @click="iconSize = 'large'" :class="{ active: iconSize === 'large' }" class="size-btn">大</button>
         </div>
       </div>
     </div>
@@ -82,50 +61,39 @@
     <div class="library-content">
       <div v-if="filteredIcons.length === 0" class="empty-state">
         <svg viewBox="0 0 24 24" class="empty-icon">
-          <circle cx="12" cy="12" r="10" stroke="currentColor" stroke-width="2" fill="none"/>
-          <path d="M8 14s1.5 2 4 2 4-2 4-2" stroke="currentColor" stroke-width="2"/>
-          <line x1="9" y1="9" x2="9.01" y2="9" stroke="currentColor" stroke-width="2"/>
-          <line x1="15" y1="9" x2="15.01" y2="9" stroke="currentColor" stroke-width="2"/>
+          <circle cx="12" cy="12" r="10" stroke="currentColor" stroke-width="2" fill="none" />
+          <path d="M8 14s1.5 2 4 2 4-2 4-2" stroke="currentColor" stroke-width="2" />
+          <line x1="9" y1="9" x2="9.01" y2="9" stroke="currentColor" stroke-width="2" />
+          <line x1="15" y1="9" x2="15.01" y2="9" stroke="currentColor" stroke-width="2" />
         </svg>
         <p>没有找到匹配的图标</p>
         <button @click="clearSearch" class="reset-btn">重置搜索</button>
       </div>
 
       <div v-else class="icons-grid" :class="`size-${iconSize}`">
-        <div 
-          v-for="icon in filteredIcons" 
-          :key="`${icon.category}-${icon.name}`"
-          class="icon-item"
-          @click="selectIcon(icon)"
-          :class="{ selected: selectedIcon?.name === icon.name }"
-        >
+        <div v-for="icon in filteredIcons" :key="`${icon.category}-${icon.name}`" class="icon-item"
+          @click="selectIcon(icon)" :class="{ selected: selectedIcon?.name === icon.name }">
           <div class="icon-preview" v-html="icon.svg"></div>
           <div class="icon-info">
             <div class="icon-name">{{ icon.name }}</div>
             <div class="icon-category">{{ getCategoryDisplayName(icon.category) }}</div>
           </div>
           <div class="icon-actions">
-            <button 
-              @click.stop="copyIconSvg(icon)" 
-              class="action-btn copy-btn"
-              :title="'复制 ' + icon.name + ' SVG代码'"
-            >
+            <button @click.stop="copyIconSvg(icon)" class="action-btn copy-btn" :title="'复制 ' + icon.name + ' SVG代码'">
               <svg viewBox="0 0 24 24">
-                <rect x="9" y="9" width="13" height="13" rx="2" ry="2" stroke="currentColor" stroke-width="2" fill="none"/>
-                <path d="M5 15H4a2 2 0 01-2-2V4a2 2 0 012-2h9a2 2 0 012 2v1" stroke="currentColor" stroke-width="2" fill="none"/>
+                <rect x="9" y="9" width="13" height="13" rx="2" ry="2" stroke="#1890ff" stroke-width="2" fill="none" />
+                <path d="M5 15H4a2 2 0 01-2-2V4a2 2 0 012-2h9a2 2 0 012 2v1" stroke="#1890ff" stroke-width="2"
+                  fill="none" />
               </svg>
             </button>
-            <button 
-              @click.stop="copyIconName(icon)" 
-              class="action-btn name-btn"
-              :title="'复制 ' + icon.name + ' 名称'"
-            >
+            <button @click.stop="copyIconName(icon)" class="action-btn name-btn" :title="'复制 ' + icon.name + ' 名称'">
               <svg viewBox="0 0 24 24">
-                <path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z" stroke="currentColor" stroke-width="2" fill="none"/>
-                <polyline points="14,2 14,8 20,8" stroke="currentColor" stroke-width="2"/>
-                <line x1="16" y1="13" x2="8" y2="13" stroke="currentColor" stroke-width="2"/>
-                <line x1="16" y1="17" x2="8" y2="17" stroke="currentColor" stroke-width="2"/>
-                <polyline points="10,9 9,9 8,9" stroke="currentColor" stroke-width="2"/>
+                <path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z" stroke="#1890ff" stroke-width="2"
+                  fill="none" />
+                <polyline points="14,2 14,8 20,8" stroke="#1890ff" stroke-width="2" />
+                <line x1="16" y1="13" x2="8" y2="13" stroke="#1890ff" stroke-width="2" />
+                <line x1="16" y1="17" x2="8" y2="17" stroke="#1890ff" stroke-width="2" />
+                <polyline points="10,9 9,9 8,9" stroke="#1890ff" stroke-width="2" />
               </svg>
             </button>
           </div>
@@ -139,16 +107,16 @@
         <h3>{{ selectedIcon.name }}</h3>
         <button @click="selectedIcon = null" class="close-detail">
           <svg viewBox="0 0 24 24">
-            <path d="M18 6L6 18M6 6l12 12" stroke="currentColor" stroke-width="2"/>
+            <path d="M18 6L6 18M6 6l12 12" stroke="currentColor" stroke-width="2" />
           </svg>
         </button>
       </div>
-      
+
       <div class="detail-content">
         <div class="detail-preview">
           <div class="preview-icon large" v-html="selectedIcon.svg"></div>
         </div>
-        
+
         <div class="detail-info">
           <div class="info-row">
             <label>名称:</label>
@@ -179,10 +147,10 @@
 </template>
 
 <script>
-import { 
-  SVG_ICON_LIBRARY, 
-  searchSvgIcons, 
-  getSvgIconsByCategory 
+import {
+  SVG_ICON_LIBRARY,
+  searchSvgIcons,
+  getSvgIconsByCategory
 } from '@/utils/svgIconLibrary.js'
 
 export default {
@@ -205,10 +173,10 @@ export default {
       })
       return count
     },
-    
+
     filteredIcons() {
       let icons = []
-      
+
       // 获取所有图标
       Object.entries(this.iconLibrary).forEach(([categoryName, categoryIcons]) => {
         Object.entries(categoryIcons).forEach(([iconName, iconSvg]) => {
@@ -219,21 +187,21 @@ export default {
           })
         })
       })
-      
+
       // 按分类筛选
       if (this.selectedCategory) {
         icons = icons.filter(icon => icon.category === this.selectedCategory)
       }
-      
+
       // 按关键词搜索
       if (this.searchKeyword) {
         const keyword = this.searchKeyword.toLowerCase()
-        icons = icons.filter(icon => 
+        icons = icons.filter(icon =>
           icon.name.toLowerCase().includes(keyword) ||
           this.getCategoryDisplayName(icon.category).toLowerCase().includes(keyword)
         )
       }
-      
+
       return icons
     }
   },
@@ -252,16 +220,16 @@ export default {
       }
       return categoryNames[categoryKey] || categoryKey
     },
-    
+
     selectIcon(icon) {
       this.selectedIcon = icon
     },
-    
+
     clearSearch() {
       this.searchKeyword = ''
       this.selectedCategory = ''
     },
-    
+
     async copyIconSvg(icon) {
       try {
         await navigator.clipboard.writeText(icon.svg)
@@ -271,7 +239,7 @@ export default {
         this.showCopyMessage('复制失败，请手动复制')
       }
     },
-    
+
     async copyIconName(icon) {
       try {
         await navigator.clipboard.writeText(icon.name)
@@ -281,7 +249,7 @@ export default {
         this.showCopyMessage('复制失败，请手动复制')
       }
     },
-    
+
     showCopyMessage(message) {
       this.copyMessage = message
       setTimeout(() => {
@@ -722,25 +690,25 @@ export default {
   .svg-icon-library {
     padding: 16px;
   }
-  
+
   .library-header {
     flex-direction: column;
     gap: 16px;
     align-items: flex-start;
   }
-  
+
   .library-controls {
     flex-direction: column;
   }
-  
+
   .search-box {
     min-width: auto;
   }
-  
+
   .icons-grid {
     grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)) !important;
   }
-  
+
   .icon-detail-panel {
     width: 100%;
   }

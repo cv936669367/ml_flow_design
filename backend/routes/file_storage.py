@@ -137,19 +137,27 @@ def upload_file():
         return error_response(f"上传失败: {str(e)}", 500)
 
 
-@file_storage_bp.route("/download/<bucket>/<path:object_name>", methods=["GET"])
-def get_download_url(bucket, object_name):
+@file_storage_bp.route("/download", methods=["POST"])
+def get_download_url():
     """
-    获取文件下载URL
+    获取文件下载URL（通过查询参数传递bucket和object_name）
 
-    Args:
-        bucket: bucket名称
-        object_name: 对象名称（文件路径）
+    Query Args:
+        bucket: bucket名称（必传）
+        object_name: 对象名称（文件路径，必传）
 
     Returns:
         JSON响应包含下载URL
     """
     try:
+        # 从查询参数中获取bucket和object_name
+        bucket = request.json.get("bucket")
+        object_name = request.json.get("object_name")
+
+        # 检查必要参数是否存在
+        if not bucket or not object_name:
+            return error_response("缺少必要参数：bucket或object_name", 400)
+
         # 检查文件是否存在
         if not minio_service.file_exists(bucket, object_name):
             return error_response("文件不存在", 404)
