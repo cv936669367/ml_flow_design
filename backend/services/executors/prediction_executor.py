@@ -298,7 +298,7 @@ class PredictionExecutor(BaseNodeExecutor):
             self.log(
                 f"输入数据范围: [{np.min(X_data.values):.6f}, {np.max(X_data.values):.6f}]"
             )
-
+            print(model_type, "model_typemodel_typemodel_typemodel_typemodel_type")
             # 根据模型类型处理输入数据
             if model_type == "LSTMNeuralNetwork":
                 # LSTM需要序列数据
@@ -362,9 +362,45 @@ class PredictionExecutor(BaseNodeExecutor):
                     self.log(f"✅ 所有{len(dropout_layers)}个Dropout层都处于评估模式")
 
             else:
-                # 其他PyTorch模型
+                # 其他PyTorch或TorchScript模型
                 self.log(f"其他PyTorch模型: {model_type}")
-                X_tensor = torch.FloatTensor(X_data)
+                # TorchScript 模型类型名通常为 RecursiveScriptModule，若包含序列长度信息，则按 LSTM 路径处理
+                if hasattr(actual_model, "sequence_length"):
+                    sequence_length = int(getattr(actual_model, "sequence_length", 10))
+                    self.log(f"检测到 TorchScript/LSTM 模型，序列长度: {sequence_length}")
+
+                    # 提取数值矩阵（保持行顺序）
+                    if isinstance(X_data, pd.DataFrame):
+                        X_values = X_data.to_numpy()
+                    else:
+                        X_values = np.asarray(X_data)
+
+                    if len(X_values) < sequence_length:
+                        return (
+                            None,
+                            f"输入数据长度 {len(X_values)} 小于序列长度 {sequence_length}",
+                        )
+
+                    # 构造滑动窗口序列
+                    X_sequences = [
+                        X_values[i : i + sequence_length]
+                        for i in range(len(X_values) - sequence_length + 1)
+                    ]
+
+                    # 安全转换为 float32 连续内存并创建张量
+                    X_seq_np32 = np.ascontiguousarray(X_sequences, dtype=np.float32)
+                    X_tensor = torch.from_numpy(X_seq_np32)
+                else:
+                    # 标准张量转换：DataFrame/ndarray -> float32 连续内存，再 from_numpy
+                    if isinstance(X_data, pd.DataFrame):
+                        X_data = X_data.to_numpy()
+                    if not np.isfinite(X_data).all():
+                        self.log("检测到非有限数值，已用0替换 NaN/Inf")
+                        X_data = np.nan_to_num(
+                            X_data, nan=0.0, posinf=0.0, neginf=0.0
+                        )
+                    X_data32 = np.ascontiguousarray(X_data, dtype=np.float32)
+                    X_tensor = torch.from_numpy(X_data32)
 
             # 移动到正确的设备
             device = next(actual_model.parameters()).device

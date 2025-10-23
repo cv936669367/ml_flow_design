@@ -493,8 +493,11 @@ class DataManager:
         try:
             import torch
 
+            # 脚本化模型
+            model_scripted = torch.jit.script(model)
+            torch.jit.save(model_scripted, buffer)
             # 保存完整的模型对象而不是状态字典
-            torch.save(model, buffer)
+            # torch.save(model, buffer)
             logger.info(f"成功保存 PyTorch 模型对象: {type(model)}")
         except Exception as e:
             logger.warning(f"PyTorch 模型保存失败，使用 pickle: {e}")
@@ -542,7 +545,8 @@ class DataManager:
 
             # 首先尝试使用 weights_only=False 加载完整模型
             try:
-                model = torch.load(data_stream, weights_only=False)
+                model = torch.jit.load(data_stream)
+                # model = torch.load(data_stream, weights_only=False)
                 logger.info(f"成功加载 PyTorch 模型: {type(model)}")
 
                 # 检查加载的对象是否为 OrderedDict（状态字典）

@@ -128,7 +128,7 @@ class LSTMNeuralNetwork(nn.Module):
         elif task_type == "multiclass_classification":
             self.activation = nn.Softmax(dim=1)
         else:
-            self.activation = None
+            self.activation = nn.Identity()
 
     def forward(self, x):
         # x shape: (batch_size, sequence_length, input_size)
@@ -140,8 +140,9 @@ class LSTMNeuralNetwork(nn.Module):
         x = self.dropout(x)
         x = self.fc(x)
 
-        if self.activation:
-            x = self.activation(x)
+        # 对于 TorchScript 兼容性，直接调用激活函数
+        # nn.Identity() 不会改变输出，其他激活函数会应用相应变换
+        x = self.activation(x)
 
         return x
 
