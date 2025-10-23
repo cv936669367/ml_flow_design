@@ -55,7 +55,7 @@ import * as XLSX from 'xlsx'
 import * as GC from '@grapecity/spread-sheets'
 import '@grapecity/spread-sheets/styles/gc.spread.sheets.excel2013white.css'
 import * as ExcelIO from '@grapecity/spread-excelio'
-
+import { getDownloadUrl } from '@/api/fileStorageApi'
 // Props
 const props = defineProps({
   modelValue: {
@@ -221,38 +221,21 @@ const loadFromMinIO = async () => {
     return fileCache.get(cacheKey)
   }
 
-  const downloadUrlApi = `/api/file-storage/download`
-  console.log('📡 请求下载URL:', downloadUrlApi)
 
   try {
     // 获取预签名下载URL
-    const urlResponse = await fetch(downloadUrlApi, {
-      method: 'POST',
-      body: JSON.stringify({
-        bucket: props.excelConfig.bucket,
-        object_name: props.excelConfig.object_name
-      }),
-      headers: {
-        'Content-Type': 'application/json'
-      }
-    })
-
-    console.log('📡 下载URL响应状态:', urlResponse.status)
-
-    if (!urlResponse.ok) {
-      throw new Error(`获取下载URL失败: ${urlResponse.status} ${urlResponse.statusText}`)
-    }
-
-    const urlData = await urlResponse.json()
+    const urlResponse = await getDownloadUrl(props.excelConfig.bucket, props.excelConfig.object_name)
+    console.log('📡 下载URL响应状态:', urlResponse)
+    const urlData = urlResponse.data
     console.log('📡 下载URL响应数据:', urlData)
 
-    if (!urlData.success) {
+    if (!urlResponse.success) {
       throw new Error(`获取下载URL失败: ${urlData.message || '未知错误'}`)
     }
 
     // 使用预签名URL下载文件
-    console.log('📥 开始下载文件:', urlData.data.downloadUrl)
-    const fileResponse = await fetch(urlData.data.downloadUrl, {
+    console.log('📥 开始下载文件:', urlData.downloadUrl)
+    const fileResponse = await fetch(urlData.downloadUrl, {
       method: 'GET',
       headers: {
         'Accept': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel,*/*'
