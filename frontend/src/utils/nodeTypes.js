@@ -1,7 +1,7 @@
 /*
  * @Author: H_x
  * @Date: 2025-09-03 13:14:44
- * @LastEditTime: 2025-10-21 23:33:23
+ * @LastEditTime: 2025-10-23 23:29:40
  * @LastEditors: H_x
  * @Description: 
  * @FilePath: /ai_flow_design/frontend/src/utils/nodeTypes.js
@@ -1952,7 +1952,17 @@ export const EVALUATION_NODES = [
         ],
         default: ["mse", "rmse", "mae", "r2"],
         description: "选择要计算的评估指标"
-      }
+      },
+      alignment_mode: {
+        type: "select",
+        label: "对齐模式",
+        options: [
+          { label: "尾部对齐(tail)", value: "tail" },
+          { label: "头部对齐(head)", value: "head" }
+        ],
+        default: "tail",
+        description: "选择对齐真实值和预测值的模式，适用于时间序列数据"
+      },
     },
   },
   {

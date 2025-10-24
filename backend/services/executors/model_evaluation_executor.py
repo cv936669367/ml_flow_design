@@ -119,73 +119,93 @@ class ModelEvaluationExecutor(BaseNodeExecutor):
 
             self.log(f"计算评估指标，任务类型: {task_type}, 指标: {metrics_to_compute}")
 
-            # 计算指标
+            # 对齐 y_true 和 y_pred 的长度与列数（处理时序滑窗导致的长度不一致）
+            alignment_mode = self.get_config_value("alignment_mode", "tail")  # 可配置 head/tail，默认tail
+            
+            def _to_ndarray(obj):
+                if isinstance(obj, pd.DataFrame) or isinstance(obj, pd.Series):
+                    return obj.values
+                return np.asarray(obj)
+            
+            y_true_arr = _to_ndarray(y_true)
+            y_pred_arr = _to_ndarray(y_pred)
+            
+            # 清理非有限值，确保数值稳定
+            y_true_arr = np.nan_to_num(y_true_arr, nan=0.0, posinf=0.0, neginf=0.0)
+            y_pred_arr = np.nan_to_num(y_pred_arr, nan=0.0, posinf=0.0, neginf=0.0)
+            
+            # 统一为二维便于对齐列
+            if y_true_arr.ndim == 1:
+                y_true_arr = y_true_arr.reshape(-1, 1)
+            if y_pred_arr.ndim == 1:
+                y_pred_arr = y_pred_arr.reshape(-1, 1)
+            
+            n_true, d_true = y_true_arr.shape
+            n_pred, d_pred = y_pred_arr.shape
+            n = min(n_true, n_pred)
+            d = min(d_true, d_pred)
+            
+            if n_true != n_pred or d_true != d_pred:
+                self.log(
+                    f"对齐y_true/y_pred: len({n_true}->{n}), cols({d_true}->{d}), mode={alignment_mode}"
+                )
+            
+            # 先按列裁剪到一致的输出维度
+            y_true_arr = y_true_arr[:, :d]
+            y_pred_arr = y_pred_arr[:, :d]
+            
+            # 再按行进行 head/tail 对齐
+            if alignment_mode == "head":
+                y_true_aligned = y_true_arr[:n]
+                y_pred_aligned = y_pred_arr[:n]
+            else:  # 默认 tail 对齐
+                y_true_aligned = y_true_arr[-n:]
+                y_pred_aligned = y_pred_arr[-n:]
+            
+            # 单列时转为一维，便于 sklearn 指标计算；多列保留二维
+            y_true_eval = y_true_aligned.reshape(-1) if d == 1 else y_true_aligned
+            y_pred_eval = y_pred_aligned.reshape(-1) if d == 1 else y_pred_aligned
+            
+            # 计算指标（使用对齐后的 y_true_eval / y_pred_eval）
             metrics_results = {}
             if task_type == "regression":
-                # 回归指标
                 if "mse" in metrics_to_compute:
-                    metrics_results["mse"] = float(mean_squared_error(y_true, y_pred))
+                    metrics_results["mse"] = float(mean_squared_error(y_true_eval, y_pred_eval))
                 if "rmse" in metrics_to_compute:
-                    metrics_results["rmse"] = float(
-                        np.sqrt(mean_squared_error(y_true, y_pred))
-                    )
+                    metrics_results["rmse"] = float(np.sqrt(mean_squared_error(y_true_eval, y_pred_eval)))
                 if "mae" in metrics_to_compute:
-                    metrics_results["mae"] = float(mean_absolute_error(y_true, y_pred))
+                    metrics_results["mae"] = float(mean_absolute_error(y_true_eval, y_pred_eval))
                 if "r2" in metrics_to_compute:
-                    metrics_results["r2"] = float(r2_score(y_true, y_pred))
-
+                    metrics_results["r2"] = float(r2_score(y_true_eval, y_pred_eval))
             elif task_type in ["binary_classification", "multiclass_classification"]:
-                # 分类指标
                 if "accuracy" in metrics_to_compute:
-                    metrics_results["accuracy"] = float(accuracy_score(y_true, y_pred))
+                    metrics_results["accuracy"] = float(accuracy_score(y_true_eval, y_pred_eval))
                 if "precision" in metrics_to_compute:
-                    avg_method = (
-                        "binary" if task_type == "binary_classification" else "macro"
-                    )
-                    metrics_results["precision"] = float(
-                        precision_score(
-                            y_true, y_pred, average=avg_method, zero_division=0
-                        )
-                    )
+                    avg_method = "binary" if task_type == "binary_classification" else "macro"
+                    metrics_results["precision"] = float(precision_score(y_true_eval, y_pred_eval, average=avg_method, zero_division=0))
                 if "recall" in metrics_to_compute:
-                    avg_method = (
-                        "binary" if task_type == "binary_classification" else "macro"
-                    )
-                    metrics_results["recall"] = float(
-                        recall_score(
-                            y_true, y_pred, average=avg_method, zero_division=0
-                        )
-                    )
+                    avg_method = "binary" if task_type == "binary_classification" else "macro"
+                    metrics_results["recall"] = float(recall_score(y_true_eval, y_pred_eval, average=avg_method, zero_division=0))
                 if "f1" in metrics_to_compute:
-                    avg_method = (
-                        "binary" if task_type == "binary_classification" else "macro"
-                    )
-                    metrics_results["f1"] = float(
-                        f1_score(y_true, y_pred, average=avg_method, zero_division=0)
-                    )
-                if (
-                    "auc_roc" in metrics_to_compute
-                    and task_type == "binary_classification"
-                ):
+                    avg_method = "binary" if task_type == "binary_classification" else "macro"
+                    metrics_results["f1"] = float(f1_score(y_true_eval, y_pred_eval, average=avg_method, zero_division=0))
+                if "auc_roc" in metrics_to_compute and task_type == "binary_classification":
                     try:
-                        # 对于二分类，尝试计算AUC
-                        unique_labels = np.unique(y_true)
+                        unique_labels = np.unique(y_true_eval)
                         if len(unique_labels) == 2:
-                            metrics_results["auc_roc"] = float(
-                                roc_auc_score(y_true, y_pred)
-                            )
+                            metrics_results["auc_roc"] = float(roc_auc_score(y_true_eval, y_pred_eval))
                         else:
                             self.log("AUC-ROC需要二分类数据", "warning")
                     except Exception as e:
                         self.log(f"AUC-ROC计算失败: {str(e)}", "warning")
-
+            
             # 创建结果DataFrame
             metrics_df = pd.DataFrame([metrics_results])
-
+            
             # 保存输出数据
             output_data = {"metrics": metrics_df}
             saved_output = self.save_outputs(output_data)
-
+            
             self.log(f"模型评估完成，计算了 {len(metrics_results)} 个指标")
             return (
                 True,
