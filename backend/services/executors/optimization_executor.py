@@ -1,0 +1,452 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""
+优化算法执行器
+
+支持：
+- 差分进化（differential_evolution）
+- SLSQP（slsqp）
+
+输入约定：
+- inputs: {"model": 可选，具有 predict 方法的模型, "x0": 可选，DataFrame 作为基线样本}
+- config: {
+    "objective_function": 字符串表达式，如 "y1 / y0" 或基于变量的表达式；
+    "bounds": [{"column": 列名, "lower": 下界或 null, "upper": 上界或 null}, ...],
+    "constraints": [{"func": 表达式字符串, "lb": 下界(可选), "ub": 上界(可选)}],
+    其他算法参数，如 maxiter/popsize/tol/seed
+  }
+
+表达式可用上下文：
+- 变量向量：x（list）
+- 变量别名：x0, x1, ... 对应 x 的索引
+- 列名同名变量：以 bounds 中的 column 名为标识，例如 env["SXDS_DS1_DSL1_IE11001AJS"] = x[0]
+- min/max/np 等常用函数
+- 模型输出：如果提供 model 并能预测，输出以 y0,y1... 命名，同时若返回 dict/DataFrame，则也会以其列/键名加入上下文
+
+约束处理：
+- SLSQP：转换为 scipy 的不等式约束 (fun(x) >= 0) 形式
+- 差分进化：以大罚项方式加入目标函数（penalty_weight 默认 1e6）
+"""
+
+import logging
+from typing import Dict, Any, Tuple, List, Optional, Union
+
+import numpy as np
+from scipy.optimize import differential_evolution, minimize
+
+import pandas as pd
+
+from .base_executor import BaseNodeExecutor
+
+logger = logging.getLogger(__name__)
+
+
+class OptimizationExecutor(BaseNodeExecutor):
+    """优化算法执行器，路由两种 node_type：differential_evolution 与 slsqp"""
+
+    def execute(self, input_data: Dict[str, Any]) -> Tuple[bool, str, Dict[str, Any]]:
+        try:
+            self.log(f"开始执行优化节点: {self.node_label} ({self.node_type})")
+            prepared_input = self.prepare_inputs(input_data)
+
+            if self.node_type == "differential_evolution":
+                return self._execute_differential_evolution(prepared_input)
+            elif self.node_type == "slsqp":
+                return self._execute_slsqp(prepared_input)
+            else:
+                return False, f"不支持的优化算法类型: {self.node_type}", {}
+        except Exception as e:
+            msg = f"优化执行失败: {e}"
+            self.log(msg, level="error")
+            return False, msg, {}
+
+    # -----------------
+    # 辅助函数
+    # -----------------
+    def _infer_initial_guess(
+        self,
+        x0_df_like: Any,
+        var_names: List[str],
+        lbs: List[float],
+        ubs: List[float],
+    ) -> List[float]:
+        """从 x0 基线或边界中推断初始猜测"""
+        try:
+            # 如果是DataFrame，取第一行对应列
+            if isinstance(x0_df_like, pd.DataFrame) and len(x0_df_like) > 0:
+                row = x0_df_like.iloc[0]
+                return [
+                    float(row.get(n, (lbs[i] + ubs[i]) / 2))
+                    for i, n in enumerate(var_names)
+                ]
+        except Exception:
+            pass
+        # 兜底：取边界中点
+        return [float((lbs[i] + ubs[i]) / 2) for i in range(len(var_names))]
+
+    def _build_single_row_df(
+        self, x0_df_like: Any, var_names: List[str], x_vec: List[float]
+    ) -> pd.DataFrame:
+        """基于 x0 的schema构建一行DataFrame，变量列用 x_vec 替换"""
+        try:
+            if isinstance(x0_df_like, pd.DataFrame) and len(x0_df_like) > 0:
+                base = x0_df_like.iloc[0].to_dict()
+                for i, n in enumerate(var_names):
+                    base[n] = float(x_vec[i])
+                return pd.DataFrame([base])
+            if (
+                isinstance(x0_df_like, dict)
+                and "data" in x0_df_like
+                and isinstance(x0_df_like["data"], pd.DataFrame)
+            ):
+                base = x0_df_like["data"].iloc[0].to_dict()
+                for i, n in enumerate(var_names):
+                    base[n] = float(x_vec[i])
+                return pd.DataFrame([base])
+        except Exception:
+            pass
+        # 无法基于x0构建，则仅用优化变量构建
+        base = {n: float(x_vec[i]) for i, n in enumerate(var_names)}
+        return pd.DataFrame([base])
+
+    def _execute_differential_evolution(
+        self, input_data: Dict[str, Any]
+    ) -> Tuple[bool, str, Dict[str, Any]]:
+        objective_expr = self.get_config_value("objective_function")  # 目标函数表达式
+        bounds_cfg = self.get_config_value("bounds", [])  # 变量边界配置
+        constraints_cfg = self.get_config_value("constraints", []) or []  # 约束配置
+        tol = float(self.get_config_value("tol", 1e-6))  # 优化容忍度
+        atol = float(self.get_config_value("atol", 1e-6))  # 绝对容忍度
+        seed = int(self.get_config_value("seed", 42))  # 随机种子
+        x0 = input_data.get("x0")
+        popsize = int(self.get_config_value("popsize", 15))  # 种群大小
+        maxiter = int(self.get_config_value("maxiter", 1000))  # 最大迭代次数
+
+        if not objective_expr:
+            return False, "缺少目标函数配置 objective_function", {}
+        if not bounds_cfg or not isinstance(bounds_cfg, list):
+            return False, "缺少或非法的变量边界配置 bounds", {}
+
+        var_names = [str(b.get("column")) for b in bounds_cfg]  # 变量名列表
+        lower_bounds: List[float] = []
+        upper_bounds: List[float] = []
+        for b in bounds_cfg:
+            lb = b.get("lower")
+            ub = b.get("upper")
+            lb = -1e9 if lb is None else float(lb)
+            ub = 1e9 if ub is None else float(ub)
+            if lb > ub:
+                lb, ub = ub, lb
+            lower_bounds.append(lb)
+            upper_bounds.append(ub)
+        scipy_bounds = list(zip(lower_bounds, upper_bounds))
+        model = input_data.get("model")
+        rng = np.random.default_rng(seed)
+
+        def eval_model_outputs(x_vec: List[float]) -> Dict[str, float]:
+            ctx: Dict[str, float] = {}
+            if model is None:
+                return ctx
+            try:
+                base_df = self._build_single_row_df(
+                    input_data.get("x0"), var_names, x_vec
+                )
+                if hasattr(model, "predict"):
+                    y_pred = model.predict(base_df)
+                    if isinstance(y_pred, (list, tuple, np.ndarray)):
+                        arr = np.array(y_pred)
+                        if arr.ndim == 1:
+                            arr = arr.reshape(1, -1)
+                        for k in range(arr.shape[1]):
+                            ctx[f"y{k}"] = float(arr[0, k])
+                    elif isinstance(y_pred, pd.DataFrame):
+                        for k in y_pred.columns:
+                            try:
+                                ctx[str(k)] = float(y_pred.iloc[0][k])
+                            except Exception:
+                                pass
+                    elif isinstance(y_pred, dict):
+                        for k, v in y_pred.items():
+                            try:
+                                ctx[str(k)] = float(
+                                    v[0]
+                                    if isinstance(v, (list, tuple, np.ndarray))
+                                    else v
+                                )
+                            except Exception:
+                                pass
+                return ctx
+            except Exception as e:
+                self.log(f"模型预测失败，忽略模型输出: {e}", level="warning")
+                return ctx
+
+        def build_env(x_vec: List[float]) -> Dict[str, Any]:
+            env: Dict[str, Any] = {
+                "x": x_vec,
+                "np": np,
+                "min": min,
+                "max": max,
+                "where": np.where,
+                "abs": np.abs,
+                "sqrt": np.sqrt,
+                "exp": np.exp,
+                "log": np.log,
+                "pi": np.pi,
+                "e": np.e,
+                "rng": rng,
+            }
+            # 优化变量向量 x0、x1、...
+            for i, name in enumerate(var_names):
+                env[f"x{i}"] = x_vec[i]
+                env[name] = x_vec[i]
+            # 模型输出 y0、y1、...
+            env.update(eval_model_outputs(x_vec))
+            return env
+
+        def safe_eval(expr: str, env: Dict[str, Any]) -> float:
+            try:
+                return float(eval(expr, {"__builtins__": {}}, env))
+            except Exception as e:
+                raise RuntimeError(f"表达式评估失败: {e}")
+
+        def constraint_penalty(x_vec: List[float]) -> float:
+            if not constraints_cfg:
+                return 0.0
+            pen = 0.0
+            env = build_env(x_vec)
+            for c in constraints_cfg:
+                func = c.get("func")
+                lb = c.get("lb", None)
+                ub = c.get("ub", None)
+                if not func:
+                    continue
+                try:
+                    val = safe_eval(func, env)
+                    if lb is not None:
+                        pen += max(0.0, float(lb) - val)
+                    if ub is not None:
+                        pen += max(0.0, val - float(ub))
+                except Exception:
+                    pen += 1e9
+            return pen
+
+        penalty_weight = 1e6
+
+        def objective_with_penalty(x_vec: List[float]) -> float:
+            env = build_env(x_vec)
+            try:
+                val = safe_eval(objective_expr, env)
+            except Exception:
+                return 1e12
+            pen = constraint_penalty(x_vec)
+            return val + penalty_weight * pen
+
+        print(tol, atol, "tol,atol12313")
+        result = differential_evolution(
+            objective_with_penalty,
+            bounds=scipy_bounds,
+            x0=x0,
+            maxiter=maxiter,
+            popsize=popsize,
+            tol=tol,
+            atol=atol,
+            seed=seed,
+            polish=True,
+            updating="deferred",
+            disp=True,
+        )
+
+        best_x = result.x.tolist()
+        best_env = build_env(best_x)
+        try:
+            best_obj = safe_eval(objective_expr, best_env)
+        except Exception:
+            best_obj = float(result.fun)
+        meta = {
+            "success": bool(result.success),
+            "message": str(result.message),
+            "iterations": int(result.nit),
+            "function_evals": int(result.nfev),
+        }
+        df_row = {name: best_x[i] for i, name in enumerate(var_names)}
+        # df_row.update({"objective": best_obj, **meta})
+        df = pd.DataFrame([df_row])
+        output_data = {
+            "result": df,
+            "columns": [str(c) for c in df.columns],
+            "shape": list(df.shape),
+            "dtypes": {str(col): str(dtype) for col, dtype in df.dtypes.items()},
+            "execution_log": f"DE完成: success={meta['success']}, nit={meta['iterations']}, nfev={meta['function_evals']}",
+        }
+        saved = self.save_outputs(output_data)
+        return True, "差分进化优化完成", saved
+
+    def _execute_slsqp(
+        self, input_data: Dict[str, Any]
+    ) -> Tuple[bool, str, Dict[str, Any]]:
+        objective_expr = self.get_config_value("objective_function")
+        bounds_cfg = self.get_config_value("bounds", [])
+        constraints_cfg = self.get_config_value("constraints", []) or []
+        tol = float(self.get_config_value("tol", 1e-6))
+        seed = int(self.get_config_value("seed", 42))
+        maxiter = int(self.get_config_value("maxiter", 1000))
+
+        if not objective_expr:
+            return False, "缺少目标函数配置 objective_function", {}
+        if not bounds_cfg or not isinstance(bounds_cfg, list):
+            return False, "缺少或非法的变量边界配置 bounds", {}
+
+        var_names = [str(b.get("column")) for b in bounds_cfg]
+        lower_bounds: List[float] = []
+        upper_bounds: List[float] = []
+        for b in bounds_cfg:
+            lb = b.get("lower")
+            ub = b.get("upper")
+            lb = -1e9 if lb is None else float(lb)
+            ub = 1e9 if ub is None else float(ub)
+            if lb > ub:
+                lb, ub = ub, lb
+            lower_bounds.append(lb)
+            upper_bounds.append(ub)
+        scipy_bounds = list(zip(lower_bounds, upper_bounds))
+
+        x0 = self._infer_initial_guess(
+            input_data.get("x0"), var_names, lower_bounds, upper_bounds
+        )
+        model = input_data.get("model")
+        rng = np.random.default_rng(seed)
+
+        def eval_model_outputs(x_vec: List[float]) -> Dict[str, float]:
+            ctx: Dict[str, float] = {}
+            if model is None:
+                return ctx
+            try:
+                base_df = self._build_single_row_df(
+                    input_data.get("x0"), var_names, x_vec
+                )
+                if hasattr(model, "predict"):
+                    y_pred = model.predict(base_df)
+                    if isinstance(y_pred, (list, tuple, np.ndarray)):
+                        arr = np.array(y_pred)
+                        if arr.ndim == 1:
+                            arr = arr.reshape(1, -1)
+                        for k in range(arr.shape[1]):
+                            ctx[f"y{k}"] = float(arr[0, k])
+                    elif isinstance(y_pred, pd.DataFrame):
+                        for k in y_pred.columns:
+                            try:
+                                ctx[str(k)] = float(y_pred.iloc[0][k])
+                            except Exception:
+                                pass
+                    elif isinstance(y_pred, dict):
+                        for k, v in y_pred.items():
+                            try:
+                                ctx[str(k)] = float(
+                                    v[0]
+                                    if isinstance(v, (list, tuple, np.ndarray))
+                                    else v
+                                )
+                            except Exception:
+                                pass
+                return ctx
+            except Exception as e:
+                self.log(f"模型预测失败，忽略模型输出: {e}", level="warning")
+                return ctx
+
+        def build_env(x_vec: List[float]) -> Dict[str, Any]:
+            env: Dict[str, Any] = {
+                "x": x_vec,
+                "np": np,
+                "min": min,
+                "max": max,
+                "where": np.where,
+                "abs": np.abs,
+                "sqrt": np.sqrt,
+                "exp": np.exp,
+                "log": np.log,
+                "pi": np.pi,
+                "e": np.e,
+                "rng": rng,
+            }
+            for i, name in enumerate(var_names):
+                env[f"x{i}"] = x_vec[i]
+                env[name] = x_vec[i]
+            env.update(eval_model_outputs(x_vec))
+            return env
+
+        def safe_eval(expr: str, env: Dict[str, Any]) -> float:
+            try:
+                return float(eval(expr, {"__builtins__": {}}, env))
+            except Exception as e:
+                raise RuntimeError(f"表达式评估失败: {e}")
+
+        slsqp_constraints: List[Dict[str, Any]] = []
+        for c in constraints_cfg:
+            func = c.get("func")
+            lb = c.get("lb", None)
+            ub = c.get("ub", None)
+            if not func:
+                continue
+            if lb is not None:
+                slsqp_constraints.append(
+                    {
+                        "type": "ineq",
+                        "fun": lambda x, fe=func: safe_eval(fe, build_env(x))
+                        - float(lb),
+                    }
+                )
+            if ub is not None:
+                slsqp_constraints.append(
+                    {
+                        "type": "ineq",
+                        "fun": lambda x, fe=func: float(ub)
+                        - safe_eval(fe, build_env(x)),
+                    }
+                )
+
+        def objective_no_penalty(x_vec: List[float]) -> float:
+            env = build_env(x_vec)
+            try:
+                return safe_eval(objective_expr, env)
+            except Exception:
+                return 1e12
+
+        print(x0, "x0x0x0x0x0")
+        res = minimize(
+            objective_no_penalty,
+            x0=np.array(x0, dtype=float),
+            bounds=scipy_bounds,
+            method="SLSQP",
+            constraints=slsqp_constraints if slsqp_constraints else (),
+            options={
+                "ftol": tol,
+                "maxiter": maxiter,
+                "disp": True,  # 打印结束总结
+                "iprint": 2,
+                "eps": 1e-5,
+            },
+        )
+
+        best_x = res.x.tolist()
+        best_env = build_env(best_x)
+        try:
+            best_obj = safe_eval(objective_expr, best_env)
+        except Exception:
+            best_obj = float(res.fun)
+        meta = {
+            "success": bool(res.success),
+            "message": str(res.message),
+            "iterations": int(res.nit if hasattr(res, "nit") else -1),
+            "status": int(res.status if hasattr(res, "status") else -1),
+        }
+        df_row = {name: best_x[i] for i, name in enumerate(var_names)}
+        # df_row.update({"objective": best_obj, **meta})
+        df = pd.DataFrame([df_row])
+        output_data = {
+            "result": df,
+            "columns": [str(c) for c in df.columns],
+            "shape": list(df.shape),
+            "dtypes": {str(col): str(dtype) for col, dtype in df.dtypes.items()},
+        }
+        saved = self.save_outputs(output_data)
+        return True, "SLSQP优化完成", saved

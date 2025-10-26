@@ -75,6 +75,10 @@ class DataProcessingExecutor(BaseNodeExecutor):
                 return self._execute_data_sampling(prepared_input)
             elif self.node_type == "time_series_engineering":
                 return self._execute_time_series_engineering(prepared_input)
+            elif self.node_type == "data_cut":
+                return self._execute_data_cut(prepared_input)
+            elif self.node_type == "add_derive_columns":
+                return self._execute_add_derive_columns(prepared_input)
             else:
                 return False, f"不支持的数据处理类型: {self.node_type}", {}
 
@@ -1048,5 +1052,227 @@ class DataProcessingExecutor(BaseNodeExecutor):
 
         except Exception as e:
             error_msg = f"数据采样失败: {str(e)}"
+            self.log(error_msg, "error")
+            return False, error_msg, {}
+
+    def _execute_data_cut(
+        self, input_data: Dict[str, Any]
+    ) -> Tuple[bool, str, Dict[str, Any]]:
+        """
+        执行数据切分
+        """
+        try:
+            # 获取输入数据
+            df = input_data.get("data")
+            if df is None:
+                return False, "缺少输入数据", {}
+
+            if not isinstance(df, pd.DataFrame):
+                return False, "输入数据必须是DataFrame", {}
+
+            # 获取配置参数
+            cut_columns = self.get_config_value("cut_columns", [])
+            start_index = self.get_config_value("start_index", 0)
+            end_index = self.get_config_value("end_index", len(df))
+
+            # 第一步：切列（如果指定了列）
+            if cut_columns:
+                # 确保cut_columns是列表
+                if isinstance(cut_columns, str):
+                    cut_columns = [cut_columns]
+
+                # 验证所有列是否存在
+                missing_columns = [col for col in cut_columns if col not in df.columns]
+                if missing_columns:
+                    return (
+                        False,
+                        f"以下列不存在于数据中: {', '.join(missing_columns)}",
+                        {},
+                    )
+
+                self.log(f"第一步：切列，保留列: {cut_columns}")
+                result_df = df[cut_columns].copy()
+                self.log(
+                    f"列切分完成，从 {len(df.columns)} 列减少到 {len(result_df.columns)} 列"
+                )
+            else:
+                # 如果没有指定列，保留所有列
+                result_df = df.copy()
+                cut_columns = list(df.columns)
+
+            # 第二步：切行
+            original_rows = len(result_df)
+
+            # 验证行索引范围
+            if start_index < 0:
+                return False, "起始行索引不能小于0", {}
+
+            if end_index > len(result_df):
+                end_index = len(result_df)
+                self.log(f"结束行索引超出数据范围，自动调整为 {end_index}")
+
+            if start_index >= end_index:
+                return False, "起始行索引必须小于结束行索引", {}
+
+            self.log(f"第二步：切行，行范围: {start_index} - {end_index}")
+            result_df = result_df.iloc[start_index:end_index].copy()
+            self.log(f"行切分完成，从 {original_rows} 行减少到 {len(result_df)} 行")
+
+            # 对指定列和行进行切分
+            try:
+                # 准备输出数据
+                output_data = {
+                    "data": result_df,
+                    "columns": list(result_df.columns),
+                    "shape": list(result_df.shape),
+                    "dtypes": {
+                        col: str(dtype) for col, dtype in result_df.dtypes.items()
+                    },
+                    "cut_info": {
+                        "selected_columns": cut_columns,
+                        "start_index": start_index,
+                        "end_index": end_index,
+                        "original_shape": list(df.shape),
+                        "result_shape": list(result_df.shape),
+                        "process_time": datetime.now().isoformat(),
+                    },
+                }
+
+                # 保存输出数据
+                saved_output = self.save_outputs(output_data)
+
+                return (
+                    True,
+                    f"数据切分成功，保留 {len(cut_columns)} 列，{len(result_df)} 行（第 {start_index} 到第 {end_index-1} 行）",
+                    saved_output,
+                )
+
+            except Exception as slice_error:
+                return False, f"切分操作失败: {str(slice_error)}", {}
+
+        except Exception as e:
+            error_msg = f"数据切分失败: {str(e)}"
+            self.log(error_msg, "error")
+            return False, error_msg, {}
+
+    def _execute_add_derive_columns(
+        self, input_data: Dict[str, Any]
+    ) -> Tuple[bool, str, Dict[str, Any]]:
+        """
+        执行添加派生列
+        """
+        try:
+            # 获取输入数据
+            df = input_data.get("data")
+            if df is None:
+                return False, "缺少输入数据", {}
+
+            if not isinstance(df, pd.DataFrame):
+                return False, "输入数据必须是DataFrame", {}
+
+            # 获取配置参数
+            columns_config = self.get_config_value("columns_config", [])
+
+            if not columns_config:
+                return False, "请配置派生列", {}
+
+            if not isinstance(columns_config, list):
+                return False, "列配置必须是列表格式", {}
+
+            self.log(f"开始添加派生列，配置数量: {len(columns_config)}")
+
+            # 创建副本
+            result_df = df.copy()
+            added_columns = []
+
+            # 处理每个派生列配置
+            for i, column_config in enumerate(columns_config):
+                try:
+                    if not isinstance(column_config, dict):
+                        self.log(f"跳过无效的列配置 {i}: 不是字典格式")
+                        continue
+
+                    column_name = column_config.get("name", "")
+                    column_func = column_config.get("func", "")
+
+                    if not column_name:
+                        self.log(f"跳过配置 {i}: 缺少列名")
+                        continue
+
+                    if not column_func:
+                        self.log(f"跳过配置 {i}: 缺少函数表达式")
+                        continue
+
+                    # 检查列名是否已存在
+                    if column_name in result_df.columns:
+                        return False, f"列名 '{column_name}' 已存在", {}
+
+                    self.log(f"处理派生列: {column_name} = {column_func}")
+
+                    # 准备执行环境，包含pandas和numpy以及数据框
+                    exec_globals = {
+                        "pd": pd,
+                        "np": np,
+                        "df": result_df,
+                        "__builtins__": {
+                            "abs": abs,
+                            "max": max,
+                            "min": min,
+                            "sum": sum,
+                            "len": len,
+                            "round": round,
+                            "int": int,
+                            "float": float,
+                            "str": str,
+                        },
+                    }
+
+                    # 执行函数表达式
+                    try:
+                        # 使用eval执行表达式，限制可用的函数和变量
+                        result_df[column_name] = eval(column_func, exec_globals)
+                        added_columns.append(column_name)
+                        self.log(f"成功添加派生列: {column_name}")
+                    except Exception as eval_error:
+                        return (
+                            False,
+                            f"执行表达式失败 '{column_func}': {str(eval_error)}",
+                            {},
+                        )
+
+                except Exception as config_error:
+                    return False, f"处理列配置 {i} 失败: {str(config_error)}", {}
+
+            if not added_columns:
+                return False, "没有成功添加任何派生列", {}
+
+            self.log(f"派生列添加完成，新增列: {added_columns}")
+
+            # 准备输出数据
+            output_data = {
+                "data": result_df,
+                "columns": list(result_df.columns),
+                "shape": list(result_df.shape),
+                "dtypes": {col: str(dtype) for col, dtype in result_df.dtypes.items()},
+                "derive_info": {
+                    "added_columns": added_columns,
+                    "columns_config": columns_config,
+                    "original_columns": len(df.columns),
+                    "result_columns": len(result_df.columns),
+                    "process_time": datetime.now().isoformat(),
+                },
+            }
+
+            # 保存输出数据
+            saved_output = self.save_outputs(output_data)
+
+            return (
+                True,
+                f"成功添加 {len(added_columns)} 个派生列: {', '.join(added_columns)}",
+                saved_output,
+            )
+
+        except Exception as e:
+            error_msg = f"添加派生列失败: {str(e)}"
             self.log(error_msg, "error")
             return False, error_msg, {}

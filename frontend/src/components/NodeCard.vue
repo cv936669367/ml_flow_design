@@ -62,10 +62,9 @@
                                 <div> {{ opt.name }}</div>
                             </div>
                             <div class="c-col-right">
-                                <el-tooltip :content="truncateText(`${opt.value}\n`, 100)"
-                                    :disabled="!shouldShowTooltip(opt.value)" placement="top" effect="dark">
-                                    <div class="truncated-text">{{ truncateText(['password', 'pwd'].includes(opt.name) ?
-                                        '******' : opt.value)
+                                <el-tooltip :content="truncateText(`${optValueHandler(opt)}\n`, 100)"
+                                    :disabled="!shouldShowTooltip(optValueHandler(opt))" placement="top" effect="dark">
+                                    <div class="truncated-text">{{ truncateText(optValueHandler(opt))
                                     }}</div>
                                 </el-tooltip>
                             </div>
@@ -144,6 +143,16 @@ const shouldShowStatusPanel = computed(() => {
         (nodeStatus.value);
 });
 
+const optValueHandler = (opt: any) => {
+    if (['password', 'pwd'].includes(opt.name)) {
+        return '******';
+    }
+    console.log('optValueHandler:', opt);
+    if (typeof opt.value === 'object') {
+        return JSON.stringify(opt.value);
+    }
+    return opt.value;
+}
 // 判断是否显示表格组件
 const shouldShowTable = computed(() => {
     const executionData = (node as any).executionData;

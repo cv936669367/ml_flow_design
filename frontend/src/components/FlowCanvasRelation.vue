@@ -174,8 +174,8 @@ const convertNodesToRGFormat = () => {
       Object.entries(node.data.config).forEach(([key, value]) => {
         const option = {
           name: key,
-          type: typeof value === "number" ? "number" : "string",
-          value: String(value),
+          type: typeof value,
+          value: typeof value === "object" ? JSON.stringify(value) : String(value),
         };
         options.push(option);
       });

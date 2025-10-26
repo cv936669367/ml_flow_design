@@ -140,6 +140,20 @@
                     @update:modelValue="updateExcelSelection(param.name, $event)"
                     @selection-change="updateNodeConfig" />
 
+                  <!-- 目标函数输入 -->
+                  <ObjectiveFunctionInput v-else-if="param.type === 'objective_function'"
+                    v-model="nodeConfig.config[param.name]" :placeholder="param.placeholder"
+                    @update:modelValue="updateNodeConfig" />
+
+                  <!-- 变量边界输入 -->
+                  <BoundsInput v-else-if="param.type === 'bounds'" v-model="nodeConfig.config[param.name]"
+                    :excel-config="getExcelConfig()" :nodeParams="param" @update:modelValue="updateNodeConfig" />
+
+                  <!-- 约束条件输入 -->
+                  <ConstraintsInput v-else-if="param.type === 'constraints'" v-model="nodeConfig.config[param.name]"
+                    @update:modelValue="updateNodeConfig" />
+                  <AddDeriveColumnsInput v-else-if="param.type === 'addDeriveColumns'" :nodeParams="param"
+                    v-model="nodeConfig.config[param.name]" @update:modelValue="updateNodeConfig" />
                   <!-- 默认文本输入 -->
                   <el-input v-else v-model="nodeConfig.config[param.name]"
                     :placeholder="param.placeholder || param.default" @input="updateNodeConfig" />
@@ -259,7 +273,10 @@ import { getNodeDefinition } from "@/utils/nodeTypes";
 import { uploadFileToMinio, delFileFromMinio } from "@/api/uploadApi";
 import { nodeUtilsApi } from "@/api/nodeUtilsApi";
 import ExcelSelectColRow from "@/components/formItem/ExcelSelectColRow.vue";
-
+import ObjectiveFunctionInput from "@/components/formItem/ObjectiveFunctionInput.vue";
+import BoundsInput from "@/components/formItem/BoundsInput.vue";
+import ConstraintsInput from "@/components/formItem/ConstraintsInput.vue";
+import AddDeriveColumnsInput from "@/components/formItem/addDeriveColumnsInput.vue";
 const props = defineProps({
   selectedNode: {
     type: Object,

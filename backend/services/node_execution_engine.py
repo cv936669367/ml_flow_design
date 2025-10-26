@@ -19,6 +19,7 @@ from .executors.model_evaluation_executor import ModelEvaluationExecutor
 from .executors.visualization_executor import VisualizationExecutor
 from .executors.prediction_executor import PredictionExecutor
 from .executors.deep_learning_executor import DeepLearningExecutor
+from .executors.optimization_executor import OptimizationExecutor
 
 logger = logging.getLogger(__name__)
 
@@ -50,6 +51,9 @@ class NodeExecutionEngine:
             "train_test_split": DataProcessingExecutor,
             "xy_split": DataProcessingExecutor,
             "data_sampling": DataProcessingExecutor,
+            "data_cut": DataProcessingExecutor,
+            "data_row_cut": DataProcessingExecutor,
+            "add_derive_columns": DataProcessingExecutor,
             # 机器学习类型
             "random_forest": MachineLearningExecutor,
             "decision_tree": MachineLearningExecutor,
@@ -91,6 +95,9 @@ class NodeExecutionEngine:
             # 预测类型
             "predict_data": PredictionExecutor,
             "field_transform": PredictionExecutor,
+            # 优化算法
+            "differential_evolution": OptimizationExecutor,
+            "slsqp": OptimizationExecutor,
         }
 
     def execute_node(

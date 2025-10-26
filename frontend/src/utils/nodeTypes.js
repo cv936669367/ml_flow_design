@@ -1,7 +1,7 @@
 /*
  * @Author: H_x
  * @Date: 2025-09-03 13:14:44
- * @LastEditTime: 2025-10-23 23:29:40
+ * @LastEditTime: 2025-10-26 17:24:37
  * @LastEditors: H_x
  * @Description: 
  * @FilePath: /ai_flow_design/frontend/src/utils/nodeTypes.js
@@ -358,6 +358,66 @@ export const DATA_IMPORT_NODES = [
 
 // 数据处理节点
 export const DATA_PROCESS_NODES = [
+  {
+    type: "data_cut",
+    label: "数据切分",
+    icon: "Tools",
+    category: NODE_CATEGORIES.DATA_PROCESS,
+    color: "#1890ff",
+    description: "对数据进行切分",
+    inputs: [
+      { name: "data", label: "输入数据", type: "dataframe" },
+    ],
+    outputs: [
+      { name: "data", label: "处理后数据", type: "dataframe" },
+    ],
+    config: {
+      cut_columns: {
+        type: "multiselect",
+        label: "切分列",
+        required: true,
+        description: "请选择需要切分的列",
+        refresh_button: true,
+        input_param_name: "data"
+      },
+      start_index: {
+        type: "number",
+        label: "起始索引",
+        default: 0,
+        min: 0,
+        description: "切分起始索引",
+      },
+      end_index: {
+        type: "number",
+        label: "结束索引",
+        default: 1,
+        min: 1,
+        description: "切分结束索引",
+      },
+    },
+  },
+  {
+    type: "add_derive_columns",
+    label: "添加派生列",
+    icon: "Tools",
+    category: NODE_CATEGORIES.DATA_PROCESS,
+    color: "#1890ff",
+    description: "对数据添加新列",
+    inputs: [
+      { name: "data", label: "输入数据", type: "dataframe" },
+    ],
+    outputs: [
+      { name: "data", label: "处理后数据", type: "dataframe" },
+    ],
+    config: {
+      columns_config: {
+        type: "addDeriveColumns",
+        label: "列配置",
+        description: "请添加派生列",
+        input_param_name: "data"
+      },
+    },
+  },
   {
     type: "time_series_engineering",
     label: "时间序列特征工程",
@@ -1150,24 +1210,23 @@ export const OPTIMIZE_NODES = [
     category: NODE_CATEGORIES.OPTIMIZE,
     color: "#fa8c16",
     description: "差分进化算法优化",
-    inputs: [{ name: "model", label: "预测模型", type: "model" }, { name: "init_data", label: "预测模型", type: "dataframe" }],
+    inputs: [{ name: "model", label: "预测模型", type: "model" }, { name: "x0", label: "初始猜测值", type: "dataframe" }],
     outputs: [
       { name: "result", label: "优化结果", type: "dataframe" },
+      { name: "execution_log", label: "执行日志", type: "string" }
     ],
     config: {
-      bounds: { type: "array", label: "变量边界", required: true },
       objective_function: {
-        type: "select",
+        required: true,
+        type: "objective_function",
         label: "目标函数",
-        options: [
-          { label: "最小化", value: "minimize" },
-          { label: "最大化", value: "maximize" },
-        ],
-        default: "minimize",
       },
+      bounds: { type: "bounds", label: "变量边界", required: true, input_param_name: "x0" },
+      constraints: { type: "constraints", label: "约束条件" },
       maxiter: { type: "number", label: "最大迭代次数", default: 1000, min: 1 },
       popsize: { type: "number", label: "种群大小", default: 15, min: 3 },
-      constraints: { type: "array", label: "约束条件" },
+      seed: { type: "number", label: "随机种子", default: 42, min: 0 },
+      tol: { type: "number", label: "容差", default: 1e-6, min: 1e-10 },
     },
   },
   {
@@ -1177,15 +1236,21 @@ export const OPTIMIZE_NODES = [
     category: NODE_CATEGORIES.OPTIMIZE,
     color: "#fa8c16",
     description: "序列最小二乘规划优化算法",
-    inputs: [{ name: "model", label: "预测模型", type: "model" }, { name: "init_data", label: "预测模型", type: "dataframe" }],
+    inputs: [{ name: "model", label: "预测模型", type: "model" }, { required: true, name: "x0", label: "初始猜测值", type: "dataframe" }],
     outputs: [
       { name: "result", label: "优化结果", type: "dataframe" },
     ],
     config: {
-      initial_guess: { type: "array", label: "初始猜测值", required: true },
-      bounds: { type: "array", label: "变量边界", required: true },
-      constraints: { type: "array", label: "约束条件" },
+      objective_function: {
+        required: true,
+        type: "objective_function",
+        label: "目标函数",
+      },
+      bounds: { type: "bounds", label: "变量边界", required: true, input_param_name: "x0" },
+      constraints: { type: "constraints", label: "约束条件" },
+      tol: { type: "number", label: "容差", default: 1e-6, min: 1e-10 },
       maxiter: { type: "number", label: "最大迭代次数", default: 100 },
+      seed: { type: "number", label: "随机种子", default: 42, min: 0 },
     },
   },
 ];

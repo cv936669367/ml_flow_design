@@ -229,6 +229,95 @@ export const SVG_ICON_LIBRARY = {
         <text x="17.5" y="15.6" text-anchor="middle" font-size="2.5" fill="#ffffff">D</text>
       </svg>
     `,
+
+    // 数据切分
+    data_cut: `
+      <svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <!-- 主容器框架 -->
+        <rect x="2" y="4" width="20" height="16" rx="2" stroke="currentColor" stroke-width="2" fill="none"/>
+        
+        <!-- 原始数据表格（左侧） -->
+        <g opacity="0.8">
+          <rect x="4" y="6" width="6" height="12" rx="1" stroke="#1890ff" stroke-width="1" fill="rgba(24, 144, 255, 0.1)"/>
+          <!-- 表格线 -->
+          <line x1="4" y1="9" x2="10" y2="9" stroke="#1890ff" stroke-width="0.8" opacity="0.6"/>
+          <line x1="4" y1="12" x2="10" y2="12" stroke="#1890ff" stroke-width="0.8" opacity="0.6"/>
+          <line x1="4" y1="15" x2="10" y2="15" stroke="#1890ff" stroke-width="0.8" opacity="0.6"/>
+          <line x1="6.5" y1="6" x2="6.5" y2="18" stroke="#1890ff" stroke-width="0.8" opacity="0.6"/>
+          <line x1="8.5" y1="6" x2="8.5" y2="18" stroke="#1890ff" stroke-width="0.8" opacity="0.6"/>
+        </g>
+        
+        <!-- 切分工具（剪刀图标） -->
+        <g transform="translate(12, 12)">
+          <circle cx="0" cy="0" r="2" fill="#fa8c16" opacity="0.2" stroke="#fa8c16" stroke-width="1"/>
+          <path d="M-1.5 -1l3 2M-1.5 1l3 -2" stroke="#fa8c16" stroke-width="1.5" stroke-linecap="round"/>
+          <circle cx="-1.5" cy="-1" r="0.3" fill="#fa8c16"/>
+          <circle cx="-1.5" cy="1" r="0.3" fill="#fa8c16"/>
+        </g>
+        
+        <!-- 切分后的数据（右侧） -->
+        <g>
+          <rect x="14" y="6" width="6" height="12" rx="1" stroke="#52c41a" stroke-width="1" fill="rgba(82, 196, 26, 0.1)"/>
+          <!-- 选中的列和行 -->
+          <rect x="15" y="7" width="2" height="10" fill="#52c41a" opacity="0.4"/>
+          <rect x="14" y="9" width="6" height="3" fill="#52c41a" opacity="0.3"/>
+          <!-- 表格线 -->
+          <line x1="14" y1="9" x2="20" y2="9" stroke="#52c41a" stroke-width="0.8" opacity="0.6"/>
+          <line x1="14" y1="12" x2="20" y2="12" stroke="#52c41a" stroke-width="0.8" opacity="0.6"/>
+          <line x1="17" y1="6" x2="17" y2="18" stroke="#52c41a" stroke-width="0.8" opacity="0.6"/>
+        </g>
+        
+        <!-- 箭头指示 -->
+        <path d="M10.5 12h3" stroke="#fa8c16" stroke-width="1.5"/>
+        <path d="M13 11l1.5 1-1.5 1" stroke="#fa8c16" stroke-width="1.5" fill="none"/>
+      </svg>
+    `,
+
+    // 添加派生列
+    add_derive_columns: `
+      <svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <!-- 主容器框架 -->
+        <rect x="2" y="4" width="20" height="16" rx="2" stroke="currentColor" stroke-width="2" fill="none"/>
+        
+        <!-- 原始数据表格（左侧） -->
+        <g opacity="0.8">
+          <rect x="4" y="6" width="6" height="12" rx="1" stroke="#1890ff" stroke-width="1" fill="rgba(24, 144, 255, 0.1)"/>
+          <!-- 表格线 -->
+          <line x1="4" y1="9" x2="10" y2="9" stroke="#1890ff" stroke-width="0.8" opacity="0.6"/>
+          <line x1="4" y1="12" x2="10" y2="12" stroke="#1890ff" stroke-width="0.8" opacity="0.6"/>
+          <line x1="4" y1="15" x2="10" y2="15" stroke="#1890ff" stroke-width="0.8" opacity="0.6"/>
+          <line x1="6.5" y1="6" x2="6.5" y2="18" stroke="#1890ff" stroke-width="0.8" opacity="0.6"/>
+          <line x1="8.5" y1="6" x2="8.5" y2="18" stroke="#1890ff" stroke-width="0.8" opacity="0.6"/>
+        </g>
+        
+        <!-- 添加符号（加号） -->
+        <g transform="translate(12, 12)">
+          <circle cx="0" cy="0" r="2" fill="#52c41a" opacity="0.2" stroke="#52c41a" stroke-width="1"/>
+          <path d="M-1.2 0h2.4M0 -1.2v2.4" stroke="#52c41a" stroke-width="1.5" stroke-linecap="round"/>
+        </g>
+        
+        <!-- 扩展后的数据表格（右侧） -->
+        <g>
+          <rect x="14" y="6" width="7" height="12" rx="1" stroke="#52c41a" stroke-width="1" fill="rgba(82, 196, 26, 0.1)"/>
+          <!-- 新增列高亮 -->
+          <rect x="19" y="7" width="1.5" height="10" fill="#52c41a" opacity="0.6"/>
+          <!-- 表格线 -->
+          <line x1="14" y1="9" x2="21" y2="9" stroke="#52c41a" stroke-width="0.8" opacity="0.6"/>
+          <line x1="14" y1="12" x2="21" y2="12" stroke="#52c41a" stroke-width="0.8" opacity="0.6"/>
+          <line x1="14" y1="15" x2="21" y2="15" stroke="#52c41a" stroke-width="0.8" opacity="0.6"/>
+          <line x1="16.5" y1="6" x2="16.5" y2="18" stroke="#52c41a" stroke-width="0.8" opacity="0.6"/>
+          <line x1="18.5" y1="6" x2="18.5" y2="18" stroke="#52c41a" stroke-width="0.8" opacity="0.6"/>
+          <line x1="19.5" y1="6" x2="19.5" y2="18" stroke="#52c41a" stroke-width="1.2" opacity="0.8"/>
+        </g>
+        
+        <!-- 箭头指示 -->
+        <path d="M10.5 12h3" stroke="#52c41a" stroke-width="1.5"/>
+        <path d="M13 11l1.5 1-1.5 1" stroke="#52c41a" stroke-width="1.5" fill="none"/>
+        
+        <!-- 新列标识 -->
+        <text x="19.7" y="8" text-anchor="middle" font-size="2.5" fill="#52c41a" font-weight="bold">+</text>
+      </svg>
+    `,
   },
 
   // ==================== 机器学习模型节点图标 ====================
@@ -1051,7 +1140,7 @@ export const SVG_ICON_LIBRARY = {
         <circle cx="17" cy="17" r="1.5" fill="#52c41a"/>
         <circle cx="9" cy="15" r="1" fill="#f5222d"/>
         <circle cx="15" cy="9" r="1" fill="#f5222d"/>
-        <text x="12" y="4" text-anchor="middle" font-size="8" fill="currentColor">EVAL</text>
+        <text x="10" y="18" text-anchor="middle" font-size="4" fill="currentColor">EVAL</text>
       </svg>
     `,
 
@@ -1090,6 +1179,8 @@ export const NODE_TYPE_TO_SVG_ICON = {
   "apply_scaler": SVG_ICON_LIBRARY.DATA_PROCESS.apply_scaler,
   "feature_importance": SVG_ICON_LIBRARY.DATA_PROCESS.feature_importance,
   "time_series_engineering": SVG_ICON_LIBRARY.DATA_PROCESS.time_series_engineering,
+  "data_cut": SVG_ICON_LIBRARY.DATA_PROCESS.data_cut,
+  "add_derive_columns": SVG_ICON_LIBRARY.DATA_PROCESS.add_derive_columns,
 
   // 机器学习模型
   "pca": SVG_ICON_LIBRARY.MODEL.pca,
