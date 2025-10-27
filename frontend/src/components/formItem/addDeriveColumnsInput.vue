@@ -5,7 +5,7 @@
     <el-button type="primary" size="small" @click="openEditDialog" style="margin-top: 8px; width: 100%">编辑</el-button>
 
     <!-- 编辑弹窗 -->
-    <el-dialog v-model="dialogVisible" title="编辑派生列 (fx columns)" width="900px" :before-close="handleClose">
+    <el-dialog v-model="dialogVisible" title="编辑派生列" width="900px" :before-close="handleClose">
       <div class="dialog-header">
         <el-button type="success" @click="addColumn">添加列</el-button>
         <el-button type="danger" @click="clearAllColumns">清空全部</el-button>
@@ -43,11 +43,11 @@
                         <el-button size="small" type="primary" @click="requestParams">获取参数列</el-button>
                       </div>
                     </div>
-                    <div class="panel-tip">需要运行之前节点才能获取</div>
+                    <div class="panel-tip">最好运行之前节点再获取</div>
                     <div class="param-tags">
-                      <el-tag v-for="p in paramColumns" :key="p.name" size="small" type="info" style="cursor:pointer"
-                        @click="insertParam(index, p.name)">
-                        {{ p.name }}
+                      <el-tag v-for="p, idx in paramColumns" :key="p.name" size="small" type="info"
+                        style="cursor:pointer" @click="insertParam(index, p.name)">
+                        #{{ idx + 1 }}:{{ p.name }}
                         <span class="dtype">{{ p.desc }}</span>
                       </el-tag>
                     </div>
@@ -526,6 +526,8 @@ const showEx = ref(true)
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
+  max-height: 200px;
+  overflow-y: auto;
 }
 
 .dtype {

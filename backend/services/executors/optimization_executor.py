@@ -241,7 +241,6 @@ class OptimizationExecutor(BaseNodeExecutor):
             pen = constraint_penalty(x_vec)
             return val + penalty_weight * pen
 
-        print(tol, atol, "tol,atol12313")
         result = differential_evolution(
             objective_with_penalty,
             bounds=scipy_bounds,

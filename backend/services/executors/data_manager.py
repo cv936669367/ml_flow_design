@@ -89,7 +89,9 @@ class DataManager:
 
         return False
 
-    def save_data(self, data: Any, data_name: str) -> Dict[str, Any]:
+    def save_data(
+        self, data: Any, data_name: str, bucket_name: str = None
+    ) -> Dict[str, Any]:
         """
         保存数据到MinIO
 
@@ -106,40 +108,49 @@ class DataManager:
         timestamp = datetime.now().strftime("%Y%m%d_%H%M%S_%f")
 
         try:
+            cur_bucket_name = bucket_name or self.bucket_name
             # pandas DataFrame
             if isinstance(data, pd.DataFrame):
                 logger.info(
                     f"保存DataFrame: shape={data.shape}, columns={list(data.columns)}"
                 )
-                result = self._save_dataframe(data, data_name, timestamp)
+                result = self._save_dataframe(
+                    data, data_name, timestamp, cur_bucket_name
+                )
                 logger.info(f"DataFrame保存成功: {result['object_name']}")
                 return result
 
             # numpy数组
             elif isinstance(data, np.ndarray):
                 logger.info(f"保存numpy数组: shape={data.shape}, dtype={data.dtype}")
-                result = self._save_numpy_array(data, data_name, timestamp)
+                result = self._save_numpy_array(
+                    data, data_name, timestamp, cur_bucket_name
+                )
                 logger.info(f"numpy数组保存成功: {result['object_name']}")
                 return result
 
             # 模型对象
             elif self._is_model_object(data):
                 logger.info(f"保存模型对象: type={type(data)}")
-                result = self._save_model(data, data_name, timestamp)
+                result = self._save_model(data, data_name, timestamp, cur_bucket_name)
                 logger.info(f"模型对象保存成功: {result['object_name']}")
                 return result
 
             # 标准化器（仅当对象本身为标准化器）
             elif hasattr(data, "transform") and hasattr(data, "inverse_transform"):
                 logger.info(f"保存标准化器: scaler_type={type(data)}")
-                result = self._save_pickle_object(data, data_name, timestamp)
+                result = self._save_pickle_object(
+                    data, data_name, timestamp, cur_bucket_name
+                )
                 logger.info(f"标准化器保存成功: {result['object_name']}")
                 return result
 
             # 其他大型对象（使用pickle）
             else:
                 logger.info(f"保存pickle对象: type={type(data)}")
-                result = self._save_pickle_object(data, data_name, timestamp)
+                result = self._save_pickle_object(
+                    data, data_name, timestamp, cur_bucket_name
+                )
                 logger.info(f"pickle对象保存成功: {result['object_name']}")
                 return result
         except Exception as e:
@@ -181,14 +192,14 @@ class DataManager:
             raise
 
     def _save_dataframe(
-        self, df: pd.DataFrame, data_name: str, timestamp: str
+        self, df: pd.DataFrame, data_name: str, timestamp: str, bucket_name: str = None
     ) -> Dict[str, Any]:
         """
         保存pandas DataFrame
         """
         object_name = f"{self.execution_id}/{data_name}_{timestamp}.parquet"
         logger.info(
-            f"准备保存DataFrame到MinIO: bucket={self.bucket_name}, object_name={object_name}"
+            f"准备保存DataFrame到MinIO: bucket={bucket_name}, object_name={object_name}"
         )
 
         try:
@@ -202,18 +213,18 @@ class DataManager:
 
             # 上传到MinIO
             logger.info(
-                f"开始上传到MinIO: bucket={self.bucket_name}, object_name={object_name}"
+                f"开始上传到MinIO: bucket={bucket_name}, object_name={object_name}"
             )
             self.minio_service.upload_file(
                 file_data=buffer.getvalue(),
-                bucket_name=self.bucket_name,
+                bucket_name=bucket_name,
                 object_name=object_name,
                 content_type="application/octet-stream",
             )
             logger.info(f"DataFrame上传到MinIO成功")
 
             result = {
-                "bucket": self.bucket_name,
+                "bucket": bucket_name,
                 "object_name": object_name,
                 "file_name": f"{data_name}_{timestamp}.parquet",
                 "data_type": "dataframe",
@@ -230,7 +241,7 @@ class DataManager:
             raise
 
     def _save_numpy_array(
-        self, arr: np.ndarray, data_name: str, timestamp: str
+        self, arr: np.ndarray, data_name: str, timestamp: str, bucket_name: str = None
     ) -> Dict[str, Any]:
         """
         保存numpy数组
@@ -245,13 +256,13 @@ class DataManager:
         # 上传到MinIO
         self.minio_service.upload_file(
             file_data=buffer.getvalue(),
-            bucket_name=self.bucket_name,
+            bucket_name=bucket_name,
             object_name=object_name,
             content_type="application/octet-stream",
         )
 
         return {
-            "bucket": self.bucket_name,
+            "bucket": bucket_name,
             "object_name": object_name,
             "file_name": f"{data_name}_{timestamp}.npy",
             "data_type": "numpy",
@@ -261,7 +272,9 @@ class DataManager:
             "created_at": datetime.now().isoformat(),
         }
 
-    def _save_model(self, model: Any, data_name: str, timestamp: str) -> Dict[str, Any]:
+    def _save_model(
+        self, model: Any, data_name: str, timestamp: str, bucket_name: str = None
+    ) -> Dict[str, Any]:
         """
         保存模型对象
         """
@@ -271,28 +284,38 @@ class DataManager:
 
         if model_format == "tensorflow":
             object_name = f"{self.execution_id}/{data_name}_{timestamp}.h5"
-            return self._save_tensorflow_model(model, object_name, data_name, timestamp)
+            return self._save_tensorflow_model(
+                model, object_name, data_name, timestamp, bucket_name
+            )
         elif model_format == "torch":
             object_name = f"{self.execution_id}/{data_name}_{timestamp}.pth"
-            return self._save_torch_model(model, object_name, data_name, timestamp)
+            return self._save_torch_model(
+                model, object_name, data_name, timestamp, bucket_name
+            )
         elif model_format == "xgboost":
             object_name = f"{self.execution_id}/{data_name}_{timestamp}.xgb"
-            return self._save_xgboost_model(model, object_name, data_name, timestamp)
+            return self._save_xgboost_model(
+                model, object_name, data_name, timestamp, bucket_name
+            )
         elif model_format == "lightgbm":
             object_name = f"{self.execution_id}/{data_name}_{timestamp}.lgb"
-            return self._save_lightgbm_model(model, object_name, data_name, timestamp)
+            return self._save_lightgbm_model(
+                model, object_name, data_name, timestamp, bucket_name
+            )
         elif model_format == "statsmodels":
             object_name = f"{self.execution_id}/{data_name}_{timestamp}.pkl"
             return self._save_statsmodels_model(
-                model, object_name, data_name, timestamp
+                model, object_name, data_name, timestamp, bucket_name
             )
         else:
             # 默认使用pickle保存（sklearn等）
             object_name = f"{self.execution_id}/{data_name}_{timestamp}.pkl"
-            return self._save_sklearn_model(model, object_name, data_name, timestamp)
+            return self._save_sklearn_model(
+                model, object_name, data_name, timestamp, bucket_name
+            )
 
     def _save_pickle_object(
-        self, obj: Any, data_name: str, timestamp: str
+        self, obj: Any, data_name: str, timestamp: str, bucket_name: str
     ) -> Dict[str, Any]:
         """
         保存pickle对象
@@ -307,13 +330,13 @@ class DataManager:
         # 上传到MinIO
         self.minio_service.upload_file(
             file_data=buffer.getvalue(),
-            bucket_name=self.bucket_name,
+            bucket_name=bucket_name,
             object_name=object_name,
             content_type="application/octet-stream",
         )
 
         return {
-            "bucket": self.bucket_name,
+            "bucket": bucket_name,
             "object_name": object_name,
             "file_name": f"{data_name}_{timestamp}.pkl",
             "data_type": "pickle",
@@ -420,7 +443,12 @@ class DataManager:
             return "sklearn"
 
     def _save_sklearn_model(
-        self, model: Any, object_name: str, data_name: str, timestamp: str
+        self,
+        model: Any,
+        object_name: str,
+        data_name: str,
+        timestamp: str,
+        bucket_name: str,
     ) -> Dict[str, Any]:
         """
         保存sklearn模型
@@ -428,16 +456,15 @@ class DataManager:
         buffer = io.BytesIO()
         pickle.dump(model, buffer)
         buffer.seek(0)
-
         self.minio_service.upload_file(
             file_data=buffer.getvalue(),
-            bucket_name=self.bucket_name,
+            bucket_name=bucket_name,
             object_name=object_name,
             content_type="application/octet-stream",
         )
 
         return {
-            "bucket": self.bucket_name,
+            "bucket": bucket_name,
             "object_name": object_name,
             "file_name": f"{data_name}_{timestamp}.pkl",
             "data_type": "model",
@@ -448,7 +475,12 @@ class DataManager:
         }
 
     def _save_tensorflow_model(
-        self, model: Any, object_name: str, data_name: str, timestamp: str
+        self,
+        model: Any,
+        object_name: str,
+        data_name: str,
+        timestamp: str,
+        bucket_name: str,
     ) -> Dict[str, Any]:
         """
         保存TensorFlow模型
@@ -463,16 +495,15 @@ class DataManager:
             pickle.dump(model, buffer)
 
         buffer.seek(0)
-
         self.minio_service.upload_file(
             file_data=buffer.getvalue(),
-            bucket_name=self.bucket_name,
+            bucket_name=bucket_name,
             object_name=object_name,
             content_type="application/octet-stream",
         )
 
         return {
-            "bucket": self.bucket_name,
+            "bucket": bucket_name,
             "object_name": object_name,
             "file_name": f"{data_name}_{timestamp}.h5",
             "data_type": "model",
@@ -483,7 +514,12 @@ class DataManager:
         }
 
     def _save_torch_model(
-        self, model: Any, object_name: str, data_name: str, timestamp: str
+        self,
+        model: Any,
+        object_name: str,
+        data_name: str,
+        timestamp: str,
+        bucket_name: str,
     ) -> Dict[str, Any]:
         """
         保存PyTorch模型
@@ -506,16 +542,15 @@ class DataManager:
             pickle.dump(model, buffer)
 
         buffer.seek(0)
-
         self.minio_service.upload_file(
             file_data=buffer.getvalue(),
-            bucket_name=self.bucket_name,
+            bucket_name=bucket_name,
             object_name=object_name,
             content_type="application/octet-stream",
         )
 
         return {
-            "bucket": self.bucket_name,
+            "bucket": bucket_name,
             "object_name": object_name,
             "file_name": f"{data_name}_{timestamp}.pth",
             "data_type": "model",
@@ -572,7 +607,12 @@ class DataManager:
                 raise pickle_error
 
     def _save_xgboost_model(
-        self, model: Any, object_name: str, data_name: str, timestamp: str
+        self,
+        model: Any,
+        object_name: str,
+        data_name: str,
+        timestamp: str,
+        bucket_name: str,
     ) -> Dict[str, Any]:
         """
         保存XGBoost模型
@@ -587,16 +627,15 @@ class DataManager:
             pickle.dump(model, buffer)
 
         buffer.seek(0)
-
         self.minio_service.upload_file(
             file_data=buffer.getvalue(),
-            bucket_name=self.bucket_name,
+            bucket_name=bucket_name,
             object_name=object_name,
             content_type="application/octet-stream",
         )
 
         return {
-            "bucket": self.bucket_name,
+            "bucket": bucket_name,
             "object_name": object_name,
             "file_name": f"{data_name}_{timestamp}.xgb",
             "data_type": "model",
@@ -607,7 +646,12 @@ class DataManager:
         }
 
     def _save_lightgbm_model(
-        self, model: Any, object_name: str, data_name: str, timestamp: str
+        self,
+        model: Any,
+        object_name: str,
+        data_name: str,
+        timestamp: str,
+        bucket_name: str,
     ) -> Dict[str, Any]:
         """
         保存LightGBM模型
@@ -624,16 +668,15 @@ class DataManager:
             pickle.dump(model, buffer)
 
         buffer.seek(0)
-
         self.minio_service.upload_file(
             file_data=buffer.getvalue(),
-            bucket_name=self.bucket_name,
+            bucket_name=bucket_name,
             object_name=object_name,
             content_type="application/octet-stream",
         )
 
         return {
-            "bucket": self.bucket_name,
+            "bucket": bucket_name,
             "object_name": object_name,
             "file_name": f"{data_name}_{timestamp}.lgb",
             "data_type": "model",
@@ -644,7 +687,12 @@ class DataManager:
         }
 
     def _save_statsmodels_model(
-        self, model: Any, object_name: str, data_name: str, timestamp: str
+        self,
+        model: Any,
+        object_name: str,
+        data_name: str,
+        timestamp: str,
+        bucket_name: str,
     ) -> Dict[str, Any]:
         """
         保存statsmodels模型
@@ -652,16 +700,15 @@ class DataManager:
         buffer = io.BytesIO()
         pickle.dump(model, buffer)
         buffer.seek(0)
-
         self.minio_service.upload_file(
             file_data=buffer.getvalue(),
-            bucket_name=self.bucket_name,
+            bucket_name=bucket_name,
             object_name=object_name,
             content_type="application/octet-stream",
         )
 
         return {
-            "bucket": self.bucket_name,
+            "bucket": bucket_name,
             "object_name": object_name,
             "file_name": f"{data_name}_{timestamp}.pkl",
             "data_type": "model",

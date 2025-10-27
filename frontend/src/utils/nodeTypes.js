@@ -1,7 +1,7 @@
 /*
  * @Author: H_x
  * @Date: 2025-09-03 13:14:44
- * @LastEditTime: 2025-10-26 17:24:37
+ * @LastEditTime: 2025-10-27 18:54:31
  * @LastEditors: H_x
  * @Description: 
  * @FilePath: /ai_flow_design/frontend/src/utils/nodeTypes.js
@@ -402,7 +402,7 @@ export const DATA_PROCESS_NODES = [
     icon: "Tools",
     category: NODE_CATEGORIES.DATA_PROCESS,
     color: "#1890ff",
-    description: "对数据添加新列",
+    description: "对数据添加派生列",
     inputs: [
       { name: "data", label: "输入数据", type: "dataframe" },
     ],
@@ -1658,32 +1658,6 @@ export const VISUALIZATION_NODES = [
         max: 5,
         description: "ROC曲线的线条宽度"
       },
-    },
-  },
-  {
-    type: "chart_view",
-    label: "图表展示",
-    icon: "DataAnalysis",
-    category: NODE_CATEGORIES.VISUALIZATION,
-    color: "#eb2f96",
-    description: "生成各种类型的数据图表",
-    inputs: [{ name: "data", label: "输入数据", type: "dataframe" }],
-    outputs: [],
-    config: {
-      chart_type: {
-        type: "select",
-        label: "图表类型",
-        options: [
-          { label: "折线图", value: "line" },
-          { label: "柱状图", value: "bar" },
-          { label: "散点图", value: "scatter" },
-          { label: "直方图", value: "histogram" },
-        ],
-        default: "line",
-      },
-      x_column: { type: "select", label: "X轴列" },
-      y_column: { type: "select", label: "Y轴列" },
-      title: { type: "string", label: "图表标题" },
     },
   },
   {

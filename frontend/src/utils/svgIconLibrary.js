@@ -553,15 +553,12 @@ export const SVG_ICON_LIBRARY = {
     // 差分进化
     differential_evolution: `
       <svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
-        <rect x="3" y="3" width="18" height="18" rx="2" stroke="currentColor" stroke-width="2" fill="none"/>
-        <path d="M6 12l3-6 3 3 3-3 3 6" stroke="#fa8c16" stroke-width="2" fill="none"/>
-        <circle cx="6" cy="12" r="1.5" fill="#fa8c16"/>
-        <circle cx="9" cy="6" r="1.5" fill="#fa8c16"/>
-        <circle cx="12" cy="9" r="1.5" fill="#fa8c16"/>
-        <circle cx="15" cy="6" r="1.5" fill="#fa8c16"/>
-        <circle cx="18" cy="12" r="1.5" fill="#fa8c16"/>
-        <circle cx="12" cy="18" r="2" fill="#52c41a"/>
-        <path d="M11 18l1 1 2-2" stroke="white" stroke-width="1.5"/>
+        <text x="11" y="19" text-anchor="middle" font-size="15.5" fill="#fa8c16">DE</text>
+      </svg>
+    `,
+    slsqp: `
+      <svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <text x="12" y="16" text-anchor="middle" font-size="7.5" fill="#fa8c16">SLSQP</text>
       </svg>
     `,
 
@@ -1204,6 +1201,7 @@ export const NODE_TYPE_TO_SVG_ICON = {
   "pso": SVG_ICON_LIBRARY.OPTIMIZATION.pso,
   "differential_evolution": SVG_ICON_LIBRARY.OPTIMIZATION.differential_evolution,
   "simulated_annealing": SVG_ICON_LIBRARY.OPTIMIZATION.simulated_annealing,
+  "slsqp": SVG_ICON_LIBRARY.OPTIMIZATION.slsqp,
 
   // 可视化节点
   "data_analysis": SVG_ICON_LIBRARY.VISUALIZATION.data_analysis,
