@@ -351,6 +351,7 @@ const nodeParameters = computed(() => {
 
 const canExecuteNode = computed(() => {
   if (!props.selectedNode) return false;
+  if (!flowStore.currentExecutionId) return false;
 
   // 检查必需参数是否已填写
   const requiredParams = nodeParameters.value.filter((p) => p.required);
