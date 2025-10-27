@@ -77,14 +77,15 @@ export const flowApi = {
   },
 
   // 执行单个节点
-  executeNode(instanceId, nodeId, inputData = {}) {
+  executeNode(instanceId, executionId, nodeId, inputData = {}) {
     return request({
       method: "POST",
       url: `/api/flow-executions/start`,
       data: {
-        instanceId,
+        execution_id: executionId,
+        instance_id: instanceId,
         variables: {},
-        execution_mode: 'single_node',
+        execution_mode: 'single',
         node_id: nodeId,
       },
     });
@@ -98,7 +99,7 @@ export const flowApi = {
       data: {
         instance_id: instanceId,
         variables: {},
-        execution_mode: 'previous_nodes',
+        execution_mode: 'prev',
         node_id: nodeId,
       },
     });

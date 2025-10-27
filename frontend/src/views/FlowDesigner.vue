@@ -453,13 +453,14 @@ const handleExecuteNode = async (node) => {
     // 调用后端API执行单个节点
     const result = await flowApi.executeNode(
       flowStore.currentInstanceId,
+      flowStore.currentExecutionId,
       node.id,
       inputData,
     );
 
     if (result.success) {
       // 执行成功
-      ElMessage.success(`节点 ${node.text} 执行成功`);
+      ElMessage.success(`节点 ${node.text} 开始执行`);
 
       // 更新节点状态和结果
       flowStore.updateNodeStatus(node.id, "success", {

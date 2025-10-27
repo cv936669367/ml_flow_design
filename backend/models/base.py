@@ -28,7 +28,7 @@ class BaseModel(db.Model):
 
     # 创建时间
     create_time = Column(
-        DateTime, nullable=False, default=datetime.utcnow, comment="创建时间"
+        DateTime, nullable=False, default=datetime.now, comment="创建时间"
     )
 
     # 创建人
@@ -41,8 +41,8 @@ class BaseModel(db.Model):
     update_time = Column(
         DateTime,
         nullable=True,
-        default=datetime.utcnow,
-        onupdate=datetime.utcnow,
+        default=datetime.now,
+        onupdate=datetime.now,
         comment="更新时间",
     )
 

@@ -32,10 +32,11 @@ class StartExecutionSchema(Schema):
     """开始执行请求参数Schema"""
 
     instance_id = fields.Str(required=True)
+    execution_id = fields.Str(missing=None, allow_none=True)  # 可选的执行ID
     variables = fields.Dict(missing={})
     execution_mode = fields.Str(
         missing="full",
-        validate=lambda x: x in ["full", "single_node", "previous_nodes"],
+        validate=lambda x: x in ["full", "single", "prev"],
     )
     node_id = fields.Str(missing=None, allow_none=True)  # 单节点执行时需要
 
@@ -73,7 +74,6 @@ def start_execution():
         # 参数验证
         schema = StartExecutionSchema()
         data = schema.load(request.get_json() or {})
-
         instance_id = data["instance_id"]
         execution_id = data.get("execution_id", None)
         variables = data["variables"]
@@ -86,11 +86,10 @@ def start_execution():
             return error_response(message="流程实例不存在", status_code=404)
 
         # 单节点执行模式和前置节点执行模式需要指定节点ID
-        if execution_mode in ["single_node", "previous_nodes"] and not node_id:
+        if execution_mode in ["single", "prev"] and not node_id:
             return error_response(
                 message=f"{execution_mode}执行模式需要指定node_id", status_code=400
             )
-
         # 开始执行
         if execution_mode == "full":
             success, message, execution_id = flow_execution_service.start_execution(
@@ -98,14 +97,14 @@ def start_execution():
             )
             if not success:
                 return error_response(message=message, status_code=400)
-        elif execution_mode == "single_node":
+        elif execution_mode == "single":
             flow_execution_service.execute_single_node(
                 instance_id=instance_id,
                 execution_id=execution_id,
                 node_id=node_id,
                 validate_inputs=variables,
             )
-        elif execution_mode == "previous_nodes":
+        elif execution_mode == "prev":
             execution_id = flow_execution_service.execute_previous_nodes(
                 instance_id=instance_id,
                 node_id=node_id,

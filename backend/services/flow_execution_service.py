@@ -167,7 +167,7 @@ class FlowExecutionService:
                         "progress": 0,
                         "instance_id": instance_id,
                         "instance_name": instance.name,
-                        "start_time": datetime.utcnow().isoformat(),
+                        "start_time": datetime.now().isoformat(),
                     },
                 )
                 # 确保Flask应用实例可用
@@ -305,7 +305,7 @@ class FlowExecutionService:
                 "usage_rate": round(usage_rate, 2),
                 "running_executions": running_executions,
                 "total_executions": len(self.execution_futures),
-                "timestamp": datetime.utcnow().isoformat(),
+                "timestamp": datetime.now().isoformat(),
             }
         except Exception as e:
             logger.error(f"获取线程池状态失败: {str(e)}")
@@ -317,7 +317,7 @@ class FlowExecutionService:
                 "running_executions": [],
                 "total_executions": 0,
                 "error": str(e),
-                "timestamp": datetime.utcnow().isoformat(),
+                "timestamp": datetime.now().isoformat(),
             }
 
     def _clear_previous_execution_data(self, execution_id: str):
@@ -682,7 +682,7 @@ class FlowExecutionService:
 
                 # 检查节点是否已经执行过
                 if node_execution.node_status == "success" and not is_redo:
-                    logger.debug(f"节点 {node_id} 已执行成功，跳过重复执行")
+                    logger.info(f"节点 {node_id} 已执行成功，跳过重复执行")
                     return True, "节点已执行成功，跳过重复执行"
 
                 # 获取节点信息
@@ -1250,7 +1250,7 @@ class FlowExecutionService:
             try:
                 # 调用_execute_single_node方法执行节点
                 success, message = self._execute_single_node(
-                    execution_id=execution_id, node_id=node_id, exec_num=0
+                    execution_id=execution_id, node_id=node_id, exec_num=0, is_redo=True
                 )
 
                 if success:
@@ -1261,7 +1261,7 @@ class FlowExecutionService:
 
                     output_data = {
                         "result": message,
-                        "timestamp": datetime.utcnow().isoformat(),
+                        "timestamp": datetime.now().isoformat(),
                         "node_type": node["data"]["type"],
                         "label": node.get("data", {}).get(
                             "label", node["data"]["type"]
@@ -1314,7 +1314,7 @@ class FlowExecutionService:
                 id=execution_id,
                 instance_id=instance_id,
                 execution_status="running",
-                start_time=datetime.utcnow(),
+                start_time=datetime.now(),
                 current_node_id=node_id,  # 使用current_node_id存储目标节点
             )
             db.session.add(execution)
@@ -1331,7 +1331,7 @@ class FlowExecutionService:
                     "progress": 0,
                     "instance_id": instance_id,
                     "instance_name": instance.name,
-                    "start_time": datetime.utcnow().isoformat(),
+                    "start_time": datetime.now().isoformat(),
                     "execution_mode": "previous_nodes",
                     "target_node_id": node_id,
                     "nodes_to_execute": nodes_to_execute,
@@ -1475,8 +1475,8 @@ class FlowExecutionService:
                         "progress": 0,
                         "instance_id": execution.instance_id,
                         "instance_name": instance.name,
-                        "start_time": datetime.utcnow().isoformat(),
-                        "execution_mode": "previous_nodes",
+                        "start_time": datetime.now().isoformat(),
+                        "execution_mode": "prev",
                     }
                     self.redis_manager.set_execution_status(execution_id, status_data)
 
@@ -1638,7 +1638,7 @@ class FlowExecutionService:
                         "status": "completed",
                         "progress": 100,
                         "instance_id": execution.instance_id,
-                        "end_time": datetime.utcnow().isoformat(),
+                        "end_time": datetime.now().isoformat(),
                     }
                     self.redis_manager.set_execution_status(
                         execution_id, completion_data
@@ -1736,7 +1736,7 @@ class FlowExecutionService:
                 execution = FlowExecution.query.get(execution_id)
                 if execution:
                     execution.execution_status = "failed"
-                    execution.end_time = datetime.utcnow()
+                    execution.end_time = datetime.now()
                     execution.error_message = error_message
                     db.session.commit()
 
@@ -1746,7 +1746,7 @@ class FlowExecutionService:
                         {
                             "status": "failed",
                             "error_message": error_message,
-                            "end_time": datetime.utcnow().isoformat(),
+                            "end_time": datetime.now().isoformat(),
                         },
                     )
 
@@ -1834,7 +1834,7 @@ class FlowExecutionService:
         try:
             from datetime import timedelta
 
-            cutoff_date = datetime.utcnow() - timedelta(days=days)
+            cutoff_date = datetime.now() - timedelta(days=days)
 
             # 查找过期的执行记录
             old_executions = FlowExecution.query.filter(
