@@ -1,7 +1,7 @@
 /*
  * @Author: H_x
  * @Date: 2025-09-03 13:14:44
- * @LastEditTime: 2025-10-27 18:54:31
+ * @LastEditTime: 2025-10-29 12:29:50
  * @LastEditors: H_x
  * @Description: 
  * @FilePath: /ai_flow_design/frontend/src/utils/nodeTypes.js
@@ -1210,7 +1210,7 @@ export const OPTIMIZE_NODES = [
     category: NODE_CATEGORIES.OPTIMIZE,
     color: "#fa8c16",
     description: "差分进化算法优化",
-    inputs: [{ name: "model", label: "预测模型", type: "model" }, { name: "x0", label: "初始猜测值", type: "dataframe" }],
+    inputs: [{ name: "model", label: "预测模型", type: "model" }, { name: "x0", label: "初始猜测值", type: "dataframe", tip: "初始猜测值,如果是多行,则优化第一行" }],
     outputs: [
       { name: "result", label: "优化结果", type: "dataframe" },
       { name: "execution_log", label: "执行日志", type: "string" }
@@ -1221,6 +1221,7 @@ export const OPTIMIZE_NODES = [
         type: "objective_function",
         label: "目标函数",
       },
+      optimize_columns: { type: "multiselect", label: "优化列名", refresh_button: true, input_param_name: "x0" },
       bounds: { type: "bounds", label: "变量边界", required: true, input_param_name: "x0" },
       constraints: { type: "constraints", label: "约束条件" },
       maxiter: { type: "number", label: "最大迭代次数", default: 1000, min: 1 },
@@ -1236,7 +1237,7 @@ export const OPTIMIZE_NODES = [
     category: NODE_CATEGORIES.OPTIMIZE,
     color: "#fa8c16",
     description: "序列最小二乘规划优化算法",
-    inputs: [{ name: "model", label: "预测模型", type: "model" }, { required: true, name: "x0", label: "初始猜测值", type: "dataframe" }],
+    inputs: [{ name: "model", label: "预测模型", type: "model" }, { required: true, name: "x0", label: "初始猜测值", type: "dataframe", tip: "slsqp初始猜测值必连,如果是多行,则优化第一行" }],
     outputs: [
       { name: "result", label: "优化结果", type: "dataframe" },
     ],
@@ -1246,6 +1247,7 @@ export const OPTIMIZE_NODES = [
         type: "objective_function",
         label: "目标函数",
       },
+      optimize_columns: { type: "multiselect", label: "优化列名", refresh_button: true, input_param_name: "x0" },
       bounds: { type: "bounds", label: "变量边界", required: true, input_param_name: "x0" },
       constraints: { type: "constraints", label: "约束条件" },
       tol: { type: "number", label: "容差", default: 1e-6, min: 1e-10 },

@@ -30,6 +30,11 @@
                             <i class="el-icon-info" :class="getPortDotClass(input.name, 'input')"
                                 :style="{ color: dataTypeColorMap[input.type] || dataTypeColorMap.default }" />
                             {{ input.name }}:{{ input.typeName }}
+                            <el-tooltip v-if="input.tip" :content="input.tip" placement="top">
+                                <el-icon size="18" color="#edff03">
+                                    <Warning />
+                                </el-icon>
+                            </el-tooltip>
                         </div>
                     </template>
                 </div>
@@ -65,7 +70,7 @@
                                 <el-tooltip :content="truncateText(`${optValueHandler(opt)}\n`, 100)"
                                     :disabled="!shouldShowTooltip(optValueHandler(opt))" placement="top" effect="dark">
                                     <div class="truncated-text">{{ truncateText(optValueHandler(opt))
-                                    }}</div>
+                                        }}</div>
                                 </el-tooltip>
                             </div>
                         </div>
@@ -497,7 +502,7 @@ const shouldShowTooltip = (text: string, maxLength: number = 15) => {
         }
 
         /* 确保端口图标始终在连接线之上 */
-        .node-port i {
+        .node-port .el-icon-info {
             position: relative !important;
             z-index: 10002 !important;
             pointer-events: auto !important;
@@ -511,7 +516,7 @@ const shouldShowTooltip = (text: string, maxLength: number = 15) => {
             background: rgba(0, 0, 0, 0.1);
         }
 
-        .node-port i:hover {
+        .node-port .el-icon-info:hover {
             transform: scale(1.3) !important;
             box-shadow: 0 0 12px rgba(0, 0, 0, 0.5) !important;
             background-color: rgba(255, 255, 255, 0.95) !important;

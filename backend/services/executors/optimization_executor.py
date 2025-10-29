@@ -85,9 +85,16 @@ class OptimizationExecutor(BaseNodeExecutor):
         return [float((lbs[i] + ubs[i]) / 2) for i in range(len(var_names))]
 
     def _build_single_row_df(
-        self, x0_df_like: Any, var_names: List[str], x_vec: List[float]
+        self,
+        x0_df_like: Any,
+        var_names: List[str],
+        x_vec: List[float],
+        require_full_schema: bool = False,
     ) -> pd.DataFrame:
-        """基于 x0 的schema构建一行DataFrame，变量列用 x_vec 替换"""
+        """基于 x0 的schema构建一行DataFrame，变量列用 x_vec 替换
+
+        require_full_schema=True 时，必须从 x0 的 DataFrame 提供完整列，否则报错。
+        """
         try:
             if isinstance(x0_df_like, pd.DataFrame) and len(x0_df_like) > 0:
                 base = x0_df_like.iloc[0].to_dict()
@@ -105,7 +112,12 @@ class OptimizationExecutor(BaseNodeExecutor):
                 return pd.DataFrame([base])
         except Exception:
             pass
-        # 无法基于x0构建，则仅用优化变量构建
+        # 无法基于x0构建
+        if require_full_schema:
+            raise ValueError(
+                "需要完整schema构建预测行，但未提供有效的 x0 DataFrame（或包含DataFrame的dict）"
+            )
+        # 退化路径：仅用优化变量构建（仅当不需要完整schema）
         base = {n: float(x_vec[i]) for i, n in enumerate(var_names)}
         return pd.DataFrame([base])
 
@@ -114,6 +126,9 @@ class OptimizationExecutor(BaseNodeExecutor):
     ) -> Tuple[bool, str, Dict[str, Any]]:
         objective_expr = self.get_config_value("objective_function")  # 目标函数表达式
         bounds_cfg = self.get_config_value("bounds", [])  # 变量边界配置
+        optimize_columns_cfg = self.get_config_value(
+            "optimize_columns", None
+        )  # 仅优化的列名（可选）
         constraints_cfg = self.get_config_value("constraints", []) or []  # 约束配置
         tol = float(self.get_config_value("tol", 1e-6))  # 优化容忍度
         atol = float(self.get_config_value("atol", 1e-6))  # 绝对容忍度
@@ -126,6 +141,51 @@ class OptimizationExecutor(BaseNodeExecutor):
             return False, "缺少目标函数配置 objective_function", {}
         if not bounds_cfg or not isinstance(bounds_cfg, list):
             return False, "缺少或非法的变量边界配置 bounds", {}
+
+        # 仅在目标/模型评估时覆盖未优化列为 x0，不裁剪 bounds_cfg
+        selected_cols: List[str] = []
+        selected_set: set = set()
+        x0_row: Optional[pd.Series] = None
+        if optimize_columns_cfg:
+            # 若仅优化部分列，要求提供 x0 以便固定其余列
+            if not (isinstance(x0, pd.DataFrame)):
+                return (
+                    False,
+                    "配置了 optimize_columns 时必须提供 x0（DataFrame或携带DataFrame的dict）以固定非优化列",
+                    {},
+                )
+            if isinstance(optimize_columns_cfg, str):
+                selected_cols = [
+                    c.strip() for c in optimize_columns_cfg.split(",") if c.strip()
+                ]
+            elif isinstance(optimize_columns_cfg, (list, tuple)):
+                selected_cols = [
+                    str(c).strip() for c in optimize_columns_cfg if str(c).strip()
+                ]
+            else:
+                selected_cols = []
+            if not selected_cols:
+                return False, "优化列配置 optimize_columns 为空或非法", {}
+            # 解析 x0 的首行
+            if len(x0) > 0:
+                x0_row = x0.iloc[0]
+            else:
+                return (
+                    False,
+                    "配置了 optimize_columns 时必须提供 x0（DataFrame或携带DataFrame的dict）以固定非优化列",
+                    {},
+                )
+            # 校验选定列是否都在 bounds 中（不裁剪 bounds）
+            bounds_columns = {str(b.get("column")) for b in bounds_cfg}
+            missing = [c for c in selected_cols if c not in bounds_columns]
+            if missing:
+                return (
+                    False,
+                    f"optimize_columns 中的列未在 bounds 中找到: {missing}",
+                    {},
+                )
+            selected_set = set(selected_cols)
+            self.log(f"差分进化优化列: {selected_cols}（其它列按 x0 固定参与模型评估）")
 
         var_names = [str(b.get("column")) for b in bounds_cfg]  # 变量名列表
         lower_bounds: List[float] = []
@@ -148,8 +208,20 @@ class OptimizationExecutor(BaseNodeExecutor):
             if model is None:
                 return ctx
             try:
+                # 未选列用 x0 覆盖，确保模型预测用完整行
+                x_eff = list(x_vec)
+                if selected_set:
+                    for i, n in enumerate(var_names):
+                        if n not in selected_set:
+                            try:
+                                x_eff[i] = float(x0_row[n])
+                            except Exception:
+                                pass
                 base_df = self._build_single_row_df(
-                    input_data.get("x0"), var_names, x_vec
+                    input_data.get("x0"),
+                    var_names,
+                    x_eff,
+                    require_full_schema=bool(selected_set),
                 )
                 if hasattr(model, "predict"):
                     y_pred = model.predict(base_df)
@@ -195,12 +267,21 @@ class OptimizationExecutor(BaseNodeExecutor):
                 "e": np.e,
                 "rng": rng,
             }
-            # 优化变量向量 x0、x1、...
+            # 构造有效向量 x_eff：未选列用 x0 值
+            x_eff = list(x_vec)
+            if selected_set:
+                for i, name in enumerate(var_names):
+                    if name not in selected_set:
+                        try:
+                            x_eff[i] = float(x0_row[name])
+                        except Exception:
+                            pass
+            env["x"] = x_eff
             for i, name in enumerate(var_names):
-                env[f"x{i}"] = x_vec[i]
-                env[name] = x_vec[i]
+                env[f"x{i}"] = x_eff[i]
+                env[name] = x_eff[i]
             # 模型输出 y0、y1、...
-            env.update(eval_model_outputs(x_vec))
+            env.update(eval_model_outputs(x_eff))
             return env
 
         def safe_eval(expr: str, env: Dict[str, Any]) -> float:
@@ -244,7 +325,7 @@ class OptimizationExecutor(BaseNodeExecutor):
         result = differential_evolution(
             objective_with_penalty,
             bounds=scipy_bounds,
-            x0=x0,
+            x0=x0_row,
             maxiter=maxiter,
             popsize=popsize,
             tol=tol,
@@ -267,7 +348,16 @@ class OptimizationExecutor(BaseNodeExecutor):
             "iterations": int(result.nit),
             "function_evals": int(result.nfev),
         }
-        df_row = {name: best_x[i] for i, name in enumerate(var_names)}
+        # 输出与评估一致：未选列用 x0 值覆盖
+        best_x_eff = list(best_x)
+        if selected_set:
+            for i, name in enumerate(var_names):
+                if name not in selected_set:
+                    try:
+                        best_x_eff[i] = float(x0_row[name])
+                    except Exception:
+                        pass
+        df_row = {name: best_x_eff[i] for i, name in enumerate(var_names)}
         # df_row.update({"objective": best_obj, **meta})
         df = pd.DataFrame([df_row])
         output_data = {
@@ -285,6 +375,7 @@ class OptimizationExecutor(BaseNodeExecutor):
     ) -> Tuple[bool, str, Dict[str, Any]]:
         objective_expr = self.get_config_value("objective_function")
         bounds_cfg = self.get_config_value("bounds", [])
+        optimize_columns_cfg = self.get_config_value("optimize_columns", None)
         constraints_cfg = self.get_config_value("constraints", []) or []
         tol = float(self.get_config_value("tol", 1e-6))
         seed = int(self.get_config_value("seed", 42))
@@ -294,6 +385,66 @@ class OptimizationExecutor(BaseNodeExecutor):
             return False, "缺少目标函数配置 objective_function", {}
         if not bounds_cfg or not isinstance(bounds_cfg, list):
             return False, "缺少或非法的变量边界配置 bounds", {}
+
+        # 仅在目标/模型评估时覆盖未优化列为 x0，不裁剪 bounds_cfg
+        selected_cols: List[str] = []
+        selected_set: set = set()
+        x0 = input_data.get("x0")
+        x0_row: Optional[pd.Series] = None
+        if optimize_columns_cfg:
+            # 若仅优化部分列，要求提供 x0 以便固定其余列
+            if not (
+                isinstance(x0, pd.DataFrame)
+                or (
+                    isinstance(x0, dict)
+                    and "data" in x0
+                    and isinstance(x0["data"], pd.DataFrame)
+                )
+            ):
+                return (
+                    False,
+                    "配置了 optimize_columns 时必须提供 x0（DataFrame或携带DataFrame的dict）以固定非优化列",
+                    {},
+                )
+            if isinstance(optimize_columns_cfg, str):
+                selected_cols = [
+                    c.strip() for c in optimize_columns_cfg.split(",") if c.strip()
+                ]
+            elif isinstance(optimize_columns_cfg, (list, tuple)):
+                selected_cols = [
+                    str(c).strip() for c in optimize_columns_cfg if str(c).strip()
+                ]
+            else:
+                selected_cols = []
+            if not selected_cols:
+                return False, "优化列配置 optimize_columns 为空或非法", {}
+            # 解析 x0 的首行
+            if isinstance(x0, pd.DataFrame) and len(x0) > 0:
+                x0_row = x0.iloc[0]
+            elif (
+                isinstance(x0, dict)
+                and "data" in x0
+                and isinstance(x0["data"], pd.DataFrame)
+                and len(x0["data"]) > 0
+            ):
+                x0_row = x0["data"].iloc[0]
+            else:
+                return (
+                    False,
+                    "配置了 optimize_columns 时必须提供 x0（DataFrame或携带DataFrame的dict）以固定非优化列",
+                    {},
+                )
+            # 校验选定列是否都在 bounds 中（不裁剪 bounds）
+            bounds_columns = {str(b.get("column")) for b in bounds_cfg}
+            missing = [c for c in selected_cols if c not in bounds_columns]
+            if missing:
+                return (
+                    False,
+                    f"optimize_columns 中的列未在 bounds 中找到: {missing}",
+                    {},
+                )
+            selected_set = set(selected_cols)
+            self.log(f"SLSQP优化列: {selected_cols}（其它列按 x0 固定参与模型评估）")
 
         var_names = [str(b.get("column")) for b in bounds_cfg]
         lower_bounds: List[float] = []
@@ -320,8 +471,20 @@ class OptimizationExecutor(BaseNodeExecutor):
             if model is None:
                 return ctx
             try:
+                # 未选列用 x0 覆盖，确保模型预测用完整行
+                x_eff = list(x_vec)
+                if selected_set:
+                    for i, n in enumerate(var_names):
+                        if n not in selected_set:
+                            try:
+                                x_eff[i] = float(x0_row[n])
+                            except Exception:
+                                pass
                 base_df = self._build_single_row_df(
-                    input_data.get("x0"), var_names, x_vec
+                    input_data.get("x0"),
+                    var_names,
+                    x_eff,
+                    require_full_schema=bool(selected_set),
                 )
                 if hasattr(model, "predict"):
                     y_pred = model.predict(base_df)
@@ -347,6 +510,7 @@ class OptimizationExecutor(BaseNodeExecutor):
                                 )
                             except Exception:
                                 pass
+                print(ctx, "ctxctxctxctxctx")
                 return ctx
             except Exception as e:
                 self.log(f"模型预测失败，忽略模型输出: {e}", level="warning")
@@ -366,16 +530,27 @@ class OptimizationExecutor(BaseNodeExecutor):
                 "pi": np.pi,
                 "e": np.e,
                 "rng": rng,
+                "print": print,
             }
+            # 构造有效向量 x_eff：未选列用 x0 值
+            x_eff = list(x_vec)
+            if selected_set:
+                for i, name in enumerate(var_names):
+                    if name not in selected_set:
+                        try:
+                            x_eff[i] = float(x0_row[name])
+                        except Exception:
+                            pass
             for i, name in enumerate(var_names):
-                env[f"x{i}"] = x_vec[i]
-                env[name] = x_vec[i]
-            env.update(eval_model_outputs(x_vec))
+                env[f"x{i}"] = x_eff[i]
+                env[name] = x_eff[i]
+            env.update(eval_model_outputs(x_eff))
             return env
 
         def safe_eval(expr: str, env: Dict[str, Any]) -> float:
             try:
-                return float(eval(expr, {"__builtins__": {}}, env))
+                exec = eval(expr, {"__builtins__": {}}, env)
+                return float(exec)
             except Exception as e:
                 raise RuntimeError(f"表达式评估失败: {e}")
 
@@ -410,7 +585,6 @@ class OptimizationExecutor(BaseNodeExecutor):
             except Exception:
                 return 1e12
 
-        print(x0, "x0x0x0x0x0")
         res = minimize(
             objective_no_penalty,
             x0=np.array(x0, dtype=float),
@@ -422,7 +596,7 @@ class OptimizationExecutor(BaseNodeExecutor):
                 "maxiter": maxiter,
                 "disp": True,  # 打印结束总结
                 "iprint": 2,
-                "eps": 1e-5,
+                # "eps": 1e-5,
             },
         )
 
@@ -438,7 +612,16 @@ class OptimizationExecutor(BaseNodeExecutor):
             "iterations": int(res.nit if hasattr(res, "nit") else -1),
             "status": int(res.status if hasattr(res, "status") else -1),
         }
-        df_row = {name: best_x[i] for i, name in enumerate(var_names)}
+        # 输出与评估一致：未选列用 x0 值覆盖
+        best_x_eff = list(best_x)
+        if selected_set:
+            for i, name in enumerate(var_names):
+                if name not in selected_set:
+                    try:
+                        best_x_eff[i] = float(x0_row[name])
+                    except Exception:
+                        pass
+        df_row = {name: best_x_eff[i] for i, name in enumerate(var_names)}
         # df_row.update({"objective": best_obj, **meta})
         df = pd.DataFrame([df_row])
         output_data = {

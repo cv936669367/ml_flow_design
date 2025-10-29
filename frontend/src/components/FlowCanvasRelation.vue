@@ -160,6 +160,7 @@ const convertNodesToRGFormat = () => {
       name: input.name,
       type: dataTypeToNumber[input.type] || dataTypeToNumber.default,
       typeName: input.type,
+      tip: input.tip,
     }));
 
     const outputs = (nodeDefinition?.outputs || []).map((output) => ({
