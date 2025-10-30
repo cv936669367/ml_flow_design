@@ -242,27 +242,27 @@
       <div v-if="selectedFlowId" style="
           margin-bottom: 16px;
           padding: 8px;
-          background: #f0f9ff;
-          border: 1px solid #0ea5e9;
+          background: rgb(12 123 235);
+          border: 1px solid rgb(137 145 148);
           border-radius: 4px;
-          color: #0369a1;
+          color: rgb(255 255 255);
         ">
-        已选择实例ID: {{ selectedFlowId }}
+        已选择实例: {{flowList.find(flow => flow.id === selectedFlowId)?.name || '未选择'}}
       </div>
-      <el-table :data="flowList" @row-click="selectFlow" highlight-current-row :row-class-name="tableRowClassName"
-        style="cursor: pointer">
-        <el-table-column prop="name" label="实例名称" />
+      <el-table :data="flowList" stripe @row-click="selectFlow" highlight-current-row style="cursor: pointer">
+        <el-table-column type="index" width="50" />
+        <el-table-column prop="name" label="实例名称" width="220" />
         <el-table-column prop="description" label="描述" show-overflow-tooltip />
         <el-table-column prop="status" label="状态" width="100">
           <template #default="{ row }">
             <el-tag :type="row.status === 1 ? 'success' : 'info'">{{
               row.status === 1 ? "启用" : "停用"
-            }}</el-tag>
+              }}</el-tag>
           </template>
         </el-table-column>
-        <el-table-column prop="create_time" label="创建时间" width="180" />
-        <el-table-column prop="update_time" label="更新时间" width="180" />
-        <el-table-column label="操作" width="100" fixed="right">
+        <el-table-column prop="create_time" label="创建时间" width="280" />
+        <el-table-column prop="update_time" label="更新时间" width="280" />
+        <el-table-column label="操作" width="150" fixed="right">
           <template #default="{ row }">
             <el-button type="primary" size="small" @click.stop="copyFlow(row)" title="复制流程">
               复制
@@ -928,10 +928,6 @@ const confirmLoadFlow = async () => {
   }
 };
 
-// 表格行样式
-const tableRowClassName = ({ row }) => {
-  return selectedFlowId.value === row.id ? "selected-row" : "";
-};
 
 const handleClearFlow = () => {
   if (flowStore.nodeCount === 0) {
@@ -982,6 +978,16 @@ onBeforeUnmount(() => {
 </script>
 
 <style scoped>
+.flow-pagination-wrapper {
+  text-align: right;
+  margin-top: 12px;
+  display: flex;
+}
+
+.el-pagination {
+  margin-left: auto;
+}
+
 .flow-designer {
   height: 100vh;
   display: flex;
@@ -1419,17 +1425,6 @@ onBeforeUnmount(() => {
 
 
 /* 表格选中行样式 */
-:deep(.el-table .selected-row) {
-  background-color: #e6f7ff !important;
-}
-
-:deep(.el-table .selected-row:hover) {
-  background-color: #bae7ff !important;
-}
-
-:deep(.el-table tbody tr:hover) {
-  background-color: #f5f5f5;
-}
 
 :deep(.el-table tbody tr) {
   cursor: pointer;

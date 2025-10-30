@@ -59,9 +59,13 @@
                       <span>函数列表</span>
                     </div>
                     <div class="func-tags">
-                      <el-tag v-for="f in flatFuncList" :key="f.id" size="small" :type="fTagType" style="cursor:pointer"
-                        @click="insertFunc(index, f)">
-                        {{ f.name }}
+                      <el-tag v-for="f in flatFuncList" :key="f.id || f.name" size="small" :type="fTagType"
+                        style="cursor: default">
+                        <span class="func-name" style="cursor:pointer" @click="insertFunc(index, f)">{{ f.name }}</span>
+                        ｜
+                        <el-icon class="func-doc-icon" style="cursor:pointer" @click="showFuncDoc(f)">
+                          <Search />
+                        </el-icon>
                       </el-tag>
                     </div>
                   </div>
@@ -87,13 +91,13 @@
       </div>
 
       <!-- 示例 -->
-      <div class="function-examples" v-if="showEx">
+      <!-- <div class="function-examples" v-if="showEx">
         <h4>常用派生列示例:</h4>
         <div class="example-tags">
           <el-tag v-for="example in examples" :key="example.name + example.func" size="small" style="cursor: pointer"
             @click="applyExample(example)">{{ example.label }}</el-tag>
         </div>
-      </div>
+      </div> -->
 
       <template #footer>
         <span class="dialog-footer">
@@ -108,6 +112,7 @@
 <script setup>
 import { ref, watch, computed, nextTick } from 'vue'
 import { ElMessage } from 'element-plus'
+import { Search } from '@element-plus/icons-vue'
 import { nodeUtilsApi } from "@/api/nodeUtilsApi"
 import { useFlowStore } from "@/stores/flowStore"
 
@@ -181,31 +186,31 @@ const builtinFuncList = [
         id: '11', name: 'SUM', type: 'func', dataType: 'number', dataTypeName: '数字', desc: `
             <ul>
               <li class="info">合计公式 SUM(1,2)=3</li>
-              <li class="example"><span class="func">SUM(<span class="param">参数1</span>,<span class="param">...</span>)</span></li>
+              <li class="example"><span class="func">SUM(<span class="param">数值</span>,<span class="param">...</span>)</span></li>
             </ul>` },
       {
         id: '12', name: 'MIN', type: 'func', dataType: 'number', dataTypeName: '数字', desc: `
             <ul>
               <li class="info">取最小 MIN(1,2)=1</li>
-              <li class="example"><span class="func">MIN(<span class="param">参数1</span>,<span class="param">...</span>)</span></li>
+              <li class="example"><span class="func">MIN(<span class="param">数值</span>,<span class="param">...</span>)</span></li>
             </ul>` },
       {
         id: '13', name: 'MAX', type: 'func', dataType: 'number', dataTypeName: '数字', desc: `
             <ul>
               <li class="info">取最大 MAX(1,2)=2</li>
-              <li class="example"><span class="func">MAX(<span class="param">参数1</span>,<span class="param">...</span>)</span></li>
+              <li class="example"><span class="func">MAX(<span class="param">数值</span>,<span class="param">...</span>)</span></li>
             </ul>` },
       {
         id: '14', name: 'ABS', type: 'func', dataType: 'number', dataTypeName: '数字', desc: `
             <ul>
               <li class="info">绝对值 ABS(-3)=3</li>
-              <li class="example"><span class="func">ABS(<span class="param">参数</span>)</span></li>
+              <li class="example"><span class="func">ABS(<span class="param">数值</span>)</span></li>
             </ul>` },
       {
         id: '15', name: 'SQRT', type: 'func', dataType: 'number', dataTypeName: '数字', desc: `
             <ul>
               <li class="info">平方根 SQRT(9)=3</li>
-              <li class="example"><span class="func">SQRT(<span class="param">参数</span>)</span></li>
+              <li class="example"><span class="func">SQRT(<span class="param">数值</span>)</span></li>
             </ul>` },
       {
         id: '16', name: 'WHERE', type: 'func', dataType: 'number', dataTypeName: '数字', desc: `
@@ -309,6 +314,11 @@ const insertFunc = (idx, f) => {
   currentDesc.value = f.desc || ''
 }
 
+// 点击放大镜显示说明到右侧说明面板
+const showFuncDoc = (f) => {
+  currentDesc.value = f?.desc || ''
+}
+
 
 const requestParams = async () => {
   try {
@@ -391,6 +401,16 @@ const showEx = ref(true)
 </script>
 
 <style scoped>
+:deep(.func) {
+  font-weight: bold;
+  color: #074bc8;
+}
+
+:deep(.param) {
+  font-weight: bold;
+  color: #e27f16;
+}
+
 .fx-columns-input {
   width: 100%;
 }
@@ -537,6 +557,7 @@ const showEx = ref(true)
 }
 
 .desc-html {
+  padding: 8px;
   font-size: 13px;
   line-height: 1.6;
   color: var(--el-text-color-primary);

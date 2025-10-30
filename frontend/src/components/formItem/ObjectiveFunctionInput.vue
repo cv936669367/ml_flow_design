@@ -8,7 +8,7 @@
     <el-dialog v-model="dialogVisible" title="编辑目标函数" width="700px" :before-close="handleClose">
       <div class="dialog-body">
         <div class="toolbar">
-          <span class="hint">支持 Python 风格表达式，如 x0**2 + x1**2</span>
+          <span class="hint">支持 Python 风格表达式,如 x0**2 + x1**2,并支持np、min、max、where、abs、sqrt、exp、log、pi、e等函数</span>
         </div>
         <el-input v-model="editingValue" type="textarea" :rows="8" placeholder="输入目标函数表达式，例如: x0**2 + x1**2 + x2**2" />
         <div class="examples" v-if="showEx">
@@ -71,8 +71,7 @@ export default {
     const examples = [
       'x0**2 + x1**2 + x2**2',
       '(x0 - 1)**2 + (x1 - 2.5)**2',
-      'sum(x**2)',
-      'np.linalg.norm(x)'
+      'y1 / y0'
     ]
 
     const selectExample = (ex) => {
