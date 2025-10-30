@@ -98,6 +98,7 @@ class NodeExecutionEngine:
             # 优化算法
             "differential_evolution": OptimizationExecutor,
             "slsqp": OptimizationExecutor,
+            "pso": OptimizationExecutor,
         }
 
     def execute_node(

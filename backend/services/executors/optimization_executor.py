@@ -6,6 +6,7 @@
 支持：
 - 差分进化（differential_evolution）
 - SLSQP（slsqp）
+- 粒子群优化（pso）
 
 输入约定：
 - inputs: {"model": 可选，具有 predict 方法的模型, "x0": 可选，DataFrame 作为基线样本}
@@ -53,6 +54,8 @@ class OptimizationExecutor(BaseNodeExecutor):
                 return self._execute_differential_evolution(prepared_input)
             elif self.node_type == "slsqp":
                 return self._execute_slsqp(prepared_input)
+            elif self.node_type == "pso":
+                return self._execute_pso(prepared_input)
             else:
                 return False, f"不支持的优化算法类型: {self.node_type}", {}
         except Exception as e:
@@ -632,3 +635,329 @@ class OptimizationExecutor(BaseNodeExecutor):
         }
         saved = self.save_outputs(output_data)
         return True, "SLSQP优化完成", saved
+
+    def _execute_pso(
+        self, input_data: Dict[str, Any]
+    ) -> Tuple[bool, str, Dict[str, Any]]:
+        """粒子群优化（PSO）实现
+
+        配置参数参考：
+        - objective_function: 目标函数表达式
+        - bounds: [{"column","lower","upper"}, ...]
+        - constraints: [{"func","lb"(可选),"ub"(可选)}]
+        - optimize_columns: 仅优化的列集合（可选），其余列用 x0 固定
+        - maxiter: 最大迭代次数，默认 200
+        - swarm_size: 粒子数（也兼容 popsize），默认 30
+        - c1, c2: 学习因子，默认 1.49618
+        - w: 惯性权重，默认 0.7298
+        - tol: 收敛容忍度，默认 1e-6（用于全局最优改进）
+        - seed: 随机种子，默认 42
+        """
+
+        objective_expr = self.get_config_value("objective_function")
+        bounds_cfg = self.get_config_value("bounds", [])
+        optimize_columns_cfg = self.get_config_value("optimize_columns", None)
+        constraints_cfg = self.get_config_value("constraints", []) or []
+
+        tol = float(self.get_config_value("tol", 1e-6))
+        seed = int(self.get_config_value("seed", 42))
+        maxiter = int(self.get_config_value("maxiter", 200))
+        swarm_size = int(
+            self.get_config_value("swarm_size", self.get_config_value("popsize", 30))
+        )
+        c1 = float(self.get_config_value("c1", 1.49618))
+        c2 = float(self.get_config_value("c2", 1.49618))
+        w = float(self.get_config_value("w", 0.7298))
+
+        if not objective_expr:
+            return False, "缺少目标函数配置 objective_function", {}
+        if not bounds_cfg or not isinstance(bounds_cfg, list):
+            return False, "缺少或非法的变量边界配置 bounds", {}
+
+        # 仅在目标/模型评估时覆盖未优化列为 x0，不裁剪 bounds_cfg
+        selected_cols: List[str] = []
+        selected_set: set = set()
+        x0 = input_data.get("x0")
+        x0_row: Optional[pd.Series] = None
+        if optimize_columns_cfg:
+            # 若仅优化部分列，要求提供 x0 以便固定其余列
+            if not (
+                isinstance(x0, pd.DataFrame)
+                or (
+                    isinstance(x0, dict)
+                    and "data" in x0
+                    and isinstance(x0["data"], pd.DataFrame)
+                )
+            ):
+                return (
+                    False,
+                    "配置了 optimize_columns 时必须提供 x0（DataFrame或携带DataFrame的dict）以固定非优化列",
+                    {},
+                )
+            if isinstance(optimize_columns_cfg, str):
+                selected_cols = [
+                    c.strip() for c in optimize_columns_cfg.split(",") if c.strip()
+                ]
+            elif isinstance(optimize_columns_cfg, (list, tuple)):
+                selected_cols = [
+                    str(c).strip() for c in optimize_columns_cfg if str(c).strip()
+                ]
+            else:
+                selected_cols = []
+            if not selected_cols:
+                return False, "优化列配置 optimize_columns 为空或非法", {}
+            # 解析 x0 的首行
+            if isinstance(x0, pd.DataFrame) and len(x0) > 0:
+                x0_row = x0.iloc[0]
+            elif (
+                isinstance(x0, dict)
+                and "data" in x0
+                and isinstance(x0["data"], pd.DataFrame)
+                and len(x0["data"]) > 0
+            ):
+                x0_row = x0["data"].iloc[0]
+            else:
+                return (
+                    False,
+                    "配置了 optimize_columns 时必须提供 x0（DataFrame或携带DataFrame的dict）以固定非优化列",
+                    {},
+                )
+            # 校验选定列是否都在 bounds 中（不裁剪 bounds）
+            bounds_columns = {str(b.get("column")) for b in bounds_cfg}
+            missing = [c for c in selected_cols if c not in bounds_columns]
+            if missing:
+                return (
+                    False,
+                    f"optimize_columns 中的列未在 bounds 中找到: {missing}",
+                    {},
+                )
+            selected_set = set(selected_cols)
+            self.log(f"PSO优化列: {selected_cols}（其它列按 x0 固定参与模型评估）")
+
+        var_names = [str(b.get("column")) for b in bounds_cfg]
+        lower_bounds: List[float] = []
+        upper_bounds: List[float] = []
+        for b in bounds_cfg:
+            lb = b.get("lower")
+            ub = b.get("upper")
+            lb = -1e9 if lb is None else float(lb)
+            ub = 1e9 if ub is None else float(ub)
+            if lb > ub:
+                lb, ub = ub, lb
+            lower_bounds.append(lb)
+            upper_bounds.append(ub)
+
+        dim = len(var_names)
+        lb_arr = np.array(lower_bounds, dtype=float)
+        ub_arr = np.array(upper_bounds, dtype=float)
+        span = ub_arr - lb_arr
+
+        rng = np.random.default_rng(seed)
+        model = input_data.get("model")
+
+        def eval_model_outputs(x_vec: List[float]) -> Dict[str, float]:
+            ctx: Dict[str, float] = {}
+            if model is None:
+                return ctx
+            try:
+                # 未选列用 x0 覆盖，确保模型预测用完整行
+                x_eff = list(x_vec)
+                if selected_set:
+                    for i, n in enumerate(var_names):
+                        if n not in selected_set:
+                            try:
+                                x_eff[i] = float(x0_row[n])
+                            except Exception:
+                                pass
+                base_df = self._build_single_row_df(
+                    input_data.get("x0"), var_names, x_eff, require_full_schema=bool(selected_set)
+                )
+                if hasattr(model, "predict"):
+                    y_pred = model.predict(base_df)
+                    if isinstance(y_pred, (list, tuple, np.ndarray)):
+                        arr = np.array(y_pred)
+                        if arr.ndim == 1:
+                            arr = arr.reshape(1, -1)
+                        for k in range(arr.shape[1]):
+                            ctx[f"y{k}"] = float(arr[0, k])
+                    elif isinstance(y_pred, pd.DataFrame):
+                        for k in y_pred.columns:
+                            try:
+                                ctx[str(k)] = float(y_pred.iloc[0][k])
+                            except Exception:
+                                pass
+                    elif isinstance(y_pred, dict):
+                        for k, v in y_pred.items():
+                            try:
+                                ctx[str(k)] = float(
+                                    v[0]
+                                    if isinstance(v, (list, tuple, np.ndarray))
+                                    else v
+                                )
+                            except Exception:
+                                pass
+                return ctx
+            except Exception as e:
+                self.log(f"模型预测失败，忽略模型输出: {e}", level="warning")
+                return ctx
+
+        def build_env(x_vec: List[float]) -> Dict[str, Any]:
+            env: Dict[str, Any] = {
+                "x": x_vec,
+                "np": np,
+                "min": min,
+                "max": max,
+                "where": np.where,
+                "abs": np.abs,
+                "sqrt": np.sqrt,
+                "exp": np.exp,
+                "log": np.log,
+                "pi": np.pi,
+                "e": np.e,
+                "rng": rng,
+            }
+            # 构造有效向量 x_eff：未选列用 x0 值
+            x_eff = list(x_vec)
+            if selected_set:
+                for i, name in enumerate(var_names):
+                    if name not in selected_set:
+                        try:
+                            x_eff[i] = float(x0_row[name])
+                        except Exception:
+                            pass
+            env["x"] = x_eff
+            for i, name in enumerate(var_names):
+                env[f"x{i}"] = x_eff[i]
+                env[name] = x_eff[i]
+            env.update(eval_model_outputs(x_eff))
+            return env
+
+        def safe_eval(expr: str, env: Dict[str, Any]) -> float:
+            try:
+                return float(eval(expr, {"__builtins__": {}}, env))
+            except Exception as e:
+                raise RuntimeError(f"表达式评估失败: {e}")
+
+        def constraint_penalty(x_vec: List[float]) -> float:
+            if not constraints_cfg:
+                return 0.0
+            pen = 0.0
+            env = build_env(x_vec)
+            for c in constraints_cfg:
+                func = c.get("func")
+                lb = c.get("lb", None)
+                ub = c.get("ub", None)
+                if not func:
+                    continue
+                try:
+                    val = safe_eval(func, env)
+                    if lb is not None:
+                        pen += max(0.0, float(lb) - val)
+                    if ub is not None:
+                        pen += max(0.0, val - float(ub))
+                except Exception:
+                    pen += 1e9
+            return pen
+
+        penalty_weight = 1e6
+
+        def objective_with_penalty(x_vec: np.ndarray) -> float:
+            env = build_env(x_vec.tolist())
+            try:
+                val = safe_eval(objective_expr, env)
+            except Exception:
+                return 1e12
+            pen = constraint_penalty(x_vec.tolist())
+            return val + penalty_weight * pen
+
+        # 初始化粒子位置与速度
+        x0_init = self._infer_initial_guess(x0, var_names, lower_bounds, upper_bounds)
+        positions = rng.uniform(lb_arr, ub_arr, size=(swarm_size, dim))
+        positions[0, :] = np.array(x0_init, dtype=float)
+        vmax = 0.5 * span
+        velocities = rng.uniform(-vmax, vmax, size=(swarm_size, dim))
+
+        # 个体最优与全局最优
+        pbest_pos = positions.copy()
+        pbest_val = np.array([objective_with_penalty(p) for p in positions], dtype=float)
+        evals = int(swarm_size)
+        gbest_idx = int(np.argmin(pbest_val))
+        gbest_pos = pbest_pos[gbest_idx].copy()
+        gbest_val = float(pbest_val[gbest_idx])
+
+        no_improve_iters = 0
+
+        for it in range(maxiter):
+            r1 = rng.random(size=(swarm_size, dim))
+            r2 = rng.random(size=(swarm_size, dim))
+            velocities = (
+                w * velocities
+                + c1 * r1 * (pbest_pos - positions)
+                + c2 * r2 * (gbest_pos - positions)
+            )
+            # 限速
+            velocities = np.clip(velocities, -vmax, vmax)
+
+            positions = positions + velocities
+            positions = np.clip(positions, lb_arr, ub_arr)
+
+            # 评估并更新个体/全局最优
+            current_vals = np.array(
+                [objective_with_penalty(p) for p in positions], dtype=float
+            )
+            evals += int(swarm_size)
+
+            improved_mask = current_vals < pbest_val
+            pbest_pos[improved_mask] = positions[improved_mask]
+            pbest_val[improved_mask] = current_vals[improved_mask]
+
+            local_best_idx = int(np.argmin(pbest_val))
+            local_best_val = float(pbest_val[local_best_idx])
+            if local_best_val + 1e-12 < gbest_val:
+                if gbest_val - local_best_val < tol:
+                    no_improve_iters += 1
+                else:
+                    no_improve_iters = 0
+                gbest_val = local_best_val
+                gbest_pos = pbest_pos[local_best_idx].copy()
+            else:
+                no_improve_iters += 1
+
+            # 简单早停：连续若干轮改进小于 tol
+            if no_improve_iters >= 10:
+                break
+
+        best_x = gbest_pos.tolist()
+        best_env = build_env(best_x)
+        try:
+            best_obj = safe_eval(objective_expr, best_env)
+        except Exception:
+            best_obj = float(gbest_val)
+
+        meta = {
+            "success": True,
+            "message": "PSO完成",
+            "iterations": int(it + 1),
+            "function_evals": int(evals),
+        }
+
+        # 输出与评估一致：未选列用 x0 值覆盖
+        best_x_eff = list(best_x)
+        if selected_set:
+            for i, name in enumerate(var_names):
+                if name not in selected_set:
+                    try:
+                        best_x_eff[i] = float(x0_row[name])
+                    except Exception:
+                        pass
+        df_row = {name: best_x_eff[i] for i, name in enumerate(var_names)}
+        df = pd.DataFrame([df_row])
+        output_data = {
+            "result": df,
+            "columns": [str(c) for c in df.columns],
+            "shape": list(df.shape),
+            "dtypes": {str(col): str(dtype) for col, dtype in df.dtypes.items()},
+            "execution_log": f"PSO完成: success={meta['success']}, nit={meta['iterations']}, nfev={meta['function_evals']}",
+        }
+        saved = self.save_outputs(output_data)
+        return True, "PSO优化完成", saved
