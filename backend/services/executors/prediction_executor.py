@@ -298,7 +298,6 @@ class PredictionExecutor(BaseNodeExecutor):
             self.log(
                 f"输入数据范围: [{np.min(X_data.values):.6f}, {np.max(X_data.values):.6f}]"
             )
-            print(model_type, "model_typemodel_typemodel_typemodel_typemodel_type")
             # 根据模型类型处理输入数据
             if model_type == "LSTMNeuralNetwork":
                 # LSTM需要序列数据

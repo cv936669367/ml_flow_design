@@ -1,0 +1,306 @@
+2025-10-31 00:57:04,676 - OptimizationExecutor - INFO - PSO优化所有变量
+2025-10-31 00:57:04,679 - pyswarms.single.global_best - INFO - Optimize for 50 iters with {'c1': 1.49618, 'c2': 1.49618, 'w': 0.7298}
+2025-10-31 00:57:04,718 - pyswarms.single.global_best - INFO - Optimization finished | best cost: 5.167128902731943e-09, best pos: [ 7.01842394e-05 -1.55338807e-05]
+2025-10-31 00:57:04,722 - backend.services.executors.data_manager - INFO - 开始保存数据到MinIO: data_name=test_pso_result, data_type=<class 'pandas.core.frame.DataFrame'>, execution_id=exec_20251031_005704
+2025-10-31 00:57:04,722 - backend.services.executors.data_manager - INFO - 保存DataFrame: shape=(1, 2), columns=['x0', 'x1']
+2025-10-31 00:57:04,722 - backend.services.executors.data_manager - INFO - 准备保存DataFrame到MinIO: bucket=ai-execution-data, object_name=exec_20251031_005704/test_pso_result_20251031_005704_722752.parquet
+2025-10-31 00:57:04,722 - backend.services.executors.data_manager - INFO - 开始转换DataFrame为parquet格式
+2025-10-31 00:57:04,796 - backend.services.executors.data_manager - INFO - DataFrame转换为parquet成功，大小: 1648 bytes
+2025-10-31 00:57:04,797 - backend.services.executors.data_manager - INFO - 开始上传到MinIO: bucket=ai-execution-data, object_name=exec_20251031_005704/test_pso_result_20251031_005704_722752.parquet
+2025-10-31 00:57:04,797 - services.minio_storage_service - INFO - 开始上传文件到MinIO: bucket=ai-execution-data, object_name=exec_20251031_005704/test_pso_result_20251031_005704_722752.parquet, content_type=application/octet-stream
+2025-10-31 00:57:04,797 - services.minio_storage_service - INFO - 检查bucket是否存在: ai-execution-data
+2025-10-31 00:57:04,808 - services.minio_storage_service - INFO - bucket已存在: ai-execution-data
+2025-10-31 00:57:04,809 - services.minio_storage_service - INFO - 文件数据类型: bytes, 大小: 1648 bytes
+2025-10-31 00:57:04,809 - services.minio_storage_service - INFO - 开始执行put_object操作
+2025-10-31 00:57:04,827 - services.minio_storage_service - INFO - 文件上传成功: ai-execution-data/exec_20251031_005704/test_pso_result_20251031_005704_722752.parquet, etag: 32cfd168eb73021732acc75b32a40719
+2025-10-31 00:57:04,832 - services.minio_storage_service - INFO - 验证成功: 文件确实存在于MinIO中
+2025-10-31 00:57:04,832 - backend.services.executors.data_manager - INFO - DataFrame上传到MinIO成功
+2025-10-31 00:57:04,832 - backend.services.executors.data_manager - INFO - DataFrame保存完成，返回引用: {'bucket': 'ai-execution-data', 'object_name': 'exec_20251031_005704/test_pso_result_20251031_005704_722752.parquet', 'file_name': 'test_pso_result_20251031_005704_722752.parquet', 'data_type': 'dataframe', 'shape': [1, 2], 'columns': ['x0', 'x1'], 'dtypes': {'x0': 'float64', 'x1': 'float64'}, 'size_bytes': 1648, 'created_at': '2025-10-31T00:57:04.832787'}
+2025-10-31 00:57:04,832 - backend.services.executors.data_manager - INFO - DataFrame保存成功: exec_20251031_005704/test_pso_result_20251031_005704_722752.parquet
+2025-10-31 00:57:04,832 - OptimizationExecutor - INFO - 数据已保存到MinIO: result -> exec_20251031_005704/test_pso_result_20251031_005704_722752.parquet
+2025-10-31 00:57:04,833 - OptimizationExecutor - INFO - 输出数据保存完成，保存后的数据键: ['result', 'columns', 'shape', 'dtypes', 'execution_log']
+2025-10-31 00:57:04,833 - services.minio_storage_service - INFO - MinIO存储服务初始化成功
+2025-10-31 00:57:04,839 - OptimizationExecutor - INFO - 开始执行优化节点: PSO初始位置测试 (pso)
+2025-10-31 00:57:04,840 - OptimizationExecutor - INFO - prepare_inputs开始处理，输入数据: <class 'dict'>, 键: ['init_pos']
+2025-10-31 00:57:04,840 - OptimizationExecutor - INFO - 处理键'init_pos', 值类型: <class 'pandas.core.frame.DataFrame'>
+2025-10-31 00:57:04,840 - OptimizationExecutor - INFO - 直接使用数据: init_pos, 类型: <class 'pandas.core.frame.DataFrame'>
+2025-10-31 00:57:04,840 - OptimizationExecutor - INFO - prepare_inputs完成，输出数据键: ['init_pos']
+2025-10-31 00:57:04,840 - OptimizationExecutor - INFO - PSO优化所有变量
+2025-10-31 00:57:04,840 - OptimizationExecutor - INFO - 使用DataFrame格式的初始位置，形状: (5, 2)
+2025-10-31 00:57:04,843 - pyswarms.single.global_best - INFO - Optimize for 30 iters with {'c1': 1.49618, 'c2': 1.49618, 'w': 0.7298}
+2025-10-31 00:57:04,845 - services.minio_storage_service - INFO - MinIO存储服务初始化成功
+2025-10-31 00:57:04,850 - OptimizationExecutor - INFO - 开始执行优化节点: PSO约束测试 (pso)
+2025-10-31 00:57:04,850 - OptimizationExecutor - INFO - prepare_inputs开始处理，输入数据: <class 'dict'>, 键: []
+2025-10-31 00:57:04,850 - OptimizationExecutor - INFO - prepare_inputs完成，输出数据键: []
+2025-10-31 00:57:04,850 - OptimizationExecutor - INFO - PSO优化所有变量
+2025-10-31 00:57:04,852 - pyswarms.single.global_best - INFO - Optimize for 30 iters with {'c1': 1.49618, 'c2': 1.49618, 'w': 0.7298}
+2025-10-31 00:57:04,862 - pyswarms.single.global_best - INFO - Optimization finished | best cost: 4.583463205533158e-05, best pos: [-0.00334793  0.00588439]
+2025-10-31 00:57:04,863 - backend.services.executors.data_manager - INFO - 开始保存数据到MinIO: data_name=test_pso_constraints_result, data_type=<class 'pandas.core.frame.DataFrame'>, execution_id=exec_20251031_005704
+2025-10-31 00:57:04,864 - backend.services.executors.data_manager - INFO - 保存DataFrame: shape=(1, 2), columns=['x0', 'x1']
+2025-10-31 00:57:04,864 - backend.services.executors.data_manager - INFO - 准备保存DataFrame到MinIO: bucket=ai-execution-data, object_name=exec_20251031_005704/test_pso_constraints_result_20251031_005704_864246.parquet
+2025-10-31 00:57:04,864 - backend.services.executors.data_manager - INFO - 开始转换DataFrame为parquet格式
+2025-10-31 00:57:04,865 - backend.services.executors.data_manager - INFO - DataFrame转换为parquet成功，大小: 1648 bytes
+2025-10-31 00:57:04,865 - backend.services.executors.data_manager - INFO - 开始上传到MinIO: bucket=ai-execution-data, object_name=exec_20251031_005704/test_pso_constraints_result_20251031_005704_864246.parquet
+2025-10-31 00:57:04,865 - services.minio_storage_service - INFO - 开始上传文件到MinIO: bucket=ai-execution-data, object_name=exec_20251031_005704/test_pso_constraints_result_20251031_005704_864246.parquet, content_type=application/octet-stream
+2025-10-31 00:57:04,865 - services.minio_storage_service - INFO - 检查bucket是否存在: ai-execution-data
+2025-10-31 00:57:04,872 - services.minio_storage_service - INFO - bucket已存在: ai-execution-data
+2025-10-31 00:57:04,872 - services.minio_storage_service - INFO - 文件数据类型: bytes, 大小: 1648 bytes
+2025-10-31 00:57:04,873 - services.minio_storage_service - INFO - 开始执行put_object操作
+2025-10-31 00:57:04,887 - services.minio_storage_service - INFO - 文件上传成功: ai-execution-data/exec_20251031_005704/test_pso_constraints_result_20251031_005704_864246.parquet, etag: 0671cc410911c469d3b7e7407f0cec07
+2025-10-31 00:57:04,898 - services.minio_storage_service - INFO - 验证成功: 文件确实存在于MinIO中
+2025-10-31 00:57:04,899 - backend.services.executors.data_manager - INFO - DataFrame上传到MinIO成功
+2025-10-31 00:57:04,899 - backend.services.executors.data_manager - INFO - DataFrame保存完成，返回引用: {'bucket': 'ai-execution-data', 'object_name': 'exec_20251031_005704/test_pso_constraints_result_20251031_005704_864246.parquet', 'file_name': 'test_pso_constraints_result_20251031_005704_864246.parquet', 'data_type': 'dataframe', 'shape': [1, 2], 'columns': ['x0', 'x1'], 'dtypes': {'x0': 'float64', 'x1': 'float64'}, 'size_bytes': 1648, 'created_at': '2025-10-31T00:57:04.899968'}
+2025-10-31 00:57:04,900 - backend.services.executors.data_manager - INFO - DataFrame保存成功: exec_20251031_005704/test_pso_constraints_result_20251031_005704_864246.parquet
+2025-10-31 00:57:04,900 - OptimizationExecutor - INFO - 数据已保存到MinIO: result -> exec_20251031_005704/test_pso_constraints_result_20251031_005704_864246.parquet
+2025-10-31 00:57:04,902 - OptimizationExecutor - INFO - 输出数据保存完成，保存后的数据键: ['result', 'columns', 'shape', 'dtypes', 'execution_log']
+2025-10-31 00:57:33,587 - OptimizationExecutor - INFO - PSO优化所有变量
+2025-10-31 00:57:33,588 - OptimizationExecutor - INFO - 使用DataFrame格式的初始位置，形状: (5, 2)
+2025-10-31 00:57:33,590 - pyswarms.single.global_best - INFO - Optimize for 30 iters with {'c1': 1.49618, 'c2': 1.49618, 'w': 0.7298}
+2025-10-31 00:58:20,210 - OptimizationExecutor - INFO - PSO优化所有变量
+2025-10-31 00:58:20,211 - OptimizationExecutor - INFO - 使用DataFrame格式的初始位置，形状: (5, 2)
+2025-10-31 00:58:20,211 - OptimizationExecutor - INFO - 调整群体大小从 10 到 5 以匹配初始位置
+2025-10-31 00:58:20,212 - pyswarms.single.global_best - INFO - Optimize for 30 iters with {'c1': 1.49618, 'c2': 1.49618, 'w': 0.7298}
+2025-10-31 00:58:20,240 - pyswarms.single.global_best - INFO - Optimization finished | best cost: 0.000415232092085278, best pos: [0.00232181 0.02024454]
+2025-10-31 00:58:20,241 - backend.services.executors.data_manager - INFO - 开始保存数据到MinIO: data_name=debug_pso_init_result, data_type=<class 'pandas.core.frame.DataFrame'>, execution_id=exec_20251031_005820
+2025-10-31 00:58:20,241 - backend.services.executors.data_manager - INFO - 保存DataFrame: shape=(1, 2), columns=['x0', 'x1']
+2025-10-31 00:58:20,241 - backend.services.executors.data_manager - INFO - 准备保存DataFrame到MinIO: bucket=ai-execution-data, object_name=exec_20251031_005820/debug_pso_init_result_20251031_005820_241889.parquet
+2025-10-31 00:58:20,242 - backend.services.executors.data_manager - INFO - 开始转换DataFrame为parquet格式
+2025-10-31 00:58:20,294 - backend.services.executors.data_manager - INFO - DataFrame转换为parquet成功，大小: 1648 bytes
+2025-10-31 00:58:20,295 - backend.services.executors.data_manager - INFO - 开始上传到MinIO: bucket=ai-execution-data, object_name=exec_20251031_005820/debug_pso_init_result_20251031_005820_241889.parquet
+2025-10-31 00:58:20,295 - services.minio_storage_service - INFO - 开始上传文件到MinIO: bucket=ai-execution-data, object_name=exec_20251031_005820/debug_pso_init_result_20251031_005820_241889.parquet, content_type=application/octet-stream
+2025-10-31 00:58:20,295 - services.minio_storage_service - INFO - 检查bucket是否存在: ai-execution-data
+2025-10-31 00:58:20,299 - services.minio_storage_service - INFO - bucket已存在: ai-execution-data
+2025-10-31 00:58:20,299 - services.minio_storage_service - INFO - 文件数据类型: bytes, 大小: 1648 bytes
+2025-10-31 00:58:20,299 - services.minio_storage_service - INFO - 开始执行put_object操作
+2025-10-31 00:58:20,325 - services.minio_storage_service - INFO - 文件上传成功: ai-execution-data/exec_20251031_005820/debug_pso_init_result_20251031_005820_241889.parquet, etag: 25e5d4faf63d6af91da36a099ac57566
+2025-10-31 00:58:20,331 - services.minio_storage_service - INFO - 验证成功: 文件确实存在于MinIO中
+2025-10-31 00:58:20,331 - backend.services.executors.data_manager - INFO - DataFrame上传到MinIO成功
+2025-10-31 00:58:20,331 - backend.services.executors.data_manager - INFO - DataFrame保存完成，返回引用: {'bucket': 'ai-execution-data', 'object_name': 'exec_20251031_005820/debug_pso_init_result_20251031_005820_241889.parquet', 'file_name': 'debug_pso_init_result_20251031_005820_241889.parquet', 'data_type': 'dataframe', 'shape': [1, 2], 'columns': ['x0', 'x1'], 'dtypes': {'x0': 'float64', 'x1': 'float64'}, 'size_bytes': 1648, 'created_at': '2025-10-31T00:58:20.331379'}
+2025-10-31 00:58:20,331 - backend.services.executors.data_manager - INFO - DataFrame保存成功: exec_20251031_005820/debug_pso_init_result_20251031_005820_241889.parquet
+2025-10-31 00:58:20,331 - OptimizationExecutor - INFO - 数据已保存到MinIO: result -> exec_20251031_005820/debug_pso_init_result_20251031_005820_241889.parquet
+2025-10-31 00:58:20,331 - OptimizationExecutor - INFO - 输出数据保存完成，保存后的数据键: ['result', 'columns', 'shape', 'dtypes', 'execution_log']
+2025-10-31 00:58:31,881 - OptimizationExecutor - INFO - PSO优化所有变量
+2025-10-31 00:58:31,884 - pyswarms.single.global_best - INFO - Optimize for 50 iters with {'c1': 1.49618, 'c2': 1.49618, 'w': 0.7298}
+2025-10-31 00:58:31,924 - pyswarms.single.global_best - INFO - Optimization finished | best cost: 1.9034938699836883e-06, best pos: [0.00127605 0.00052459]
+2025-10-31 00:58:31,927 - backend.services.executors.data_manager - INFO - 开始保存数据到MinIO: data_name=test_pso_result, data_type=<class 'pandas.core.frame.DataFrame'>, execution_id=exec_20251031_005831
+2025-10-31 00:58:31,927 - backend.services.executors.data_manager - INFO - 保存DataFrame: shape=(1, 2), columns=['x0', 'x1']
+2025-10-31 00:58:31,927 - backend.services.executors.data_manager - INFO - 准备保存DataFrame到MinIO: bucket=ai-execution-data, object_name=exec_20251031_005831/test_pso_result_20251031_005831_927578.parquet
+2025-10-31 00:58:31,927 - backend.services.executors.data_manager - INFO - 开始转换DataFrame为parquet格式
+2025-10-31 00:58:31,984 - backend.services.executors.data_manager - INFO - DataFrame转换为parquet成功，大小: 1648 bytes
+2025-10-31 00:58:31,984 - backend.services.executors.data_manager - INFO - 开始上传到MinIO: bucket=ai-execution-data, object_name=exec_20251031_005831/test_pso_result_20251031_005831_927578.parquet
+2025-10-31 00:58:31,985 - services.minio_storage_service - INFO - 开始上传文件到MinIO: bucket=ai-execution-data, object_name=exec_20251031_005831/test_pso_result_20251031_005831_927578.parquet, content_type=application/octet-stream
+2025-10-31 00:58:31,985 - services.minio_storage_service - INFO - 检查bucket是否存在: ai-execution-data
+2025-10-31 00:58:31,992 - services.minio_storage_service - INFO - bucket已存在: ai-execution-data
+2025-10-31 00:58:31,992 - services.minio_storage_service - INFO - 文件数据类型: bytes, 大小: 1648 bytes
+2025-10-31 00:58:31,992 - services.minio_storage_service - INFO - 开始执行put_object操作
+2025-10-31 00:58:32,013 - services.minio_storage_service - INFO - 文件上传成功: ai-execution-data/exec_20251031_005831/test_pso_result_20251031_005831_927578.parquet, etag: 8b78375152c9f36a149e7a0b3f6fc885
+2025-10-31 00:58:32,030 - services.minio_storage_service - INFO - 验证成功: 文件确实存在于MinIO中
+2025-10-31 00:58:32,030 - backend.services.executors.data_manager - INFO - DataFrame上传到MinIO成功
+2025-10-31 00:58:32,030 - backend.services.executors.data_manager - INFO - DataFrame保存完成，返回引用: {'bucket': 'ai-execution-data', 'object_name': 'exec_20251031_005831/test_pso_result_20251031_005831_927578.parquet', 'file_name': 'test_pso_result_20251031_005831_927578.parquet', 'data_type': 'dataframe', 'shape': [1, 2], 'columns': ['x0', 'x1'], 'dtypes': {'x0': 'float64', 'x1': 'float64'}, 'size_bytes': 1648, 'created_at': '2025-10-31T00:58:32.030697'}
+2025-10-31 00:58:32,030 - backend.services.executors.data_manager - INFO - DataFrame保存成功: exec_20251031_005831/test_pso_result_20251031_005831_927578.parquet
+2025-10-31 00:58:32,031 - OptimizationExecutor - INFO - 数据已保存到MinIO: result -> exec_20251031_005831/test_pso_result_20251031_005831_927578.parquet
+2025-10-31 00:58:32,031 - OptimizationExecutor - INFO - 输出数据保存完成，保存后的数据键: ['result', 'columns', 'shape', 'dtypes', 'execution_log']
+2025-10-31 00:58:32,032 - services.minio_storage_service - INFO - MinIO存储服务初始化成功
+2025-10-31 00:58:32,038 - OptimizationExecutor - INFO - 开始执行优化节点: PSO初始位置测试 (pso)
+2025-10-31 00:58:32,038 - OptimizationExecutor - INFO - prepare_inputs开始处理，输入数据: <class 'dict'>, 键: ['init_pos']
+2025-10-31 00:58:32,039 - OptimizationExecutor - INFO - 处理键'init_pos', 值类型: <class 'pandas.core.frame.DataFrame'>
+2025-10-31 00:58:32,039 - OptimizationExecutor - INFO - 直接使用数据: init_pos, 类型: <class 'pandas.core.frame.DataFrame'>
+2025-10-31 00:58:32,039 - OptimizationExecutor - INFO - prepare_inputs完成，输出数据键: ['init_pos']
+2025-10-31 00:58:32,039 - OptimizationExecutor - INFO - PSO优化所有变量
+2025-10-31 00:58:32,039 - OptimizationExecutor - INFO - 使用DataFrame格式的初始位置，形状: (5, 2)
+2025-10-31 00:58:32,039 - OptimizationExecutor - INFO - 调整群体大小从 10 到 5 以匹配初始位置
+2025-10-31 00:58:32,042 - pyswarms.single.global_best - INFO - Optimize for 30 iters with {'c1': 1.49618, 'c2': 1.49618, 'w': 0.7298}
+2025-10-31 00:58:32,049 - pyswarms.single.global_best - INFO - Optimization finished | best cost: 0.000536321229655407, best pos: [ 0.02315468 -0.00042662]
+2025-10-31 00:58:32,049 - backend.services.executors.data_manager - INFO - 开始保存数据到MinIO: data_name=test_pso_init_result, data_type=<class 'pandas.core.frame.DataFrame'>, execution_id=exec_20251031_005832
+2025-10-31 00:58:32,049 - backend.services.executors.data_manager - INFO - 保存DataFrame: shape=(1, 2), columns=['x0', 'x1']
+2025-10-31 00:58:32,049 - backend.services.executors.data_manager - INFO - 准备保存DataFrame到MinIO: bucket=ai-execution-data, object_name=exec_20251031_005832/test_pso_init_result_20251031_005832_049566.parquet
+2025-10-31 00:58:32,049 - backend.services.executors.data_manager - INFO - 开始转换DataFrame为parquet格式
+2025-10-31 00:58:32,050 - backend.services.executors.data_manager - INFO - DataFrame转换为parquet成功，大小: 1648 bytes
+2025-10-31 00:58:32,050 - backend.services.executors.data_manager - INFO - 开始上传到MinIO: bucket=ai-execution-data, object_name=exec_20251031_005832/test_pso_init_result_20251031_005832_049566.parquet
+2025-10-31 00:58:32,050 - services.minio_storage_service - INFO - 开始上传文件到MinIO: bucket=ai-execution-data, object_name=exec_20251031_005832/test_pso_init_result_20251031_005832_049566.parquet, content_type=application/octet-stream
+2025-10-31 00:58:32,050 - services.minio_storage_service - INFO - 检查bucket是否存在: ai-execution-data
+2025-10-31 00:58:32,052 - services.minio_storage_service - INFO - bucket已存在: ai-execution-data
+2025-10-31 00:58:32,052 - services.minio_storage_service - INFO - 文件数据类型: bytes, 大小: 1648 bytes
+2025-10-31 00:58:32,052 - services.minio_storage_service - INFO - 开始执行put_object操作
+2025-10-31 00:58:32,061 - services.minio_storage_service - INFO - 文件上传成功: ai-execution-data/exec_20251031_005832/test_pso_init_result_20251031_005832_049566.parquet, etag: 08a2242f30e5d6edd1e4fe14c0943a3e
+2025-10-31 00:58:32,110 - services.minio_storage_service - INFO - 验证成功: 文件确实存在于MinIO中
+2025-10-31 00:58:32,111 - backend.services.executors.data_manager - INFO - DataFrame上传到MinIO成功
+2025-10-31 00:58:32,111 - backend.services.executors.data_manager - INFO - DataFrame保存完成，返回引用: {'bucket': 'ai-execution-data', 'object_name': 'exec_20251031_005832/test_pso_init_result_20251031_005832_049566.parquet', 'file_name': 'test_pso_init_result_20251031_005832_049566.parquet', 'data_type': 'dataframe', 'shape': [1, 2], 'columns': ['x0', 'x1'], 'dtypes': {'x0': 'float64', 'x1': 'float64'}, 'size_bytes': 1648, 'created_at': '2025-10-31T00:58:32.111350'}
+2025-10-31 00:58:32,111 - backend.services.executors.data_manager - INFO - DataFrame保存成功: exec_20251031_005832/test_pso_init_result_20251031_005832_049566.parquet
+2025-10-31 00:58:32,111 - OptimizationExecutor - INFO - 数据已保存到MinIO: result -> exec_20251031_005832/test_pso_init_result_20251031_005832_049566.parquet
+2025-10-31 00:58:32,129 - OptimizationExecutor - INFO - 输出数据保存完成，保存后的数据键: ['result', 'columns', 'shape', 'dtypes', 'execution_log']
+2025-10-31 00:58:32,129 - services.minio_storage_service - INFO - MinIO存储服务初始化成功
+2025-10-31 00:58:32,161 - OptimizationExecutor - INFO - 开始执行优化节点: PSO约束测试 (pso)
+2025-10-31 00:58:32,161 - OptimizationExecutor - INFO - prepare_inputs开始处理，输入数据: <class 'dict'>, 键: []
+2025-10-31 00:58:32,161 - OptimizationExecutor - INFO - prepare_inputs完成，输出数据键: []
+2025-10-31 00:58:32,161 - OptimizationExecutor - INFO - PSO优化所有变量
+2025-10-31 00:58:32,164 - pyswarms.single.global_best - INFO - Optimize for 30 iters with {'c1': 1.49618, 'c2': 1.49618, 'w': 0.7298}
+2025-10-31 00:58:32,186 - pyswarms.single.global_best - INFO - Optimization finished | best cost: 0.00030228922178740834, best pos: [0.01715706 0.00281504]
+2025-10-31 00:58:32,187 - backend.services.executors.data_manager - INFO - 开始保存数据到MinIO: data_name=test_pso_constraints_result, data_type=<class 'pandas.core.frame.DataFrame'>, execution_id=exec_20251031_005832
+2025-10-31 00:58:32,187 - backend.services.executors.data_manager - INFO - 保存DataFrame: shape=(1, 2), columns=['x0', 'x1']
+2025-10-31 00:58:32,187 - backend.services.executors.data_manager - INFO - 准备保存DataFrame到MinIO: bucket=ai-execution-data, object_name=exec_20251031_005832/test_pso_constraints_result_20251031_005832_187546.parquet
+2025-10-31 00:58:32,187 - backend.services.executors.data_manager - INFO - 开始转换DataFrame为parquet格式
+2025-10-31 00:58:32,188 - backend.services.executors.data_manager - INFO - DataFrame转换为parquet成功，大小: 1648 bytes
+2025-10-31 00:58:32,188 - backend.services.executors.data_manager - INFO - 开始上传到MinIO: bucket=ai-execution-data, object_name=exec_20251031_005832/test_pso_constraints_result_20251031_005832_187546.parquet
+2025-10-31 00:58:32,188 - services.minio_storage_service - INFO - 开始上传文件到MinIO: bucket=ai-execution-data, object_name=exec_20251031_005832/test_pso_constraints_result_20251031_005832_187546.parquet, content_type=application/octet-stream
+2025-10-31 00:58:32,188 - services.minio_storage_service - INFO - 检查bucket是否存在: ai-execution-data
+2025-10-31 00:58:32,190 - services.minio_storage_service - INFO - bucket已存在: ai-execution-data
+2025-10-31 00:58:32,191 - services.minio_storage_service - INFO - 文件数据类型: bytes, 大小: 1648 bytes
+2025-10-31 00:58:32,191 - services.minio_storage_service - INFO - 开始执行put_object操作
+2025-10-31 00:58:32,199 - services.minio_storage_service - INFO - 文件上传成功: ai-execution-data/exec_20251031_005832/test_pso_constraints_result_20251031_005832_187546.parquet, etag: 5ccf6fa322e6d54fbd07097a4da72de1
+2025-10-31 00:58:32,206 - services.minio_storage_service - INFO - 验证成功: 文件确实存在于MinIO中
+2025-10-31 00:58:32,206 - backend.services.executors.data_manager - INFO - DataFrame上传到MinIO成功
+2025-10-31 00:58:32,206 - backend.services.executors.data_manager - INFO - DataFrame保存完成，返回引用: {'bucket': 'ai-execution-data', 'object_name': 'exec_20251031_005832/test_pso_constraints_result_20251031_005832_187546.parquet', 'file_name': 'test_pso_constraints_result_20251031_005832_187546.parquet', 'data_type': 'dataframe', 'shape': [1, 2], 'columns': ['x0', 'x1'], 'dtypes': {'x0': 'float64', 'x1': 'float64'}, 'size_bytes': 1648, 'created_at': '2025-10-31T00:58:32.206837'}
+2025-10-31 00:58:32,206 - backend.services.executors.data_manager - INFO - DataFrame保存成功: exec_20251031_005832/test_pso_constraints_result_20251031_005832_187546.parquet
+2025-10-31 00:58:32,206 - OptimizationExecutor - INFO - 数据已保存到MinIO: result -> exec_20251031_005832/test_pso_constraints_result_20251031_005832_187546.parquet
+2025-10-31 00:58:32,207 - OptimizationExecutor - INFO - 输出数据保存完成，保存后的数据键: ['result', 'columns', 'shape', 'dtypes', 'execution_log']
+2025-10-31 01:02:38,053 - OptimizationExecutor - INFO - PSO优化所有变量
+2025-10-31 01:02:38,056 - pyswarms.single.global_best - INFO - Optimize for 50 iters with {'c1': 1.49618, 'c2': 1.49618, 'w': 0.7298}
+2025-10-31 01:02:38,095 - pyswarms.single.global_best - INFO - Optimization finished | best cost: 9.35309964241707e-08, best pos: [4.95927670e-05 3.01780639e-04]
+2025-10-31 01:02:38,101 - backend.services.executors.data_manager - INFO - 开始保存数据到MinIO: data_name=test_pso_result, data_type=<class 'pandas.core.frame.DataFrame'>, execution_id=exec_20251031_010237
+2025-10-31 01:02:38,101 - backend.services.executors.data_manager - INFO - 保存DataFrame: shape=(1, 2), columns=['x0', 'x1']
+2025-10-31 01:02:38,101 - backend.services.executors.data_manager - INFO - 准备保存DataFrame到MinIO: bucket=ai-execution-data, object_name=exec_20251031_010237/test_pso_result_20251031_010238_101666.parquet
+2025-10-31 01:02:38,101 - backend.services.executors.data_manager - INFO - 开始转换DataFrame为parquet格式
+2025-10-31 01:02:38,179 - backend.services.executors.data_manager - INFO - DataFrame转换为parquet成功，大小: 1648 bytes
+2025-10-31 01:02:38,179 - backend.services.executors.data_manager - INFO - 开始上传到MinIO: bucket=ai-execution-data, object_name=exec_20251031_010237/test_pso_result_20251031_010238_101666.parquet
+2025-10-31 01:02:38,179 - services.minio_storage_service - INFO - 开始上传文件到MinIO: bucket=ai-execution-data, object_name=exec_20251031_010237/test_pso_result_20251031_010238_101666.parquet, content_type=application/octet-stream
+2025-10-31 01:02:38,179 - services.minio_storage_service - INFO - 检查bucket是否存在: ai-execution-data
+2025-10-31 01:02:38,183 - services.minio_storage_service - INFO - bucket已存在: ai-execution-data
+2025-10-31 01:02:38,183 - services.minio_storage_service - INFO - 文件数据类型: bytes, 大小: 1648 bytes
+2025-10-31 01:02:38,183 - services.minio_storage_service - INFO - 开始执行put_object操作
+2025-10-31 01:02:38,203 - services.minio_storage_service - INFO - 文件上传成功: ai-execution-data/exec_20251031_010237/test_pso_result_20251031_010238_101666.parquet, etag: 935cfb06a4fc25f3f8c570accd351bfc
+2025-10-31 01:02:38,211 - services.minio_storage_service - INFO - 验证成功: 文件确实存在于MinIO中
+2025-10-31 01:02:38,211 - backend.services.executors.data_manager - INFO - DataFrame上传到MinIO成功
+2025-10-31 01:02:38,212 - backend.services.executors.data_manager - INFO - DataFrame保存完成，返回引用: {'bucket': 'ai-execution-data', 'object_name': 'exec_20251031_010237/test_pso_result_20251031_010238_101666.parquet', 'file_name': 'test_pso_result_20251031_010238_101666.parquet', 'data_type': 'dataframe', 'shape': [1, 2], 'columns': ['x0', 'x1'], 'dtypes': {'x0': 'float64', 'x1': 'float64'}, 'size_bytes': 1648, 'created_at': '2025-10-31T01:02:38.212044'}
+2025-10-31 01:02:38,212 - backend.services.executors.data_manager - INFO - DataFrame保存成功: exec_20251031_010237/test_pso_result_20251031_010238_101666.parquet
+2025-10-31 01:02:38,212 - OptimizationExecutor - INFO - 数据已保存到MinIO: result -> exec_20251031_010237/test_pso_result_20251031_010238_101666.parquet
+2025-10-31 01:02:38,212 - OptimizationExecutor - INFO - 输出数据保存完成，保存后的数据键: ['result', 'columns', 'shape', 'dtypes', 'execution_log']
+2025-10-31 01:02:38,213 - services.minio_storage_service - INFO - MinIO存储服务初始化成功
+2025-10-31 01:02:38,218 - OptimizationExecutor - INFO - 开始执行优化节点: PSO初始位置测试 (pso)
+2025-10-31 01:02:38,218 - OptimizationExecutor - INFO - prepare_inputs开始处理，输入数据: <class 'dict'>, 键: ['init_pos']
+2025-10-31 01:02:38,218 - OptimizationExecutor - INFO - 处理键'init_pos', 值类型: <class 'pandas.core.frame.DataFrame'>
+2025-10-31 01:02:38,218 - OptimizationExecutor - INFO - 直接使用数据: init_pos, 类型: <class 'pandas.core.frame.DataFrame'>
+2025-10-31 01:02:38,218 - OptimizationExecutor - INFO - prepare_inputs完成，输出数据键: ['init_pos']
+2025-10-31 01:02:38,218 - OptimizationExecutor - INFO - PSO优化所有变量
+2025-10-31 01:02:38,219 - OptimizationExecutor - INFO - 使用DataFrame格式的初始位置，形状: (5, 2)
+2025-10-31 01:02:38,219 - OptimizationExecutor - INFO - 调整群体大小从 10 到 5 以匹配初始位置
+2025-10-31 01:02:38,222 - pyswarms.single.global_best - INFO - Optimize for 30 iters with {'c1': 1.49618, 'c2': 1.49618, 'w': 0.7298}
+2025-10-31 01:02:38,228 - pyswarms.single.global_best - INFO - Optimization finished | best cost: 1.40229243925476e-05, best pos: [ 0.00294581 -0.00231196]
+2025-10-31 01:02:38,228 - backend.services.executors.data_manager - INFO - 开始保存数据到MinIO: data_name=test_pso_init_result, data_type=<class 'pandas.core.frame.DataFrame'>, execution_id=exec_20251031_010238
+2025-10-31 01:02:38,228 - backend.services.executors.data_manager - INFO - 保存DataFrame: shape=(1, 2), columns=['x0', 'x1']
+2025-10-31 01:02:38,228 - backend.services.executors.data_manager - INFO - 准备保存DataFrame到MinIO: bucket=ai-execution-data, object_name=exec_20251031_010238/test_pso_init_result_20251031_010238_228792.parquet
+2025-10-31 01:02:38,228 - backend.services.executors.data_manager - INFO - 开始转换DataFrame为parquet格式
+2025-10-31 01:02:38,229 - backend.services.executors.data_manager - INFO - DataFrame转换为parquet成功，大小: 1648 bytes
+2025-10-31 01:02:38,229 - backend.services.executors.data_manager - INFO - 开始上传到MinIO: bucket=ai-execution-data, object_name=exec_20251031_010238/test_pso_init_result_20251031_010238_228792.parquet
+2025-10-31 01:02:38,229 - services.minio_storage_service - INFO - 开始上传文件到MinIO: bucket=ai-execution-data, object_name=exec_20251031_010238/test_pso_init_result_20251031_010238_228792.parquet, content_type=application/octet-stream
+2025-10-31 01:02:38,229 - services.minio_storage_service - INFO - 检查bucket是否存在: ai-execution-data
+2025-10-31 01:02:38,231 - services.minio_storage_service - INFO - bucket已存在: ai-execution-data
+2025-10-31 01:02:38,232 - services.minio_storage_service - INFO - 文件数据类型: bytes, 大小: 1648 bytes
+2025-10-31 01:02:38,232 - services.minio_storage_service - INFO - 开始执行put_object操作
+2025-10-31 01:02:38,237 - services.minio_storage_service - INFO - 文件上传成功: ai-execution-data/exec_20251031_010238/test_pso_init_result_20251031_010238_228792.parquet, etag: 8564ebda414acdac3a3fa74152a33c2d
+2025-10-31 01:02:38,240 - services.minio_storage_service - INFO - 验证成功: 文件确实存在于MinIO中
+2025-10-31 01:02:38,240 - backend.services.executors.data_manager - INFO - DataFrame上传到MinIO成功
+2025-10-31 01:02:38,240 - backend.services.executors.data_manager - INFO - DataFrame保存完成，返回引用: {'bucket': 'ai-execution-data', 'object_name': 'exec_20251031_010238/test_pso_init_result_20251031_010238_228792.parquet', 'file_name': 'test_pso_init_result_20251031_010238_228792.parquet', 'data_type': 'dataframe', 'shape': [1, 2], 'columns': ['x0', 'x1'], 'dtypes': {'x0': 'float64', 'x1': 'float64'}, 'size_bytes': 1648, 'created_at': '2025-10-31T01:02:38.240328'}
+2025-10-31 01:02:38,240 - backend.services.executors.data_manager - INFO - DataFrame保存成功: exec_20251031_010238/test_pso_init_result_20251031_010238_228792.parquet
+2025-10-31 01:02:38,240 - OptimizationExecutor - INFO - 数据已保存到MinIO: result -> exec_20251031_010238/test_pso_init_result_20251031_010238_228792.parquet
+2025-10-31 01:02:38,240 - OptimizationExecutor - INFO - 输出数据保存完成，保存后的数据键: ['result', 'columns', 'shape', 'dtypes', 'execution_log']
+2025-10-31 01:02:38,240 - services.minio_storage_service - INFO - MinIO存储服务初始化成功
+2025-10-31 01:02:38,244 - OptimizationExecutor - INFO - 开始执行优化节点: PSO约束测试 (pso)
+2025-10-31 01:02:38,244 - OptimizationExecutor - INFO - prepare_inputs开始处理，输入数据: <class 'dict'>, 键: []
+2025-10-31 01:02:38,244 - OptimizationExecutor - INFO - prepare_inputs完成，输出数据键: []
+2025-10-31 01:02:38,244 - OptimizationExecutor - INFO - PSO优化所有变量
+2025-10-31 01:02:38,246 - pyswarms.single.global_best - INFO - Optimize for 30 iters with {'c1': 1.49618, 'c2': 1.49618, 'w': 0.7298}
+2025-10-31 01:02:38,256 - pyswarms.single.global_best - INFO - Optimization finished | best cost: 0.0013858724772318736, best pos: [0.00273261 0.03712688]
+2025-10-31 01:02:38,257 - backend.services.executors.data_manager - INFO - 开始保存数据到MinIO: data_name=test_pso_constraints_result, data_type=<class 'pandas.core.frame.DataFrame'>, execution_id=exec_20251031_010238
+2025-10-31 01:02:38,257 - backend.services.executors.data_manager - INFO - 保存DataFrame: shape=(1, 2), columns=['x0', 'x1']
+2025-10-31 01:02:38,257 - backend.services.executors.data_manager - INFO - 准备保存DataFrame到MinIO: bucket=ai-execution-data, object_name=exec_20251031_010238/test_pso_constraints_result_20251031_010238_257378.parquet
+2025-10-31 01:02:38,257 - backend.services.executors.data_manager - INFO - 开始转换DataFrame为parquet格式
+2025-10-31 01:02:38,258 - backend.services.executors.data_manager - INFO - DataFrame转换为parquet成功，大小: 1648 bytes
+2025-10-31 01:02:38,258 - backend.services.executors.data_manager - INFO - 开始上传到MinIO: bucket=ai-execution-data, object_name=exec_20251031_010238/test_pso_constraints_result_20251031_010238_257378.parquet
+2025-10-31 01:02:38,258 - services.minio_storage_service - INFO - 开始上传文件到MinIO: bucket=ai-execution-data, object_name=exec_20251031_010238/test_pso_constraints_result_20251031_010238_257378.parquet, content_type=application/octet-stream
+2025-10-31 01:02:38,258 - services.minio_storage_service - INFO - 检查bucket是否存在: ai-execution-data
+2025-10-31 01:02:38,260 - services.minio_storage_service - INFO - bucket已存在: ai-execution-data
+2025-10-31 01:02:38,260 - services.minio_storage_service - INFO - 文件数据类型: bytes, 大小: 1648 bytes
+2025-10-31 01:02:38,260 - services.minio_storage_service - INFO - 开始执行put_object操作
+2025-10-31 01:02:38,267 - services.minio_storage_service - INFO - 文件上传成功: ai-execution-data/exec_20251031_010238/test_pso_constraints_result_20251031_010238_257378.parquet, etag: a9cdf7d6792d204bf038e41954a06484
+2025-10-31 01:02:38,270 - services.minio_storage_service - INFO - 验证成功: 文件确实存在于MinIO中
+2025-10-31 01:02:38,270 - backend.services.executors.data_manager - INFO - DataFrame上传到MinIO成功
+2025-10-31 01:02:38,270 - backend.services.executors.data_manager - INFO - DataFrame保存完成，返回引用: {'bucket': 'ai-execution-data', 'object_name': 'exec_20251031_010238/test_pso_constraints_result_20251031_010238_257378.parquet', 'file_name': 'test_pso_constraints_result_20251031_010238_257378.parquet', 'data_type': 'dataframe', 'shape': [1, 2], 'columns': ['x0', 'x1'], 'dtypes': {'x0': 'float64', 'x1': 'float64'}, 'size_bytes': 1648, 'created_at': '2025-10-31T01:02:38.270406'}
+2025-10-31 01:02:38,270 - backend.services.executors.data_manager - INFO - DataFrame保存成功: exec_20251031_010238/test_pso_constraints_result_20251031_010238_257378.parquet
+2025-10-31 01:02:38,270 - OptimizationExecutor - INFO - 数据已保存到MinIO: result -> exec_20251031_010238/test_pso_constraints_result_20251031_010238_257378.parquet
+2025-10-31 01:02:38,270 - OptimizationExecutor - INFO - 输出数据保存完成，保存后的数据键: ['result', 'columns', 'shape', 'dtypes', 'execution_log']
+2025-10-31 01:05:01,102 - OptimizationExecutor - INFO - PSO优化所有变量
+2025-10-31 01:05:01,105 - pyswarms.single.global_best - INFO - Optimize for 50 iters with {'c1': 1.49618, 'c2': 1.49618, 'w': 0.7298}
+2025-10-31 01:05:01,139 - pyswarms.single.global_best - INFO - Optimization finished | best cost: 2.7105059832788643e-07, best pos: [-0.00031529  0.0004143 ]
+2025-10-31 01:05:01,141 - backend.services.executors.data_manager - INFO - 开始保存数据到MinIO: data_name=test_pso_result, data_type=<class 'pandas.core.frame.DataFrame'>, execution_id=exec_20251031_010501
+2025-10-31 01:05:01,141 - backend.services.executors.data_manager - INFO - 保存DataFrame: shape=(1, 2), columns=['x0', 'x1']
+2025-10-31 01:05:01,141 - backend.services.executors.data_manager - INFO - 准备保存DataFrame到MinIO: bucket=ai-execution-data, object_name=exec_20251031_010501/test_pso_result_20251031_010501_141273.parquet
+2025-10-31 01:05:01,141 - backend.services.executors.data_manager - INFO - 开始转换DataFrame为parquet格式
+2025-10-31 01:05:01,199 - backend.services.executors.data_manager - INFO - DataFrame转换为parquet成功，大小: 1648 bytes
+2025-10-31 01:05:01,199 - backend.services.executors.data_manager - INFO - 开始上传到MinIO: bucket=ai-execution-data, object_name=exec_20251031_010501/test_pso_result_20251031_010501_141273.parquet
+2025-10-31 01:05:01,199 - services.minio_storage_service - INFO - 开始上传文件到MinIO: bucket=ai-execution-data, object_name=exec_20251031_010501/test_pso_result_20251031_010501_141273.parquet, content_type=application/octet-stream
+2025-10-31 01:05:01,199 - services.minio_storage_service - INFO - 检查bucket是否存在: ai-execution-data
+2025-10-31 01:05:01,204 - services.minio_storage_service - INFO - bucket已存在: ai-execution-data
+2025-10-31 01:05:01,204 - services.minio_storage_service - INFO - 文件数据类型: bytes, 大小: 1648 bytes
+2025-10-31 01:05:01,204 - services.minio_storage_service - INFO - 开始执行put_object操作
+2025-10-31 01:05:01,225 - services.minio_storage_service - INFO - 文件上传成功: ai-execution-data/exec_20251031_010501/test_pso_result_20251031_010501_141273.parquet, etag: d316bdc5c57914b65b7c3f53558471d4
+2025-10-31 01:05:01,228 - services.minio_storage_service - INFO - 验证成功: 文件确实存在于MinIO中
+2025-10-31 01:05:01,228 - backend.services.executors.data_manager - INFO - DataFrame上传到MinIO成功
+2025-10-31 01:05:01,229 - backend.services.executors.data_manager - INFO - DataFrame保存完成，返回引用: {'bucket': 'ai-execution-data', 'object_name': 'exec_20251031_010501/test_pso_result_20251031_010501_141273.parquet', 'file_name': 'test_pso_result_20251031_010501_141273.parquet', 'data_type': 'dataframe', 'shape': [1, 2], 'columns': ['x0', 'x1'], 'dtypes': {'x0': 'float64', 'x1': 'float64'}, 'size_bytes': 1648, 'created_at': '2025-10-31T01:05:01.228997'}
+2025-10-31 01:05:01,229 - backend.services.executors.data_manager - INFO - DataFrame保存成功: exec_20251031_010501/test_pso_result_20251031_010501_141273.parquet
+2025-10-31 01:05:01,229 - OptimizationExecutor - INFO - 数据已保存到MinIO: result -> exec_20251031_010501/test_pso_result_20251031_010501_141273.parquet
+2025-10-31 01:05:01,229 - OptimizationExecutor - INFO - 输出数据保存完成，保存后的数据键: ['result', 'columns', 'shape', 'dtypes', 'execution_log']
+2025-10-31 01:05:01,229 - services.minio_storage_service - INFO - MinIO存储服务初始化成功
+2025-10-31 01:05:01,236 - OptimizationExecutor - INFO - 开始执行优化节点: PSO初始位置测试 (pso)
+2025-10-31 01:05:01,236 - OptimizationExecutor - INFO - prepare_inputs开始处理，输入数据: <class 'dict'>, 键: ['init_pos']
+2025-10-31 01:05:01,236 - OptimizationExecutor - INFO - 处理键'init_pos', 值类型: <class 'pandas.core.frame.DataFrame'>
+2025-10-31 01:05:01,236 - OptimizationExecutor - INFO - 直接使用数据: init_pos, 类型: <class 'pandas.core.frame.DataFrame'>
+2025-10-31 01:05:01,236 - OptimizationExecutor - INFO - prepare_inputs完成，输出数据键: ['init_pos']
+2025-10-31 01:05:01,237 - OptimizationExecutor - INFO - PSO优化所有变量
+2025-10-31 01:05:01,237 - OptimizationExecutor - INFO - 使用DataFrame格式的初始位置，形状: (5, 2)
+2025-10-31 01:05:01,237 - OptimizationExecutor - INFO - 调整群体大小从 10 到 5 以匹配初始位置
+2025-10-31 01:05:01,240 - pyswarms.single.global_best - INFO - Optimize for 30 iters with {'c1': 1.49618, 'c2': 1.49618, 'w': 0.7298}
+2025-10-31 01:05:01,246 - pyswarms.single.global_best - INFO - Optimization finished | best cost: 0.0004114883284668455, best pos: [0.01790211 0.00953954]
+2025-10-31 01:05:01,247 - backend.services.executors.data_manager - INFO - 开始保存数据到MinIO: data_name=test_pso_init_result, data_type=<class 'pandas.core.frame.DataFrame'>, execution_id=exec_20251031_010501
+2025-10-31 01:05:01,247 - backend.services.executors.data_manager - INFO - 保存DataFrame: shape=(1, 2), columns=['x0', 'x1']
+2025-10-31 01:05:01,247 - backend.services.executors.data_manager - INFO - 准备保存DataFrame到MinIO: bucket=ai-execution-data, object_name=exec_20251031_010501/test_pso_init_result_20251031_010501_247463.parquet
+2025-10-31 01:05:01,247 - backend.services.executors.data_manager - INFO - 开始转换DataFrame为parquet格式
+2025-10-31 01:05:01,248 - backend.services.executors.data_manager - INFO - DataFrame转换为parquet成功，大小: 1648 bytes
+2025-10-31 01:05:01,248 - backend.services.executors.data_manager - INFO - 开始上传到MinIO: bucket=ai-execution-data, object_name=exec_20251031_010501/test_pso_init_result_20251031_010501_247463.parquet
+2025-10-31 01:05:01,248 - services.minio_storage_service - INFO - 开始上传文件到MinIO: bucket=ai-execution-data, object_name=exec_20251031_010501/test_pso_init_result_20251031_010501_247463.parquet, content_type=application/octet-stream
+2025-10-31 01:05:01,248 - services.minio_storage_service - INFO - 检查bucket是否存在: ai-execution-data
+2025-10-31 01:05:01,251 - services.minio_storage_service - INFO - bucket已存在: ai-execution-data
+2025-10-31 01:05:01,251 - services.minio_storage_service - INFO - 文件数据类型: bytes, 大小: 1648 bytes
+2025-10-31 01:05:01,251 - services.minio_storage_service - INFO - 开始执行put_object操作
+2025-10-31 01:05:01,256 - services.minio_storage_service - INFO - 文件上传成功: ai-execution-data/exec_20251031_010501/test_pso_init_result_20251031_010501_247463.parquet, etag: 190a8a153956e262a6c6c543f914de3d
+2025-10-31 01:05:01,258 - services.minio_storage_service - INFO - 验证成功: 文件确实存在于MinIO中
+2025-10-31 01:05:01,259 - backend.services.executors.data_manager - INFO - DataFrame上传到MinIO成功
+2025-10-31 01:05:01,259 - backend.services.executors.data_manager - INFO - DataFrame保存完成，返回引用: {'bucket': 'ai-execution-data', 'object_name': 'exec_20251031_010501/test_pso_init_result_20251031_010501_247463.parquet', 'file_name': 'test_pso_init_result_20251031_010501_247463.parquet', 'data_type': 'dataframe', 'shape': [1, 2], 'columns': ['x0', 'x1'], 'dtypes': {'x0': 'float64', 'x1': 'float64'}, 'size_bytes': 1648, 'created_at': '2025-10-31T01:05:01.259290'}
+2025-10-31 01:05:01,259 - backend.services.executors.data_manager - INFO - DataFrame保存成功: exec_20251031_010501/test_pso_init_result_20251031_010501_247463.parquet
+2025-10-31 01:05:01,259 - OptimizationExecutor - INFO - 数据已保存到MinIO: result -> exec_20251031_010501/test_pso_init_result_20251031_010501_247463.parquet
+2025-10-31 01:05:01,259 - OptimizationExecutor - INFO - 输出数据保存完成，保存后的数据键: ['result', 'columns', 'shape', 'dtypes', 'execution_log']
+2025-10-31 01:05:01,259 - services.minio_storage_service - INFO - MinIO存储服务初始化成功
+2025-10-31 01:05:01,270 - OptimizationExecutor - INFO - 开始执行优化节点: PSO约束测试 (pso)
+2025-10-31 01:05:01,270 - OptimizationExecutor - INFO - prepare_inputs开始处理，输入数据: <class 'dict'>, 键: []
+2025-10-31 01:05:01,270 - OptimizationExecutor - INFO - prepare_inputs完成，输出数据键: []
+2025-10-31 01:05:01,270 - OptimizationExecutor - INFO - PSO优化所有变量
+2025-10-31 01:05:01,272 - pyswarms.single.global_best - INFO - Optimize for 30 iters with {'c1': 1.49618, 'c2': 1.49618, 'w': 0.7298}
+2025-10-31 01:05:01,282 - pyswarms.single.global_best - INFO - Optimization finished | best cost: 6.543404977008565e-06, best pos: [0.00107082 0.00232309]
+2025-10-31 01:05:01,282 - backend.services.executors.data_manager - INFO - 开始保存数据到MinIO: data_name=test_pso_constraints_result, data_type=<class 'pandas.core.frame.DataFrame'>, execution_id=exec_20251031_010501
+2025-10-31 01:05:01,283 - backend.services.executors.data_manager - INFO - 保存DataFrame: shape=(1, 2), columns=['x0', 'x1']
+2025-10-31 01:05:01,283 - backend.services.executors.data_manager - INFO - 准备保存DataFrame到MinIO: bucket=ai-execution-data, object_name=exec_20251031_010501/test_pso_constraints_result_20251031_010501_283003.parquet
+2025-10-31 01:05:01,283 - backend.services.executors.data_manager - INFO - 开始转换DataFrame为parquet格式
+2025-10-31 01:05:01,283 - backend.services.executors.data_manager - INFO - DataFrame转换为parquet成功，大小: 1648 bytes
+2025-10-31 01:05:01,283 - backend.services.executors.data_manager - INFO - 开始上传到MinIO: bucket=ai-execution-data, object_name=exec_20251031_010501/test_pso_constraints_result_20251031_010501_283003.parquet
+2025-10-31 01:05:01,284 - services.minio_storage_service - INFO - 开始上传文件到MinIO: bucket=ai-execution-data, object_name=exec_20251031_010501/test_pso_constraints_result_20251031_010501_283003.parquet, content_type=application/octet-stream
+2025-10-31 01:05:01,284 - services.minio_storage_service - INFO - 检查bucket是否存在: ai-execution-data
+2025-10-31 01:05:01,285 - services.minio_storage_service - INFO - bucket已存在: ai-execution-data
+2025-10-31 01:05:01,285 - services.minio_storage_service - INFO - 文件数据类型: bytes, 大小: 1648 bytes
+2025-10-31 01:05:01,285 - services.minio_storage_service - INFO - 开始执行put_object操作
+2025-10-31 01:05:01,290 - services.minio_storage_service - INFO - 文件上传成功: ai-execution-data/exec_20251031_010501/test_pso_constraints_result_20251031_010501_283003.parquet, etag: ac432df2d76ab2b527baee21a1cfc60f
+2025-10-31 01:05:01,292 - services.minio_storage_service - INFO - 验证成功: 文件确实存在于MinIO中
+2025-10-31 01:05:01,293 - backend.services.executors.data_manager - INFO - DataFrame上传到MinIO成功
+2025-10-31 01:05:01,293 - backend.services.executors.data_manager - INFO - DataFrame保存完成，返回引用: {'bucket': 'ai-execution-data', 'object_name': 'exec_20251031_010501/test_pso_constraints_result_20251031_010501_283003.parquet', 'file_name': 'test_pso_constraints_result_20251031_010501_283003.parquet', 'data_type': 'dataframe', 'shape': [1, 2], 'columns': ['x0', 'x1'], 'dtypes': {'x0': 'float64', 'x1': 'float64'}, 'size_bytes': 1648, 'created_at': '2025-10-31T01:05:01.293506'}
+2025-10-31 01:05:01,293 - backend.services.executors.data_manager - INFO - DataFrame保存成功: exec_20251031_010501/test_pso_constraints_result_20251031_010501_283003.parquet
+2025-10-31 01:05:01,293 - OptimizationExecutor - INFO - 数据已保存到MinIO: result -> exec_20251031_010501/test_pso_constraints_result_20251031_010501_283003.parquet
+2025-10-31 01:05:01,293 - OptimizationExecutor - INFO - 输出数据保存完成，保存后的数据键: ['result', 'columns', 'shape', 'dtypes', 'execution_log']

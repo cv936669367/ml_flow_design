@@ -181,7 +181,6 @@ class DataProcessingExecutor(BaseNodeExecutor):
 
             # 创建副本避免修改原数据
             result_df = df.copy()
-            print(result_df.dtypes, "result_df")
 
             # 根据方法进行数据补全
             if method == "mean":
@@ -883,7 +882,6 @@ class DataProcessingExecutor(BaseNodeExecutor):
 
             # 解析为datetime
             self.log(f"开始时间特征工程，时间列: {feature_column}")
-            print(df[feature_column], "adasdasdasds")
             parsed_dt = pd.to_datetime(
                 df[feature_column], errors="coerce", infer_datetime_format=True
             )
