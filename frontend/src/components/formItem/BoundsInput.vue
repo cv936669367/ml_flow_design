@@ -12,15 +12,25 @@
     <el-dialog v-model="dialogVisible" title="编辑变量边界" width="600px" :before-close="handleClose">
       <!-- 弹窗头部操作按钮 -->
       <div class="dialog-header">
-        <el-button type="success" @click="getX0Variables">
-          获取x0变量
-        </el-button>
-        <el-button type="primary" @click="addBound">
-          新增
-        </el-button>
-        <el-button type="danger" @click="clearAllBounds">
-          删除
-        </el-button>
+        <div class="dialog-header-row">
+          <el-button type="success" @click="getX0Variables">
+            获取x0变量
+          </el-button>
+          <el-button type="primary" @click="addBound">
+            新增
+          </el-button>
+          <el-button type="danger" @click="clearAllBounds">
+            删除
+          </el-button>
+        </div>
+        <div class="dialog-header-row">
+          <el-button type="info" @click="copyConfigToClipboard">
+            复制配置(JSON)
+          </el-button>
+          <el-button type="warning" @click="showImportDialog">
+            导入配置(JSON)
+          </el-button>
+        </div>
       </div>
 
       <!-- 变量列表 -->
@@ -61,6 +71,40 @@
         </span>
       </template>
     </el-dialog>
+
+    <!-- 导入JSON配置弹窗 -->
+    <el-dialog v-model="importDialogVisible" title="导入配置(JSON)" width="500px">
+      <div class="import-dialog-content">
+        <el-input
+          v-model="importJsonText"
+          type="textarea"
+          :rows="10"
+          placeholder="请粘贴JSON配置..."
+          style="margin-bottom: 16px;"
+        />
+        <div class="import-tips">
+          <p><strong>JSON格式示例：</strong></p>
+          <pre class="json-example">[
+  {
+    "column": "temperature",
+    "lower": 0,
+    "upper": 100
+  },
+  {
+    "column": "pressure", 
+    "lower": 1,
+    "upper": 10
+  }
+]</pre>
+        </div>
+      </div>
+      <template #footer>
+        <span class="dialog-footer">
+          <el-button @click="importDialogVisible = false">取消</el-button>
+          <el-button type="primary" @click="importConfigFromJson">导入</el-button>
+        </span>
+      </template>
+    </el-dialog>
   </div>
 </template>
 
@@ -87,6 +131,8 @@ export default {
     const bounds = ref([])
     const editingBounds = ref([])
     const dialogVisible = ref(false)
+    const importDialogVisible = ref(false)
+    const importJsonText = ref('')
     // 状态管理
     const flowStore = useFlowStore();
 
@@ -176,10 +222,79 @@ export default {
       dialogVisible.value = false
     }
 
+    // 复制配置到剪贴板
+    const copyConfigToClipboard = async () => {
+      try {
+        const configJson = JSON.stringify(editingBounds.value, null, 2)
+        await navigator.clipboard.writeText(configJson)
+        ElMessage.success('配置已复制到剪贴板')
+      } catch (error) {
+        console.error('复制失败:', error)
+        ElMessage.error('复制失败，请手动复制')
+        
+        // 降级方案：显示配置内容供用户手动复制
+        ElMessageBox.alert(
+          JSON.stringify(editingBounds.value, null, 2),
+          '配置JSON（请手动复制）',
+          {
+            confirmButtonText: '确定',
+            type: 'info'
+          }
+        )
+      }
+    }
+
+    // 显示导入弹窗
+    const showImportDialog = () => {
+      importJsonText.value = ''
+      importDialogVisible.value = true
+    }
+
+    // 从JSON导入配置
+    const importConfigFromJson = () => {
+      try {
+        if (!importJsonText.value.trim()) {
+          ElMessage.warning('请输入JSON配置')
+          return
+        }
+
+        const parsedConfig = JSON.parse(importJsonText.value)
+        
+        // 验证数据格式
+        if (!Array.isArray(parsedConfig)) {
+          ElMessage.error('JSON格式错误：配置必须是数组格式')
+          return
+        }
+
+        // 验证每个配置项的格式
+        const validConfig = parsedConfig.map((item, index) => {
+          if (typeof item !== 'object' || item === null) {
+            throw new Error(`第${index + 1}项不是有效的对象`)
+          }
+          
+          return {
+            column: item.column || '',
+            lower: item.lower !== undefined && item.lower !== null ? Number(item.lower) : null,
+            upper: item.upper !== undefined && item.upper !== null ? Number(item.upper) : null
+          }
+        })
+
+        editingBounds.value = validConfig
+        importDialogVisible.value = false
+        ElMessage.success(`成功导入${validConfig.length}个配置项`)
+        
+      } catch (error) {
+        console.error('导入失败:', error)
+        ElMessage.error(`导入失败：${error.message}`)
+      }
+    }
+
     return {
       bounds,
       editingBounds,
       dialogVisible,
+      importDialogVisible,
+      importJsonText,
       displayText,
       openEditDialog,
       getX0Variables,
@@ -187,7 +302,10 @@ export default {
       clearAllBounds,
       removeBound,
       saveBounds,
-      handleClose
+      handleClose,
+      copyConfigToClipboard,
+      showImportDialog,
+      importConfigFromJson
     }
   }
 }
@@ -205,7 +323,14 @@ export default {
 .dialog-header {
   margin-bottom: 20px;
   display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.dialog-header-row {
+  display: flex;
   gap: 10px;
+  flex-wrap: wrap;
 }
 
 .bounds-list {
@@ -289,5 +414,38 @@ export default {
 /* InputNumber 在暗黑下的内边距与对比度小调整（可选） */
 .bounds-input :deep(.el-input-number) {
   --el-input-bg-color: var(--el-fill-color);
+}
+
+/* 导入弹窗样式 */
+.import-dialog-content {
+  padding: 0;
+}
+
+.import-tips {
+  margin-top: 16px;
+  padding: 12px;
+  background-color: var(--el-fill-color-lighter);
+  border-radius: 6px;
+  border: 1px solid var(--el-border-color-light);
+}
+
+.import-tips p {
+  margin: 0 0 8px 0;
+  font-size: 14px;
+  color: var(--el-text-color-primary);
+}
+
+.json-example {
+  background-color: var(--el-fill-color-dark);
+  border: 1px solid var(--el-border-color);
+  border-radius: 4px;
+  padding: 12px;
+  margin: 0;
+  font-family: 'Monaco', 'Menlo', 'Ubuntu Mono', monospace;
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--el-text-color-primary);
+  overflow-x: auto;
+  white-space: pre;
 }
 </style>

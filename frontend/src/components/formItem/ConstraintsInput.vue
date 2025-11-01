@@ -7,8 +7,14 @@
     <!-- 编辑弹窗 -->
     <el-dialog v-model="dialogVisible" title="编辑约束条件" width="800px" :before-close="handleClose">
       <div class="dialog-header">
-        <el-button type="success" @click="addConstraint">添加约束</el-button>
-        <el-button type="danger" @click="clearAllConstraints">清空全部</el-button>
+        <div class="dialog-header-row">
+          <el-button type="success" @click="addConstraint">添加约束</el-button>
+          <el-button type="danger" @click="clearAllConstraints">清空全部</el-button>
+        </div>
+        <div class="dialog-header-row">
+          <el-button type="info" @click="copyConfigToClipboard">复制配置(JSON)</el-button>
+          <el-button type="warning" @click="showImportDialog">导入配置(JSON)</el-button>
+        </div>
       </div>
 
       <div class="constraints-list" v-if="editingConstraints.length > 0">
@@ -70,6 +76,39 @@
         </span>
       </template>
     </el-dialog>
+
+    <!-- 导入JSON配置弹窗 -->
+    <el-dialog v-model="importDialogVisible" title="导入约束配置(JSON)" width="600px">
+      <div class="import-dialog-content">
+        <div class="import-tips">
+          <p>请粘贴约束配置的JSON数据：</p>
+        </div>
+        <el-input v-model="importJsonText" type="textarea" :rows="8" placeholder="请粘贴JSON配置数据..."
+          style="margin-bottom: 16px;" />
+        <div class="json-example">
+          <h4>JSON格式示例：</h4>
+          <pre>[
+        {
+        "func": "x0 + x1 - 5",
+        "lb": 0,
+        "ub": null
+        },
+        {
+        "func": "x0**2 + x1**2 - 25",
+        "lb": null,
+        "ub": 0
+        }
+        ]
+      </pre>
+        </div>
+      </div>
+      <template #footer>
+        <span class="dialog-footer">
+          <el-button @click="importDialogVisible = false">取消</el-button>
+          <el-button type="primary" @click="importConfigFromJson">导入</el-button>
+        </span>
+      </template>
+    </el-dialog>
   </div>
 </template>
 
@@ -94,6 +133,8 @@ export default {
     const constraints = ref([])
     const dialogVisible = ref(false)
     const editingConstraints = ref([])
+    const importDialogVisible = ref(false)
+    const importJsonText = ref('')
 
     const displayText = computed(() => {
       if (!constraints.value || constraints.value.length === 0) return ''
@@ -169,12 +210,81 @@ export default {
       ElMessage.success('已添加约束示例')
     }
 
+    // 复制配置到剪贴板
+    const copyConfigToClipboard = async () => {
+      try {
+        const jsonData = JSON.stringify(editingConstraints.value, null, 2)
+        await navigator.clipboard.writeText(jsonData)
+        ElMessage.success('配置已复制到剪贴板')
+      } catch (err) {
+        // 降级处理：创建临时文本区域
+        const textArea = document.createElement('textarea')
+        textArea.value = JSON.stringify(editingConstraints.value, null, 2)
+        document.body.appendChild(textArea)
+        textArea.select()
+        try {
+          document.execCommand('copy')
+          ElMessage.success('配置已复制到剪贴板')
+        } catch (fallbackErr) {
+          ElMessage.error('复制失败，请手动复制')
+        }
+        document.body.removeChild(textArea)
+      }
+    }
+
+    // 显示导入对话框
+    const showImportDialog = () => {
+      importJsonText.value = ''
+      importDialogVisible.value = true
+    }
+
+    // 从JSON导入配置
+    const importConfigFromJson = () => {
+      try {
+        const jsonData = JSON.parse(importJsonText.value.trim())
+
+        if (!Array.isArray(jsonData)) {
+          ElMessage.error('JSON格式错误：数据应该是数组格式')
+          return
+        }
+
+        // 验证数据格式
+        const validConstraints = []
+        for (let i = 0; i < jsonData.length; i++) {
+          const item = jsonData[i]
+          if (typeof item !== 'object' || item === null) {
+            ElMessage.error(`第${i + 1}项数据格式错误：应该是对象`)
+            return
+          }
+
+          if (!Object.prototype.hasOwnProperty.call(item, 'func') || typeof item.func !== 'string') {
+            ElMessage.error(`第${i + 1}项缺少func字段或格式错误`)
+            return
+          }
+
+          validConstraints.push({
+            func: item.func,
+            lb: item.lb !== undefined && item.lb !== null ? Number(item.lb) : undefined,
+            ub: item.ub !== undefined && item.ub !== null ? Number(item.ub) : undefined
+          })
+        }
+
+        editingConstraints.value = validConstraints
+        importDialogVisible.value = false
+        ElMessage.success(`成功导入${validConstraints.length}个约束条件`)
+      } catch (error) {
+        ElMessage.error('JSON格式错误：' + error.message)
+      }
+    }
+
     const showEx = computed(() => props.showExamples)
 
     return {
       constraints,
       dialogVisible,
       editingConstraints,
+      importDialogVisible,
+      importJsonText,
       displayText,
       openEditDialog,
       addConstraint,
@@ -185,6 +295,9 @@ export default {
       handleClose,
       constraintExamples,
       applyExample,
+      copyConfigToClipboard,
+      showImportDialog,
+      importConfigFromJson,
       showEx
     }
   }
@@ -198,8 +311,14 @@ export default {
 
 .dialog-header {
   display: flex;
+  flex-direction: column;
   gap: 10px;
   margin-bottom: 16px;
+}
+
+.dialog-header-row {
+  display: flex;
+  gap: 10px;
 }
 
 .constraints-list {
@@ -340,6 +459,40 @@ export default {
 
 .constraints-input :deep(.el-dialog__title) {
   color: var(--el-text-color-primary);
+}
+
+/* 导入对话框样式 */
+.import-dialog-content {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.import-tips {
+  color: var(--el-text-color-regular);
+  font-size: 14px;
+}
+
+.json-example {
+  background-color: var(--el-fill-color);
+  border: 1px solid var(--el-border-color);
+  border-radius: 4px;
+  padding: 12px;
+}
+
+.json-example h4 {
+  margin: 0 0 8px 0;
+  font-size: 14px;
+  color: var(--el-text-color-primary);
+}
+
+.json-example pre {
+  margin: 0;
+  font-family: 'Courier New', monospace;
+  font-size: 12px;
+  color: var(--el-text-color-regular);
+  white-space: pre-wrap;
+  word-wrap: break-word;
 }
 
 @media (max-width: 768px) {
