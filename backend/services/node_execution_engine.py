@@ -101,6 +101,7 @@ class NodeExecutionEngine:
             "pso": OptimizationExecutor,
             "gwo": OptimizationExecutor,
             "woa": OptimizationExecutor,
+            "hho": OptimizationExecutor,
         }
 
     def execute_node(

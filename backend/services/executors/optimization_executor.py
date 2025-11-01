@@ -60,6 +60,8 @@ class OptimizationExecutor(BaseNodeExecutor):
                 return self._execute_gwo(prepared_input)
             elif self.node_type == "woa":
                 return self._execute_woa(prepared_input)
+            elif self.node_type == "hho":
+                return self._execute_hho(prepared_input)
             else:
                 return False, f"不支持的优化算法类型: {self.node_type}", {}
         except Exception as e:
@@ -879,7 +881,7 @@ class OptimizationExecutor(BaseNodeExecutor):
         seed = int(self.get_config_value("seed", 42))
         epoch = int(self.get_config_value("epoch", 200))
         n_wolves = int(self.get_config_value("n_wolves", 30))
-        patience = int(self.get_config_value("patience", 5))
+        max_early_stop = int(self.get_config_value("max_early_stop", 10))
         epsilon = float(self.get_config_value("epsilon", 1e-5))
         integrality = self.get_config_value("integrality", [])
 
@@ -1027,22 +1029,23 @@ class OptimizationExecutor(BaseNodeExecutor):
         }
 
         # 创建GWO优化器
-        optimizer = GWO.OriginalGWO(
-            epoch=epoch, pop_size=actual_n_wolves, patience=patience, epsilon=epsilon
-        )
+        optimizer = GWO.OriginalGWO(epoch=epoch, pop_size=actual_n_wolves)
 
         # 设置随机种子
         np.random.seed(seed)
+        term_dict = {"max_early_stop": max_early_stop, "epsilon": epsilon}
 
         # 执行优化
         try:
             if init_positions_array is not None:
                 # 使用初始位置
                 best_agent = optimizer.solve(
-                    problem, starting_solutions=init_positions_array
+                    problem,
+                    starting_solutions=init_positions_array,
+                    termination=term_dict,
                 )
             else:
-                best_agent = optimizer.solve(problem)
+                best_agent = optimizer.solve(problem, termination=term_dict)
         except Exception as e:
             return False, f"GWO优化执行失败: {str(e)}", {}
 
@@ -1098,7 +1101,7 @@ class OptimizationExecutor(BaseNodeExecutor):
         seed = int(self.get_config_value("seed", 42))
         epoch = int(self.get_config_value("epoch", 200))
         n_whales = int(self.get_config_value("n_whales", 30))
-        patience = int(self.get_config_value("patience", 5))
+        max_early_stop = int(self.get_config_value("max_early_stop", 10))
         epsilon = float(self.get_config_value("epsilon", 1e-5))
         integrality = self.get_config_value("integrality", [])
 
@@ -1246,22 +1249,22 @@ class OptimizationExecutor(BaseNodeExecutor):
         }
 
         # 创建WOA优化器
-        optimizer = WOA.OriginalWOA(
-            epoch=epoch, pop_size=actual_n_whales, patience=patience, epsilon=epsilon
-        )
+        optimizer = WOA.OriginalWOA(epoch=epoch, pop_size=actual_n_whales)
 
         # 设置随机种子
         np.random.seed(seed)
-
+        term_dict = {"max_early_stop": max_early_stop, "epsilon": epsilon}
         # 执行优化
         try:
             if init_positions_array is not None:
                 # 使用初始位置
                 best_agent = optimizer.solve(
-                    problem, starting_solutions=init_positions_array
+                    problem,
+                    starting_solutions=init_positions_array,
+                    termination=term_dict,
                 )
             else:
-                best_agent = optimizer.solve(problem)
+                best_agent = optimizer.solve(problem, termination=term_dict)
         except Exception as e:
             return False, f"WOA优化执行失败: {str(e)}", {}
 
@@ -1296,3 +1299,207 @@ class OptimizationExecutor(BaseNodeExecutor):
 
         saved = self.save_outputs(output_data)
         return True, "鲸鱼优化完成", saved
+
+    def _execute_hho(
+        self, input_data: Dict[str, Any]
+    ) -> Tuple[bool, str, Dict[str, Any]]:
+        """使用 mealpy 库实现哈里斯鹰优化（HHO）"""
+
+        try:
+            from mealpy import HHO
+        except Exception:
+            return (
+                False,
+                "未安装 mealpy，请在 backend/requirements.txt 添加 mealpy 并安装",
+                {},
+            )
+
+        objective_expr = self.get_config_value("objective_function")
+        bounds_cfg = self.get_config_value("bounds", [])
+        constraints_cfg = self.get_config_value("constraints", []) or []
+        epoch = int(self.get_config_value("epoch", 100))
+        n_hawks = int(self.get_config_value("n_hawks", 30))
+        max_early_stop = int(self.get_config_value("max_early_stop", 10))
+        epsilon = float(self.get_config_value("epsilon", 1e-6))
+        seed = int(self.get_config_value("seed", 42))
+
+        if not objective_expr:
+            return False, "缺少目标函数配置 objective_function", {}
+        if not bounds_cfg or not isinstance(bounds_cfg, list):
+            return False, "缺少或非法的变量边界配置 bounds", {}
+
+        # 处理变量边界
+        init_pos = input_data.get("init_pos", None)
+        var_names = [str(b.get("column")) for b in bounds_cfg]
+        lower_bounds: List[float] = []
+        upper_bounds: List[float] = []
+        for b in bounds_cfg:
+            lb = b.get("lower")
+            ub = b.get("upper")
+            lb = -1e9 if lb is None else float(lb)
+            ub = 1e9 if ub is None else float(ub)
+            if lb > ub:
+                lb, ub = ub, lb
+            lower_bounds.append(lb)
+            upper_bounds.append(ub)
+
+        model = input_data.get("model")
+        rng = np.random.default_rng(seed)
+
+        def eval_model_outputs(x_vec: List[float]) -> Dict[str, float]:
+            ctx: Dict[str, float] = {}
+            if model is None:
+                return ctx
+            try:
+                if hasattr(model, "predict"):
+                    data = {var_names[i]: x_vec[i] for i in range(len(var_names))}
+                    input_df = pd.DataFrame([data])
+                    y_pred = model.predict(input_df)
+                    if isinstance(y_pred, (list, tuple, np.ndarray)):
+                        arr = np.array(y_pred)
+                        if arr.ndim == 1:
+                            arr = arr.reshape(1, -1)
+                        for k in range(arr.shape[1]):
+                            ctx[f"y{k}"] = float(arr[0, k])
+                return ctx
+            except Exception as e:
+                self.log(f"模型预测失败，忽略模型输出: {e}", level="warning")
+                return ctx
+
+        def build_env(x_vec: List[float]) -> Dict[str, Any]:
+            env: Dict[str, Any] = {
+                "np": np,
+                "min": min,
+                "max": max,
+                "where": np.where,
+                "abs": np.abs,
+                "sqrt": np.sqrt,
+                "exp": np.exp,
+                "log": np.log,
+                "pi": np.pi,
+                "e": np.e,
+                "rng": rng,
+            }
+            env["x"] = x_vec
+            for i, name in enumerate(var_names):
+                env[f"x{i}"] = x_vec[i]
+                env[name] = x_vec[i]
+
+            env.update(eval_model_outputs(x_vec))
+            return env
+
+        def safe_eval(expr: str, env: Dict[str, Any]) -> float:
+            try:
+                return float(eval(expr, {"__builtins__": {}}, env))
+            except Exception as e:
+                raise RuntimeError(f"表达式评估失败: {e}")
+
+        def constraint_penalty(x_vec: List[float]) -> float:
+            if not constraints_cfg:
+                return 0.0
+            pen = 0.0
+            env = build_env(x_vec)
+            for c in constraints_cfg:
+                func = c.get("func")
+                lb = c.get("lb", None)
+                ub = c.get("ub", None)
+                if not func:
+                    continue
+                try:
+                    val = safe_eval(func, env)
+                    if lb is not None:
+                        pen += max(0.0, float(lb) - val)
+                    if ub is not None:
+                        pen += max(0.0, val - float(ub))
+                except Exception:
+                    pen += 1e9
+            return pen
+
+        penalty_weight = 1e6
+
+        def objective_function(solution):
+            """HHO目标函数"""
+            x_vec = solution.tolist()
+            env = build_env(x_vec)
+            try:
+                val = safe_eval(objective_expr, env)
+            except Exception:
+                val = 1e12
+            pen = constraint_penalty(x_vec)
+            return val + penalty_weight * pen
+
+        # 创建问题定义
+        from mealpy import FloatVar
+
+        problem = {
+            "bounds": FloatVar(lb=lower_bounds, ub=upper_bounds),
+            "minmax": "min",
+            "obj_func": objective_function,
+        }
+
+        # 处理初始位置
+        init_positions_array = None
+        actual_n_hawks = n_hawks
+        if isinstance(init_pos, pd.DataFrame) and not init_pos.empty:
+            # 确保初始位置包含所有需要的列
+            missing_cols = set(var_names) - set(init_pos.columns)
+            if missing_cols:
+                return (
+                    False,
+                    f"初始位置缺少列: {missing_cols}",
+                    {},
+                )
+            init_positions_array = init_pos[var_names].to_numpy()
+            actual_n_hawks = len(init_positions_array)
+
+        # 创建HHO优化器
+        optimizer = HHO.OriginalHHO(epoch=epoch, pop_size=actual_n_hawks)
+
+        # 设置随机种子
+        np.random.seed(seed)
+        term_dict = {"max_early_stop": max_early_stop, "epsilon": epsilon}
+        # 执行优化
+        try:
+            if init_positions_array is not None:
+                # 使用初始位置
+                best_agent = optimizer.solve(
+                    problem,
+                    starting_solutions=init_positions_array,
+                    termination=term_dict,
+                )
+            else:
+                best_agent = optimizer.solve(problem, termination=term_dict)
+        except Exception as e:
+            return False, f"HHO优化执行失败: {str(e)}", {}
+
+        # 处理结果
+        best_position = best_agent.solution
+        best_fitness = best_agent.target.fitness
+        best_x = best_position.tolist()
+        best_env = build_env(best_x)
+        try:
+            best_obj = safe_eval(objective_expr, best_env)
+        except Exception:
+            best_obj = float(best_fitness)
+
+        meta = {
+            "success": True,
+            "best_fitness": float(best_fitness),
+            "epochs": epoch,
+            "n_hawks": actual_n_hawks,
+        }
+
+        # 构建结果DataFrame
+        df_row = {name: best_x[i] for i, name in enumerate(var_names)}
+        df = pd.DataFrame([df_row])
+
+        output_data = {
+            "result": df,
+            "columns": [str(c) for c in df.columns],
+            "shape": list(df.shape),
+            "dtypes": {str(col): str(dtype) for col, dtype in df.dtypes.items()},
+            "execution_log": f"HHO完成: best_fitness={meta['best_fitness']:.6f}, epochs={meta['epochs']}, n_hawks={meta['n_hawks']}",
+        }
+
+        saved = self.save_outputs(output_data)
+        return True, "哈里斯鹰优化完成", saved

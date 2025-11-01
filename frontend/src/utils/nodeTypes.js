@@ -1,7 +1,7 @@
 /*
  * @Author: H_x
  * @Date: 2025-09-03 13:14:44
- * @LastEditTime: 2025-11-01 01:32:13
+ * @LastEditTime: 2025-11-01 21:04:51
  * @LastEditors: H_x
  * @Description: 
  * @FilePath: /ai_flow_design/frontend/src/utils/nodeTypes.js
@@ -1204,6 +1204,31 @@ export const DEEP_LEARNING_NODES = [
 // 优化算法节点
 export const OPTIMIZE_NODES = [
   {
+    type: "slsqp",
+    label: "SLSQP优化",
+    icon: "Aim",
+    category: NODE_CATEGORIES.OPTIMIZE,
+    color: "#fa8c16",
+    description: "序列最小二乘规划优化算法",
+    inputs: [{ name: "model", label: "预测模型", type: "model" }, { required: true, name: "x0", label: "初始猜测值", type: "dataframe", tip: "slsqp初始猜测值必连,如果是多行,则优化第一行" }],
+    outputs: [
+      { name: "result", label: "优化结果", type: "dataframe" },
+    ],
+    config: {
+      objective_function: {
+        required: true,
+        type: "objective_function",
+        label: "目标函数",
+      },
+      optimize_columns: { type: "multiselect", label: "优化列名", refresh_button: true, input_param_name: "x0" },
+      bounds: { type: "bounds", label: "变量边界", required: true, input_param_name: "x0" },
+      constraints: { type: "constraints", label: "约束条件" },
+      tol: { type: "number", label: "容差", default: 1e-6, min: 1e-10 },
+      maxiter: { type: "number", label: "最大迭代次数", default: 100 },
+      seed: { type: "number", label: "随机种子", default: 42, min: 0 },
+    },
+  },
+  {
     type: "differential_evolution",
     label: "差分进化",
     icon: "Promotion",
@@ -1266,31 +1291,6 @@ export const OPTIMIZE_NODES = [
     },
   },
   {
-    type: "slsqp",
-    label: "SLSQP优化",
-    icon: "Aim",
-    category: NODE_CATEGORIES.OPTIMIZE,
-    color: "#fa8c16",
-    description: "序列最小二乘规划优化算法",
-    inputs: [{ name: "model", label: "预测模型", type: "model" }, { required: true, name: "x0", label: "初始猜测值", type: "dataframe", tip: "slsqp初始猜测值必连,如果是多行,则优化第一行" }],
-    outputs: [
-      { name: "result", label: "优化结果", type: "dataframe" },
-    ],
-    config: {
-      objective_function: {
-        required: true,
-        type: "objective_function",
-        label: "目标函数",
-      },
-      optimize_columns: { type: "multiselect", label: "优化列名", refresh_button: true, input_param_name: "x0" },
-      bounds: { type: "bounds", label: "变量边界", required: true, input_param_name: "x0" },
-      constraints: { type: "constraints", label: "约束条件" },
-      tol: { type: "number", label: "容差", default: 1e-6, min: 1e-10 },
-      maxiter: { type: "number", label: "最大迭代次数", default: 100 },
-      seed: { type: "number", label: "随机种子", default: 42, min: 0 },
-    },
-  },
-  {
     type: "gwo",
     label: "GWO 灰狼优化",
     icon: "gwo",
@@ -1312,7 +1312,7 @@ export const OPTIMIZE_NODES = [
       constraints: { type: "constraints", label: "约束条件" },
       epoch: { type: "number", label: "最大迭代次数", default: 200, min: 1 },
       n_wolves: { type: "number", label: "狼群数量", default: 30, min: 5, max: 10000, description: "如果传入init_pos,此参数无效会按照init_pos的行数来设置" },
-      patience: { type: "number", label: "耐心次数", default: 5, min: 1, description: "如果优化过程中,连续patience次迭代,目标函数值变化小于epsilon,则认为优化收敛" },
+      max_early_stop: { type: "number", label: "耐心次数", default: 10, min: 1, description: "如果优化过程中,连续max_early_stop次迭代,目标函数值变化小于epsilon,则认为优化收敛" },
       epsilon: { type: "number", label: "容差", default: 1e-5, min: 1e-10, description: "目标函数值变化的容差,如果优化过程中,目标函数值变化小于epsilon,则认为优化收敛" },
       seed: { type: "number", label: "随机种子", default: 42, min: 0, description: "随机种子,用于复现结果" },
       integrality: { type: "multiselect", label: "整数约束列名", refresh_button: true, input_param_name: "init_pos", description: "整数约束列名" },
@@ -1340,7 +1340,35 @@ export const OPTIMIZE_NODES = [
       constraints: { type: "constraints", label: "约束条件" },
       epoch: { type: "number", label: "最大迭代次数", default: 200, min: 1 },
       n_whales: { type: "number", label: "鲸鱼数量", default: 30, min: 5, max: 10000, description: "如果传入init_pos,此参数无效会按照init_pos的行数来设置" },
-      patience: { type: "number", label: "耐心次数", default: 5, min: 1, description: "如果优化过程中,连续patience次迭代,目标函数值变化小于epsilon,则认为优化收敛" },
+      max_early_stop: { type: "number", label: "耐心次数", default: 10, min: 1, description: "如果优化过程中,连续max_early_stop次迭代,目标函数值变化小于epsilon,则认为优化收敛" },
+      epsilon: { type: "number", label: "容差", default: 1e-5, min: 1e-10, description: "目标函数值变化的容差,如果优化过程中,目标函数值变化小于epsilon,则认为优化收敛" },
+      seed: { type: "number", label: "随机种子", default: 42, min: 0, description: "随机种子,用于复现结果" },
+      integrality: { type: "multiselect", label: "整数约束列名", refresh_button: true, input_param_name: "init_pos", description: "整数约束列名" },
+    },
+  },
+  {
+    type: "hho",
+    label: "HHO 哈里斯鹰优化",
+    icon: "hho",
+    category: NODE_CATEGORIES.OPTIMIZE,
+    color: "#fa8c16",
+    description: "哈里斯鹰优化算法",
+    inputs: [{ name: "model", label: "预测模型", type: "model" }, { name: "init_pos", label: "初始种群", type: "dataframe", tip: "初始种群,支持多行,如已连接,n_hawks(鹰群数量)参数失效" }],
+    outputs: [
+      { name: "result", label: "优化结果", type: "dataframe" },
+      { name: "execution_log", label: "执行日志", type: "string" }
+    ],
+    config: {
+      objective_function: {
+        required: true,
+        type: "objective_function",
+        label: "目标函数",
+      },
+      bounds: { type: "bounds", label: "变量边界", required: true, input_param_name: "init_pos" },
+      constraints: { type: "constraints", label: "约束条件" },
+      epoch: { type: "number", label: "最大迭代次数", default: 200, min: 1 },
+      n_hawks: { type: "number", label: "鹰群数量", default: 30, min: 5, max: 10000, description: "如果传入init_pos,此参数无效会按照init_pos的行数来设置" },
+      max_early_stop: { type: "number", label: "耐心次数", default: 10, min: 1, description: "如果优化过程中,连续max_early_stop次迭代,目标函数值变化小于epsilon,则认为优化收敛" },
       epsilon: { type: "number", label: "容差", default: 1e-5, min: 1e-10, description: "目标函数值变化的容差,如果优化过程中,目标函数值变化小于epsilon,则认为优化收敛" },
       seed: { type: "number", label: "随机种子", default: 42, min: 0, description: "随机种子,用于复现结果" },
       integrality: { type: "multiselect", label: "整数约束列名", refresh_button: true, input_param_name: "init_pos", description: "整数约束列名" },
