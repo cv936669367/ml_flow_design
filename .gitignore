@@ -6,9 +6,12 @@ yarn-debug.log*
 yarn-error.log*
 pnpm-debug.log*
 lerna-debug.log*
-
+*.pyc
+__pycache__/
 node_modules
 dist
+frontend/package-lock.json
+
 dist-ssr
 *.local
 
