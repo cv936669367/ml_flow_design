@@ -38,7 +38,9 @@ class Config:
 
     # 文件上传配置
     UPLOAD_FOLDER = os.getenv("UPLOAD_FOLDER", "uploads")
-    MAX_CONTENT_LENGTH = int(os.getenv("MAX_CONTENT_LENGTH", 30 * 1024 * 1024))  # 16MB
+    MAX_CONTENT_LENGTH = int(
+        os.getenv("MAX_CONTENT_LENGTH", 100 * 1024 * 1024)
+    )  # 100MB
     ALLOWED_EXTENSIONS = {"csv", "xlsx", "xls", "json", "txt"}
 
     # 数据存储配置

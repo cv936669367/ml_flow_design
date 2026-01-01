@@ -511,6 +511,20 @@ class DataImportExecutor(BaseNodeExecutor):
         self.log("开始尝试数据库连接...")
         # 构建JAR路径列表
         jar_paths = [main_jar_path]
+
+        # 自动加载项目内预置的 fastjson (用于解决 TDengine 驱动依赖)
+        import os
+
+        project_root = os.path.dirname(
+            os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+        )
+        fastjson_path = os.path.join(
+            project_root, "backend", "lib", "fastjson-1.2.83.jar"
+        )
+        if os.path.exists(fastjson_path):
+            self.log(f"自动加载依赖库: {fastjson_path}")
+            jar_paths.append(fastjson_path)
+
         if tmp_jar_paths and len(tmp_jar_paths) > 1:  # 额外的JAR文件（排除主JAR）
             jar_paths.extend(tmp_jar_paths[1:])
         self.log(f"JAR路径: {jar_paths}")
@@ -522,7 +536,20 @@ class DataImportExecutor(BaseNodeExecutor):
 
         if not jpype.isJVMStarted():
             # 开启自动将 Java String 转换为 Python str，避免后续序列化问题
-            jpype.startJVM(convertStrings=True)
+            # 添加 /usr/local/lib 到 java.library.path 以支持 TDengine 等原生库
+            try:
+                jvm_path = jpype.getDefaultJVMPath()
+            except Exception:
+                jvm_path = None
+
+            # 基础参数
+            jvm_args = ["-Djava.library.path=/usr/local/lib"]
+
+            # 如果能找到JVM路径则显式指定，否则让jpype自动查找
+            if jvm_path:
+                jpype.startJVM(jvm_path, *jvm_args, convertStrings=True)
+            else:
+                jpype.startJVM(*jvm_args, convertStrings=True)
         URL = jpype.JClass("java.net.URL")
         File = jpype.JClass("java.io.File")
         URLClassLoader = jpype.JClass("java.net.URLClassLoader")

@@ -82,7 +82,7 @@ class DataManager:
         if isinstance(data, (dict, list)):
             try:
                 json_str = json.dumps(data, default=str)
-                if len(json_str.encode("utf-8")) > 1024 * 1024 * 30:  # 10MB
+                if len(json_str.encode("utf-8")) > 1024 * 1024 * 100:  # 100MB
                     return True
             except:
                 pass
@@ -580,8 +580,13 @@ class DataManager:
 
             # 首先尝试使用 weights_only=False 加载完整模型
             try:
-                model = torch.jit.load(data_stream)
-                # model = torch.load(data_stream, weights_only=False)
+                # 优先尝试 torch.load 加载完整模型对象
+                data_stream.seek(0)
+                # 强制映射到 CPU，解决跨设备（如 MPS -> CPU）加载问题
+                model = torch.load(
+                    data_stream, map_location=torch.device("cpu"), weights_only=False
+                )
+                # model = torch.jit.load(data_stream)
                 logger.info(f"成功加载 PyTorch 模型: {type(model)}")
 
                 # 检查加载的对象是否为 OrderedDict（状态字典）
