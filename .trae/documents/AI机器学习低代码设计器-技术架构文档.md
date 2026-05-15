@@ -1,4 +1,4 @@
-# 幻想机器学习低代码流程设计器 - 技术架构文档
+# 机器学习低代码流程设计器 - 技术架构文档
 
 ## 1. 架构设计
 
@@ -48,37 +48,37 @@ graph TD
 
 ## 2. 技术描述
 
-* 前端: Vue.js 3 + Element Plus + relation-graph-vue3
+-   前端: Vue.js 3 + Element Plus + relation-graph-vue3
 
-* 后端: Python Flask + Flask-SocketIO + Celery
+-   后端: Python Flask + Flask-SocketIO + Celery
 
-* 数据库: PostgreSQL 14+
+-   数据库: PostgreSQL 14+
 
-* 缓存: Redis 6+ (多数据库分区)
+-   缓存: Redis 6+ (多数据库分区)
 
-* 对象存储: MinIO (存储复杂数据类型)
+-   对象存储: MinIO (存储复杂数据类型)
 
-* WebSocket: Flask-SocketIO
+-   WebSocket: Flask-SocketIO
 
-* 任务队列: Celery + Redis
+-   任务队列: Celery + Redis
 
 ## 3. 路由定义
 
-| 路由                                              | 方法     | 用途              |
-| ----------------------------------------------- | ------ | --------------- |
-| /api/flow-instances                             | GET    | 获取流程实例列表        |
-| /api/flow-instances                             | POST   | 创建新的流程实例        |
-| /api/flow-instances/{id}                        | GET    | 获取指定流程实例详情      |
+| 路由                                            | 方法   | 用途                         |
+| ----------------------------------------------- | ------ | ---------------------------- |
+| /api/flow-instances                             | GET    | 获取流程实例列表             |
+| /api/flow-instances                             | POST   | 创建新的流程实例             |
+| /api/flow-instances/{id}                        | GET    | 获取指定流程实例详情         |
 | /api/flow-instances/{id}                        | PUT    | 更新流程实例(保存节点位置等) |
-| /api/flow-instances/{id}                        | DELETE | 删除流程实例          |
-| /api/flow-instances/{id}/execute                | POST   | 执行整个流程          |
-| /api/flow-instances/{id}/nodes/{nodeId}/execute | POST   | 执行单个节点          |
-| /api/flow-instances/{id}/status                 | GET    | 获取流程执行状态        |
-| /api/flow-instances/{id}/logs                   | GET    | 获取流程执行日志        |
-| /api/flow-instances/{id}/variables              | GET    | 获取流程变量          |
-| /api/flow-instances/{id}/stop                   | POST   | 停止流程执行          |
-| /api/node-types                                 | GET    | 获取可用节点类型        |
-| /api/node-types/{type}/schema                   | GET    | 获取节点参数模式        |
+| /api/flow-instances/{id}                        | DELETE | 删除流程实例                 |
+| /api/flow-instances/{id}/execute                | POST   | 执行整个流程                 |
+| /api/flow-instances/{id}/nodes/{nodeId}/execute | POST   | 执行单个节点                 |
+| /api/flow-instances/{id}/status                 | GET    | 获取流程执行状态             |
+| /api/flow-instances/{id}/logs                   | GET    | 获取流程执行日志             |
+| /api/flow-instances/{id}/variables              | GET    | 获取流程变量                 |
+| /api/flow-instances/{id}/stop                   | POST   | 停止流程执行                 |
+| /api/node-types                                 | GET    | 获取可用节点类型             |
+| /api/node-types/{type}/schema                   | GET    | 获取节点参数模式             |
 
 ## 4. API 定义
 
@@ -92,20 +92,20 @@ POST /api/flow-instances
 
 请求:
 
-| 参数名          | 参数类型   | 是否必需  | 描述     |
-| ------------ | ------ | ----- | ------ |
-| name         | string | true  | 流程实例名称 |
-| description  | string | false | 流程描述   |
-| template\_id | string | false | 基于模板创建 |
+| 参数名      | 参数类型 | 是否必需 | 描述         |
+| ----------- | -------- | -------- | ------------ |
+| name        | string   | true     | 流程实例名称 |
+| description | string   | false    | 流程描述     |
+| template_id | string   | false    | 基于模板创建 |
 
 响应:
 
-| 参数名          | 参数类型   | 描述      |
-| ------------ | ------ | ------- |
-| instance\_id | string | 流程实例 ID |
-| name         | string | 流程实例名称  |
-| status       | string | 流程状态    |
-| created\_at  | string | 创建时间    |
+| 参数名      | 参数类型 | 描述         |
+| ----------- | -------- | ------------ |
+| instance_id | string   | 流程实例 ID  |
+| name        | string   | 流程实例名称 |
+| status      | string   | 流程状态     |
+| created_at  | string   | 创建时间     |
 
 示例:
 
@@ -124,16 +124,16 @@ POST /api/flow-instances/{id}/execute
 
 请求:
 
-| 参数名             | 参数类型    | 是否必需  | 描述          |
-| --------------- | ------- | ----- | ----------- |
-| clear\_previous | boolean | false | 是否清空之前的执行结果 |
+| 参数名         | 参数类型 | 是否必需 | 描述                   |
+| -------------- | -------- | -------- | ---------------------- |
+| clear_previous | boolean  | false    | 是否清空之前的执行结果 |
 
 响应:
 
-| 参数名           | 参数类型   | 描述    |
-| ------------- | ------ | ----- |
-| execution\_id | string | 执行 ID |
-| status        | string | 执行状态  |
+| 参数名       | 参数类型 | 描述     |
+| ------------ | -------- | -------- |
+| execution_id | string   | 执行 ID  |
+| status       | string   | 执行状态 |
 
 **节点执行**
 
@@ -143,19 +143,19 @@ POST /api/flow-instances/{id}/nodes/{nodeId}/execute
 
 请求:
 
-| 参数名              | 参数类型    | 是否必需  | 描述       |
-| ---------------- | ------- | ----- | -------- |
-| parameters       | object  | false | 节点参数覆盖   |
-| validate\_inputs | boolean | false | 是否验证输入约束 |
+| 参数名          | 参数类型 | 是否必需 | 描述             |
+| --------------- | -------- | -------- | ---------------- |
+| parameters      | object   | false    | 节点参数覆盖     |
+| validate_inputs | boolean  | false    | 是否验证输入约束 |
 
 响应:
 
-| 参数名      | 参数类型   | 描述    |
-| -------- | ------ | ----- |
-| node\_id | string | 节点 ID |
-| status   | string | 执行状态  |
-| output   | object | 节点输出  |
-| logs     | array  | 执行日志  |
+| 参数名  | 参数类型 | 描述     |
+| ------- | -------- | -------- |
+| node_id | string   | 节点 ID  |
+| status  | string   | 执行状态 |
+| output  | object   | 节点输出 |
+| logs    | array    | 执行日志 |
 
 ## 5. 服务器架构图
 
@@ -272,7 +272,7 @@ erDiagram
 
 ### 6.2 数据定义语言
 
-**流程实例表 (flow\_instances)**
+**流程实例表 (flow_instances)**
 
 ```sql
 CREATE TABLE flow_instances (
@@ -293,9 +293,9 @@ CREATE INDEX idx_flow_instances_created_at ON flow_instances(created_at DESC);
 CREATE INDEX idx_flow_instances_node_count ON flow_instances(node_count);
 ```
 
-**flow\_data 字段结构说明**
+**flow_data 字段结构说明**
 
-flow\_data 字段采用 JSONB 格式存储，包含完整的流程图数据：
+flow_data 字段采用 JSONB 格式存储，包含完整的流程图数据：
 
 ```json
 {
@@ -386,17 +386,17 @@ flow\_data 字段采用 JSONB 格式存储，包含完整的流程图数据：
 
 **优势：**
 
-* 简化数据库结构，减少表关联查询
+-   简化数据库结构，减少表关联查询
 
-* 提高数据读写性能
+-   提高数据读写性能
 
-* 便于前端直接使用，减少数据转换
+-   便于前端直接使用，减少数据转换
 
-* 支持复杂的嵌套数据结构
+-   支持复杂的嵌套数据结构
 
-* 利用 PostgreSQL 的 JSONB 索引能力
+-   利用 PostgreSQL 的 JSONB 索引能力
 
-**流程执行表 (flow\_executions)**
+**流程执行表 (flow_executions)**
 
 ```sql
 CREATE TABLE flow_executions (
@@ -415,7 +415,7 @@ CREATE INDEX idx_flow_executions_status ON flow_executions(status);
 CREATE INDEX idx_flow_executions_start_time ON flow_executions(start_time DESC);
 ```
 
-**节点执行表 (node\_executions)**
+**节点执行表 (node_executions)**
 
 ```sql
 CREATE TABLE node_executions (
@@ -439,7 +439,7 @@ CREATE INDEX idx_node_executions_status ON node_executions(status);
 CREATE INDEX idx_node_executions_node_type ON node_executions(node_type);
 ```
 
-**节点类型表 (node\_types)**
+**节点类型表 (node_types)**
 
 ```sql
 CREATE TABLE node_types (
@@ -470,13 +470,13 @@ INSERT INTO node_types (name, category, input_schema, output_schema, parameter_s
 
 ### 7.1 数据库分区
 
-* **DB 0**: 任务队列 (Celery)
+-   **DB 0**: 任务队列 (Celery)
 
-* **DB 1**: 任务状态缓存
+-   **DB 1**: 任务状态缓存
 
-* **DB 2**: 流程变量池
+-   **DB 2**: 流程变量池
 
-* **DB 3**: 分布式锁
+-   **DB 3**: 分布式锁
 
 ### 7.2 Redis 键设计
 
@@ -745,49 +745,49 @@ class MinIOStorageService:
 
 **基础类型 (Basic Types)**
 
-* 类型：string, number, boolean, array, object
+-   类型：string, number, boolean, array, object
 
-* 存储位置：Redis
+-   存储位置：Redis
 
-* 存储格式：JSON 序列化
+-   存储格式：JSON 序列化
 
-* 适用场景：配置参数、简单数值、小型数组
+-   适用场景：配置参数、简单数值、小型数组
 
 **DataFrame 类型**
 
-* 类型：pandas.DataFrame
+-   类型：pandas.DataFrame
 
-* 存储位置：MinIO
+-   存储位置：MinIO
 
-* 存储格式：pickle 序列化
+-   存储格式：pickle 序列化
 
-* Redis 存储：引用路径 + 元数据(shape, columns, dtypes)
+-   Redis 存储：引用路径 + 元数据(shape, columns, dtypes)
 
-* 适用场景：数据表、特征矩阵
+-   适用场景：数据表、特征矩阵
 
 **模型类型 (Model Types)**
 
-* 类型：sklearn, tensorflow, pytorch, xgboost 模型
+-   类型：sklearn, tensorflow, pytorch, xgboost 模型
 
-* 存储位置：MinIO
+-   存储位置：MinIO
 
-* 存储格式：模型特定格式(joblib, SavedModel, .pth, .model)
+-   存储格式：模型特定格式(joblib, SavedModel, .pth, .model)
 
-* Redis 存储：引用路径 + 元数据(model\_type, version, metrics)
+-   Redis 存储：引用路径 + 元数据(model_type, version, metrics)
 
-* 适用场景：训练好的机器学习模型
+-   适用场景：训练好的机器学习模型
 
 **NumPy 类型**
 
-* 类型：numpy.ndarray, numpy.matrix
+-   类型：numpy.ndarray, numpy.matrix
 
-* 存储位置：MinIO
+-   存储位置：MinIO
 
-* 存储格式：numpy.save (.npy)
+-   存储格式：numpy.save (.npy)
 
-* Redis 存储：引用路径 + 元数据(shape, dtype, size)
+-   Redis 存储：引用路径 + 元数据(shape, dtype, size)
 
-* 适用场景：大型数值数组、矩阵运算
+-   适用场景：大型数值数组、矩阵运算
 
 ### 10.2 存储决策流程
 
@@ -836,27 +836,27 @@ flowchart TD
 
 **缓存机制**
 
-* 频繁访问的数据保持在内存中
+-   频繁访问的数据保持在内存中
 
-* 使用 LRU 策略管理内存缓存
+-   使用 LRU 策略管理内存缓存
 
-* 大型数据的懒加载
+-   大型数据的懒加载
 
 **并发控制**
 
-* 读写锁保护数据一致性
+-   读写锁保护数据一致性
 
-* 异步存储减少阻塞
+-   异步存储减少阻塞
 
-* 批量操作提高效率
+-   批量操作提高效率
 
 **存储优化**
 
-* 数据压缩减少存储空间
+-   数据压缩减少存储空间
 
-* 增量存储支持版本管理
+-   增量存储支持版本管理
 
-* 自动清理过期数据
+-   自动清理过期数据
 
 ## 11. 参数连接和依赖管理
 
@@ -892,5 +892,5 @@ class DependencyResolver:
         pass
 ```
 
-这个技术架构文档为幻想机器学习低代码流程设计器提供了完整的后端设计方案，涵盖了流程实例管理、节点执行、参数连接、实时通信
-等所有核心功能。
+这个技术架构文档为机器学习低代码流程设计器提供了完整的后端设计方案，涵盖了流程实例管理、节点执行、参数连接、实时通信等所
+有核心功能。

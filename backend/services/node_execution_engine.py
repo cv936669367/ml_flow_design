@@ -20,6 +20,7 @@ from .executors.visualization_executor import VisualizationExecutor
 from .executors.prediction_executor import PredictionExecutor
 from .executors.deep_learning_executor import DeepLearningExecutor
 from .executors.optimization_executor import OptimizationExecutor
+from .executors.saving_executor import SavingExecutor
 
 logger = logging.getLogger(__name__)
 
@@ -95,6 +96,9 @@ class NodeExecutionEngine:
             # 预测类型
             "predict_data": PredictionExecutor,
             "field_transform": PredictionExecutor,
+            # 保存类型
+            "save_model": SavingExecutor,
+            "save_scaler": SavingExecutor,
             # 优化算法
             "differential_evolution": OptimizationExecutor,
             "slsqp": OptimizationExecutor,

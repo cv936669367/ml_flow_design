@@ -20,7 +20,7 @@
               <circle cx="7.5" cy="16.5" r="1.5" fill="currentColor" />
               <circle cx="16.5" cy="16.5" r="1.5" fill="currentColor" />
             </svg>
-            幻想机器学习低代码流程设计器 - SVG图标库
+            机器学习低代码流程设计器 - SVG图标库
           </h1>
           <p class="page-description">
             基于 nodeTypes.js 中所有节点类型生成的专业SVG图标集合，支持搜索、分类和一键复制

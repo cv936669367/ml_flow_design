@@ -4,7 +4,18 @@
  * @Description: SVG图标库 - 基于nodeTypes.js中所有节点类型的SVG图标集合
  * @FilePath: /ai_flow_design/frontend/src/utils/svgIconLibrary.js
  */
-
+const COLORS = {
+  IMPORT: '#10b981',       // 绿色
+  PROCESS: '#3b82f6',      // 蓝色
+  MODEL: '#8b5cf6',        // 紫色
+  DEEP_LEARNING: '#6366f1',// 靛蓝
+  OPTIMIZATION: '#f59e0b', // 橙色
+  VISUALIZATION: '#06b6d4',// 青色
+  PREDICTION: '#ec4899',   // 粉色
+  LOADING: '#64748b',      // 灰色
+  SAVING: '#64748b',       // 灰色
+  EVALUATION: '#8b5cf6'    // 紫色
+};
 // SVG图标库 - 包含所有节点类型的SVG图标
 export const SVG_ICON_LIBRARY = {
   // ==================== 数据导入节点图标 ====================
@@ -12,54 +23,40 @@ export const SVG_ICON_LIBRARY = {
     // CSV导入
     csv_import: `
       <svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
-        <!-- 本子外框 -->
-        <rect x="4" y="3" width="16" height="18" rx="2" stroke="currentColor" stroke-width="2" fill="none"/>
-        <!-- 本子装订线 -->
-        <line x1="4" y1="7" x2="20" y2="7" stroke="currentColor" stroke-width="1" opacity="0.3"/>
-        <!-- 字母C -->
-        <text x="12" y="16" font-family="Arial, sans-serif" font-size="10" font-weight="bold" text-anchor="middle" fill="#1890ff">C</text>
-        <!-- 导入箭头 -->
-        <path d="M8 9l2 2-2 2" stroke="#52c41a" stroke-width="2" fill="none"/>
+        <path d="M14 2H6C4.89543 2 4 2.89543 4 4V20C4 21.1046 4.89543 22 6 22H18C19.1046 22 20 21.1046 20 20V8L14 2Z" stroke="${COLORS.IMPORT}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" fill="${COLORS.IMPORT}" fill-opacity="0.1"/>
+        <path d="M14 2V8H20" stroke="${COLORS.IMPORT}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+        <text x="12" y="17" font-family="Arial, sans-serif" font-size="8" font-weight="bold" text-anchor="middle" fill="${COLORS.IMPORT}">CSV</text>
       </svg>
     `,
 
     // Excel导入
     excel_import: `
       <svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
-        <!-- 本子外框 -->
-        <rect x="4" y="3" width="16" height="18" rx="2" stroke="currentColor" stroke-width="2" fill="none"/>
-        <!-- 本子装订线 -->
-        <line x1="4" y1="7" x2="20" y2="7" stroke="currentColor" stroke-width="1" opacity="0.3"/>
-        <!-- 字母E -->
-        <text x="12" y="16" font-family="Arial, sans-serif" font-size="10" font-weight="bold" text-anchor="middle" fill="#52c41a">E</text>
-        <!-- 导入箭头 -->
-        <path d="M8 9l2 2-2 2" stroke="#fa8c16" stroke-width="2" fill="none"/>
+        <path d="M14 2H6C4.89543 2 4 2.89543 4 4V20C4 21.1046 4.89543 22 6 22H18C19.1046 22 20 21.1046 20 20V8L14 2Z" stroke="${COLORS.IMPORT}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" fill="${COLORS.IMPORT}" fill-opacity="0.1"/>
+        <path d="M14 2V8H20" stroke="${COLORS.IMPORT}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+        <path d="M8 13L16 17" stroke="${COLORS.IMPORT}" stroke-width="2" stroke-linecap="round"/>
+        <path d="M16 13L8 17" stroke="${COLORS.IMPORT}" stroke-width="2" stroke-linecap="round"/>
       </svg>
     `,
 
     // API导入
     api_import: `
       <svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
-        <circle cx="12" cy="12" r="10" stroke="currentColor" stroke-width="2" fill="none"/>
-        <path d="M8 12h8" stroke="currentColor" stroke-width="2"/>
-        <path d="M12 8v8" stroke="currentColor" stroke-width="2"/>
-        <path d="M16 8l-8 8" stroke="currentColor" stroke-width="1.5"/>
-        <path d="M8 8l8 8" stroke="currentColor" stroke-width="1.5"/>
-        <circle cx="12" cy="12" r="3" fill="currentColor" opacity="0.3"/>
-        <path d="M2 12h4" stroke="currentColor" stroke-width="2"/>
-        <path d="M18 12h4" stroke="currentColor" stroke-width="2"/>
+        <circle cx="12" cy="12" r="10" stroke="${COLORS.IMPORT}" stroke-width="2" fill="${COLORS.IMPORT}" fill-opacity="0.1"/>
+        <path d="M8 12H16" stroke="${COLORS.IMPORT}" stroke-width="2" stroke-linecap="round"/>
+        <path d="M12 8V16" stroke="${COLORS.IMPORT}" stroke-width="2" stroke-linecap="round"/>
+        <path d="M15 9L17 12L15 15" stroke="${COLORS.IMPORT}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+        <path d="M9 15L7 12L9 9" stroke="${COLORS.IMPORT}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
       </svg>
     `,
 
     // 数据库导入
     db_import: `
       <svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
-        <ellipse cx="12" cy="5" rx="9" ry="3" stroke="currentColor" stroke-width="2" fill="none"/>
-        <path d="M3 5v14c0 1.66 4.03 3 9 3s9-1.34 9-3V5" stroke="currentColor" stroke-width="2" fill="none"/>
-        <path d="M3 12c0 1.66 4.03 3 9 3s9-1.34 9-3" stroke="currentColor" stroke-width="2"/>
-        <circle cx="8" cy="5" r="1" fill="currentColor"/>
-        <circle cx="12" cy="5" r="1" fill="currentColor"/>
-        <circle cx="16" cy="5" r="1" fill="currentColor"/>
+        <path d="M4 6V12C4 13.657 7.582 15 12 15C16.418 15 20 13.657 20 12V6" stroke="${COLORS.IMPORT}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+        <path d="M4 12V18C4 19.657 7.582 21 12 21C16.418 21 20 19.657 20 18V12" stroke="${COLORS.IMPORT}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+        <ellipse cx="12" cy="6" rx="8" ry="3" stroke="${COLORS.IMPORT}" stroke-width="2" fill="${COLORS.IMPORT}" fill-opacity="0.1"/>
+        <path d="M12 11V18" stroke="${COLORS.IMPORT}" stroke-width="1.5" stroke-dasharray="2 2" opacity="0.6"/>
       </svg>
     `
   },
@@ -980,59 +977,34 @@ export const SVG_ICON_LIBRARY = {
     // BP神经网络
     bp_neural_network: `
       <svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
-        <!-- 输入层 -->
-        <circle cx="5" cy="10" r="1.8" stroke="#40a9ff" stroke-width="2" fill="#40a9ff" opacity="0.6"/>
-        <circle cx="5" cy="14" r="1.8" stroke="#40a9ff" stroke-width="2" fill="#40a9ff" opacity="0.6"/>
+        <circle cx="6" cy="6" r="2" fill="${COLORS.DEEP_LEARNING}" fill-opacity="0.4"/>
+        <circle cx="6" cy="12" r="2" fill="${COLORS.DEEP_LEARNING}" fill-opacity="0.4"/>
+        <circle cx="6" cy="18" r="2" fill="${COLORS.DEEP_LEARNING}" fill-opacity="0.4"/>
         
-        <!-- 隐藏层 -->
-        <circle cx="12" cy="8" r="1.8" stroke="#73d13d" stroke-width="2" fill="#73d13d" opacity="0.6"/>
-        <circle cx="12" cy="12" r="1.8" stroke="#73d13d" stroke-width="2" fill="#73d13d" opacity="0.6"/>
-        <circle cx="12" cy="16" r="1.8" stroke="#73d13d" stroke-width="2" fill="#73d13d" opacity="0.6"/>
+        <circle cx="12" cy="9" r="2" fill="${COLORS.DEEP_LEARNING}" fill-opacity="0.7"/>
+        <circle cx="12" cy="15" r="2" fill="${COLORS.DEEP_LEARNING}" fill-opacity="0.7"/>
         
-        <!-- 输出层 -->
-        <circle cx="19" cy="12" r="1.8" stroke="#ffb347" stroke-width="2" fill="#ffb347" opacity="0.6"/>
+        <circle cx="18" cy="12" r="2" fill="${COLORS.DEEP_LEARNING}"/>
         
-        <!-- 连接线 -->
-        <g stroke="#9254de" stroke-width="1.8" opacity="0.8">
-          <!-- 输入层到隐藏层 -->
-          <line x1="6.8" y1="10" x2="10.2" y2="8"/>
-          <line x1="6.8" y1="10" x2="10.2" y2="12"/>
-          <line x1="6.8" y1="14" x2="10.2" y2="12"/>
-          <line x1="6.8" y1="14" x2="10.2" y2="16"/>
-          
-          <!-- 隐藏层到输出层 -->
-          <line x1="13.8" y1="8" x2="17.2" y2="12"/>
-          <line x1="13.8" y1="12" x2="17.2" y2="12"/>
-          <line x1="13.8" y1="16" x2="17.2" y2="12"/>
-        </g>
+        <path d="M8 6L10 9" stroke="${COLORS.DEEP_LEARNING}" stroke-width="1" opacity="0.5"/>
+        <path d="M8 12L10 9" stroke="${COLORS.DEEP_LEARNING}" stroke-width="1" opacity="0.5"/>
+        <path d="M8 12L10 15" stroke="${COLORS.DEEP_LEARNING}" stroke-width="1" opacity="0.5"/>
+        <path d="M8 18L10 15" stroke="${COLORS.DEEP_LEARNING}" stroke-width="1" opacity="0.5"/>
         
-        <!-- BP标识 -->
-        <text x="12" y="23" text-anchor="middle" font-size="7" font-weight="bold" fill="#9254de">BP</text>
+        <path d="M14 9L16 12" stroke="${COLORS.DEEP_LEARNING}" stroke-width="1" opacity="0.5"/>
+        <path d="M14 15L16 12" stroke="${COLORS.DEEP_LEARNING}" stroke-width="1" opacity="0.5"/>
       </svg>
     `,
 
     // LSTM神经网络
     lstm_neural_network: `
       <svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
-        <!-- 主要单元框 -->
-        <!-- 内部记忆单元（细胞状态） -->
-        <rect x="9" y="10" width="6" height="4" rx="1" stroke="#ffffff" stroke-width="2" fill="#40a9ff" opacity="0.8"/>
-        <text x="12" y="13" text-anchor="middle" font-size="7" font-weight="bold" fill="#ffffff">C</text>
-        
-        <!-- 输入箭头 -->
-        <path d="M4 12h4" stroke="#40a9ff" stroke-width="2.5"/>
-        <path d="M6 10l2 2-2 2" stroke="#40a9ff" stroke-width="2" fill="none"/>
-        
-        <!-- 输出箭头 -->
-        <path d="M16 12h4" stroke="#40a9ff" stroke-width="2.5"/>
-        <path d="M18 10l2 2-2 2" stroke="#40a9ff" stroke-width="2" fill="none"/>
-        
-        <!-- 循环箭头（简化的弧线） -->
-        <path d="M12 8 Q12 5 16 5 Q19 5 19 8" stroke="#9254de" stroke-width="2.5" fill="none"/>
-        <path d="M17 6l2 2-2 2" stroke="#9254de" stroke-width="2" fill="none"/>
-        
-        <!-- LSTM标识 -->
-        <text x="12" y="22" text-anchor="middle" font-size="7" font-weight="bold" fill="#9254de">LSTM</text>
+        <rect x="4" y="6" width="16" height="12" rx="2" stroke="${COLORS.DEEP_LEARNING}" stroke-width="2" fill="${COLORS.DEEP_LEARNING}" fill-opacity="0.1"/>
+        <circle cx="8" cy="12" r="1.5" stroke="${COLORS.DEEP_LEARNING}" stroke-width="1.5"/>
+        <circle cx="12" cy="12" r="1.5" fill="${COLORS.DEEP_LEARNING}"/>
+        <path d="M16 10L18 12L16 14" stroke="${COLORS.DEEP_LEARNING}" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+        <path d="M6 12H10" stroke="${COLORS.DEEP_LEARNING}" stroke-width="1.5"/>
+        <path d="M11 9C11 9 13 6 16 6" stroke="${COLORS.DEEP_LEARNING}" stroke-width="1.5" stroke-dasharray="2 2"/>
       </svg>
     `
   },
@@ -1042,45 +1014,59 @@ export const SVG_ICON_LIBRARY = {
     // 加载模型
     load_model: `
       <svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
-        <rect x="4" y="4" width="16" height="16" rx="2" stroke="currentColor" stroke-width="2" fill="none"/>
-        <path d="M9 12l2 2 4-4" stroke="#52c41a" stroke-width="2"/>
-        <path d="M12 2l-2 4h4l-2-4z" fill="#1890ff"/>
-        <circle cx="12" cy="12" r="6" stroke="#1890ff" stroke-width="1" fill="none" opacity="0.3"/>
-        <text x="12" y="22" text-anchor="middle" font-size="8" fill="currentColor">MODEL</text>
+        <path d="M5 15V19C5 20.1046 5.89543 21 7 21H17C18.1046 21 19 20.1046 19 19V15" stroke="${COLORS.LOADING}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+        <path d="M12 3V15" stroke="${COLORS.LOADING}" stroke-width="2" stroke-linecap="round"/>
+        <path d="M8 11L12 15L16 11" stroke="${COLORS.LOADING}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+        <rect x="14" y="4" width="6" height="6" rx="1" fill="${COLORS.MODEL}" stroke="white" stroke-width="1.5"/>
       </svg>
     `,
 
     // 加载数据
     load_data: `
       <svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
-        <rect x="4" y="6" width="16" height="12" rx="2" stroke="currentColor" stroke-width="2" fill="none"/>
-        <path d="M4 10h16" stroke="currentColor" stroke-width="2"/>
-        <path d="M8 10v8" stroke="currentColor" stroke-width="1"/>
-        <path d="M12 10v8" stroke="currentColor" stroke-width="1"/>
-        <path d="M16 10v8" stroke="currentColor" stroke-width="1"/>
-        <path d="M12 2l-2 4h4l-2-4z" fill="#52c41a"/>
-        <circle cx="6" cy="8" r="1" fill="#52c41a"/>
-        <circle cx="10" cy="8" r="1" fill="#52c41a"/>
-        <circle cx="14" cy="8" r="1" fill="#52c41a"/>
-        <circle cx="18" cy="8" r="1" fill="#52c41a"/>
+        <path d="M4 6C4 4.89543 4.89543 4 6 4H18C19.1046 4 20 4.89543 20 6V18C20 19.1046 19.1046 20 18 20H6C4.89543 20 4 19.1046 4 18V6Z" stroke="${COLORS.IMPORT}" stroke-width="2" fill="${COLORS.IMPORT}" fill-opacity="0.1"/>
+        <path d="M4 10H20" stroke="${COLORS.IMPORT}" stroke-width="1.5" opacity="0.5"/>
+        <path d="M10 4V20" stroke="${COLORS.IMPORT}" stroke-width="1.5" opacity="0.5"/>
+        <circle cx="15" cy="15" r="5" fill="white" stroke="${COLORS.LOADING}" stroke-width="1.5"/>
+        <path d="M15 12V16" stroke="${COLORS.LOADING}" stroke-width="1.5" stroke-linecap="round"/>
+        <path d="M13.5 14.5L15 16L16.5 14.5" stroke="${COLORS.LOADING}" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
       </svg>
     `,
 
     // 加载标准化器
     load_scaler: `
       <svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
-        <rect x="4" y="4" width="16" height="16" rx="2" stroke="currentColor" stroke-width="2" fill="none"/>
-        <path d="M8 8l8 8" stroke="#1890ff" stroke-width="2"/>
-        <path d="M8 16l8-8" stroke="#1890ff" stroke-width="2"/>
-        <circle cx="12" cy="12" r="2" fill="#1890ff" opacity="0.3"/>
-        <path d="M12 2l-2 4h4l-2-4z" fill="#fa8c16"/>
-        <text x="12" y="22" text-anchor="middle" font-size="8" fill="currentColor">SCALER</text>
+        <path d="M5 15V19C5 20.1046 5.89543 21 7 21H17C18.1046 21 19 20.1046 19 19V15" stroke="${COLORS.LOADING}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+        <path d="M12 3V15" stroke="${COLORS.LOADING}" stroke-width="2" stroke-linecap="round"/>
+        <path d="M8 11L12 15L16 11" stroke="${COLORS.LOADING}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+        <circle cx="17" cy="6" r="3" fill="${COLORS.PROCESS}" stroke="white" stroke-width="1.5"/>
+        <path d="M16 7L18 5" stroke="white" stroke-width="1" stroke-linecap="round"/>
       </svg>
     `
   },
 
   // ==================== 保存节点图标 ====================
   SAVING: {
+    // 保存模型
+    save_model: `
+      <svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <path d="M5 15V19C5 20.1046 5.89543 21 7 21H17C18.1046 21 19 20.1046 19 19V15" stroke="${COLORS.SAVING}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+        <path d="M12 16V4" stroke="${COLORS.SAVING}" stroke-width="2" stroke-linecap="round"/>
+        <path d="M8 8L12 4L16 8" stroke="${COLORS.SAVING}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+        <rect x="14" y="14" width="6" height="6" rx="1" fill="${COLORS.MODEL}" stroke="white" stroke-width="1.5"/>
+      </svg>
+    `,
+
+    // 保存标准化器
+    save_scaler: `
+      <svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <path d="M5 15V19C5 20.1046 5.89543 21 7 21H17C18.1046 21 19 20.1046 19 19V15" stroke="${COLORS.SAVING}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+        <path d="M12 16V4" stroke="${COLORS.SAVING}" stroke-width="2" stroke-linecap="round"/>
+        <path d="M8 8L12 4L16 8" stroke="${COLORS.SAVING}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+        <circle cx="17" cy="17" r="3" fill="${COLORS.PROCESS}" stroke="white" stroke-width="1.5"/>
+        <path d="M16 18L18 16" stroke="white" stroke-width="1" stroke-linecap="round"/>
+      </svg>
+    `,
     // 保存数据分析
     save_data_analysis: `
       <svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
@@ -1125,20 +1111,6 @@ export const SVG_ICON_LIBRARY = {
       </svg>
     `,
 
-    // 保存数据线
-    save_data_line: `
-      <svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
-        <rect x="4" y="2" width="16" height="20" rx="2" stroke="currentColor" stroke-width="2" fill="none"/>
-        <path d="M6 16l2-4 2 2 2-6 2 4 2-2" stroke="#1890ff" stroke-width="2" fill="none"/>
-        <circle cx="6" cy="16" r="1" fill="#1890ff"/>
-        <circle cx="8" cy="12" r="1" fill="#1890ff"/>
-        <circle cx="10" cy="14" r="1" fill="#1890ff"/>
-        <circle cx="12" cy="8" r="1" fill="#1890ff"/>
-        <circle cx="14" cy="12" r="1" fill="#1890ff"/>
-        <circle cx="16" cy="10" r="1" fill="#1890ff"/>
-        <path d="M14 18l2 2 4-4" stroke="#52c41a" stroke-width="2"/>
-      </svg>
-    `
   },
 
   // ==================== 评估节点图标 ====================
@@ -1244,10 +1216,12 @@ export const NODE_TYPE_TO_SVG_ICON = {
   "load_scaler": SVG_ICON_LIBRARY.LOADING.load_scaler,
 
   // 保存
+  "save_model": SVG_ICON_LIBRARY.SAVING.save_model,
+  "save_scaler": SVG_ICON_LIBRARY.SAVING.save_scaler,
   "save_data_analysis": SVG_ICON_LIBRARY.SAVING.save_data_analysis,
   "save_grid": SVG_ICON_LIBRARY.SAVING.save_grid,
   "save_text": SVG_ICON_LIBRARY.SAVING.save_text,
-  "save_data_line": SVG_ICON_LIBRARY.SAVING.save_data_line,
+  // "save_data_line": SVG_ICON_LIBRARY.SAVING.save_data_line,
 
   // 评估
   "model_evaluation": SVG_ICON_LIBRARY.EVALUATION.model_evaluation,

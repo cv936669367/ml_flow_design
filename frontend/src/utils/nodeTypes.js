@@ -1,7 +1,7 @@
 /*
  * @Author: H_x
  * @Date: 2025-09-03 13:14:44
- * @LastEditTime: 2025-11-01 21:04:51
+ * @LastEditTime: 2026-01-02 00:39:05
  * @LastEditors: H_x
  * @Description: 
  * @FilePath: /ai_flow_design/frontend/src/utils/nodeTypes.js
@@ -1906,40 +1906,35 @@ export const SAVING_NODES = [
     color: "#722ed1",
     description: "将训练好的机器学习模型保存到文件",
     inputs: [{ name: "model", label: "训练模型", type: "model" }],
-    outputs: [{ name: "file_path", label: "保存路径", type: "string" }],
+    outputs: [],
     config: {
-      save_path: {
+      model_code: {
         type: "string",
-        label: "保存路径",
+        label: "模型编码",
         required: true,
-        placeholder: "./models/my_model.pkl",
-        description: "模型文件的保存路径"
+        placeholder: "xxx_lstm",
+        description: "模型的编码名称，如:xxx_lstm"
       },
-      file_format: {
-        type: "select",
-        label: "文件格式",
-        options: [
-          { label: "Pickle (.pkl)", value: "pkl" },
-          { label: "Joblib (.joblib)", value: "joblib" },
-          { label: "HDF5 (.h5)", value: "h5" },
-          { label: "PyTorch (.pt)", value: "pt" },
-          { label: "PyTorch (.pth)", value: "pth" }
-        ],
-        default: "pkl",
-        description: "选择模型保存的文件格式"
+      model_name: {
+        type: "string",
+        label: "模型名称",
+        required: true,
+        placeholder: "my_model",
+        description: "模型文件的名称如:xxx_lstm"
       },
-      compress: {
+      model_version: {
+        type: "string",
+        label: "模型版本",
+        required: true,
+        placeholder: "1.0.0",
+        description: "模型文件的版本号，如:1.0.0"
+      },
+      is_cover: {
         type: "boolean",
-        label: "压缩文件",
+        label: "是否覆盖",
         default: false,
-        description: "是否压缩保存的模型文件"
+        description: "如果目标文件已存在，是否覆盖它"
       },
-      metadata: {
-        type: "textarea",
-        label: "元数据",
-        placeholder: '{"version": "1.0", "description": "模型描述"}',
-        description: "JSON格式的模型元数据信息"
-      }
     },
   },
   {
@@ -1950,37 +1945,35 @@ export const SAVING_NODES = [
     color: "#722ed1",
     description: "将数据标准化器保存到文件",
     inputs: [{ name: "scaler", label: "标准化器", type: "scaler" }],
-    outputs: [{ name: "file_path", label: "保存路径", type: "string" }],
+    outputs: [],
     config: {
-      save_path: {
+      scaler_code: {
         type: "string",
-        label: "保存路径",
+        label: "标准化器编码",
         required: true,
-        placeholder: "./scalers/my_scaler.pkl",
-        description: "标准化器文件的保存路径"
+        placeholder: "xxx_scaler",
+        description: "标准化器的编码名称，如:xxx_x/y_scaler"
       },
-      file_format: {
-        type: "select",
-        label: "文件格式",
-        options: [
-          { label: "Pickle (.pkl)", value: "pkl" },
-          { label: "Joblib (.joblib)", value: "joblib" }
-        ],
-        default: "pkl",
-        description: "选择标准化器保存的文件格式"
+      scaler_name: {
+        type: "string",
+        label: "标准化器名称",
+        required: true,
+        placeholder: "my_scaler",
+        description: "标准化器文件的名称如:xxx_x/y_scaler"
       },
-      include_feature_names: {
+      scaler_version: {
+        type: "string",
+        label: "标准化器版本",
+        required: true,
+        placeholder: "1.0.0",
+        description: "标准化器文件的版本号，如:1.0.0"
+      },
+      is_cover: {
         type: "boolean",
-        label: "包含特征名称",
-        default: true,
-        description: "是否保存特征列名称信息"
+        label: "是否覆盖",
+        default: false,
+        description: "如果目标文件已存在，是否覆盖它"
       },
-      metadata: {
-        type: "textarea",
-        label: "元数据",
-        placeholder: '{"scaler_type": "StandardScaler", "feature_count": 10}',
-        description: "JSON格式的标准化器元数据信息"
-      }
     },
   },
 ];

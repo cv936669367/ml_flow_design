@@ -1,7 +1,7 @@
 {
   "name": "ai-flow-designer",
   "version": "1.0.0",
-  "description": "幻想机器学习低代码流程设计器前端",
+  "description": "机器学习低代码流程设计器前端",
   "scripts": {
     "dev": "vite --port 3000",
     "build": "vite build",

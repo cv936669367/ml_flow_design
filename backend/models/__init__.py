@@ -34,6 +34,7 @@ from .node_config_info import NodeConfigInfo
 from .flow_instances import FlowInstance
 from .flow_executions import FlowExecution
 from .node_executions import NodeExecution
+from .product_artifacts import ProductArtifact
 
 __all__ = [
     "db",
@@ -43,4 +44,5 @@ __all__ = [
     "FlowInstance",
     "FlowExecution",
     "NodeExecution",
+    "ProductArtifact",
 ]

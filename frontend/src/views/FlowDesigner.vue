@@ -12,7 +12,7 @@
             <circle cx="7.5" cy="16.5" r="1.5" fill="currentColor" />
             <circle cx="16.5" cy="16.5" r="1.5" fill="currentColor" />
           </svg>
-          幻想机器学习低代码流程设计器
+          机器学习低代码流程设计器
         </h1>
       </div>
       <div class="toolbar-center">

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-幻想机器学习低代码流程设计器 - 主应用文件
+机器学习低代码流程设计器 - 主应用文件
 
 整合Flask应用、WebSocket、数据库、Redis等组件
 """
@@ -368,7 +368,7 @@ if __name__ == "__main__":
     # 初始化数据库
     init_database(app)
 
-    logger.info(f"启动幻想机器学习低代码流程设计器后端服务...")
+    logger.info(f"启动机器学习低代码流程设计器后端服务...")
     logger.info(f"访问地址: http://localhost:{port}")
     # 启动应用
     if socketio:
