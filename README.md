@@ -1,78 +1,139 @@
-<!--
- * @Author: H_x
- * @Date: 2025-08-18 16:27:29
- * @LastEditTime: 2025-09-19 19:54:36
- * @LastEditors: H_x
- * @Description:
- * @FilePath: /ai_flow_design/README.md
--->
+# AI Flow Design
 
-# AI 机器学习低代码设计器
+[中文 README](README.zh-CN.md)
 
-一个基于 Vue3 + relation-graph 前端和 Flask 后端的 AI 机器学习流程可视化设计器。
+AI Flow Design is a visual, low-code workflow builder for machine learning pipelines. It lets you compose data import, preprocessing, training, evaluation, visualization, and optimization steps as a directed graph, then execute the flow and inspect artifacts/results.
 
-## 功能特性
+## Screenshots
 
-### 节点类型
+- Flow designer canvas\
+  ![Flow Designer Canvas](docs/images/flow-designer-canvas.png)
+- Node configuration panel\
+  ![Node Configuration Panel](docs/images/node-config-panel.png)
+- Execution logs & outputs\
+  ![Execution Outputs](docs/images/execution-outputs.png)
+- MinIO artifacts (models/scalers)\
+  ![MinIO Artifacts](docs/images/minio-artifacts.png)
 
--   **数据导入**: CSV、Excel、API、数据库导入
--   **数据处理**: 数据补全、数据清洗、训练测试分割
--   **机器学习模型**: PCA、PLS、决策树、随机森林、SARIMA
--   **优化算法**: 差分进化、SLSQP
--   **数据展示**: 表格、图表可视化
+## Features
 
-### 技术栈
+- Visual flow designer (drag & drop, connect nodes, configure parameters)
+- Rich node library
+  - Data import: CSV / Excel / API / Database
+  - Data processing: cleaning, completion, split, normalization, feature engineering
+  - Machine learning: PCA, PLS, Decision Tree, Random Forest, SARIMA, XGBoost, LightGBM
+  - Deep learning: BP, LSTM
+  - Evaluation & visualization: metrics, confusion matrix, tables, charts
+  - Optimization: differential evolution, SLSQP, PSO, etc.
+- Execution engine with unified node executors (factory routing)
+- Large-object persistence backed by MinIO (DataFrame / model / scaler / numpy, etc.)
+- Workflow execution tracking and node logs (PostgreSQL + Redis)
 
--   前端: Vue3 + Pinia + relation-graph + Element Plus
--   后端: Flask + pandas + scikit-learn + scipy
+## Tech Stack
 
-## 项目结构
+- Frontend: Vue 3, Vite, Pinia, Element Plus, relation-graph
+- Backend: Flask, Flask-SocketIO, SQLAlchemy, Flask-Migrate, pandas, scikit-learn, scipy
+- Infrastructure: PostgreSQL, Redis, MinIO
+
+## Repository Structure
 
 ```
 ai_flow_design/
-├── frontend/          # Vue3前端应用
-├── backend/           # Flask后端API
+├── frontend/          # Vue 3 app (designer UI)
+├── backend/           # Flask API + execution engine
+├── docs/              # Documentation assets (screenshots, etc.)
 └── README.md
 ```
 
-## 快速开始
+## Quick Start
 
-### 安装依赖
+### Prerequisites
+
+- Node.js >= 18 (recommended: latest LTS)
+- Python >= 3.9
+- PostgreSQL
+- Redis
+- MinIO (S3 compatible)
+
+### Backend
+
+1. Create environment file
+
+Copy [backend/.env.example](file:///Users/linzhiyuan/Documents/AI/ai_flow_design/backend/.env.example) to `backend/.env` and update values.
+
+The backend loads `backend/.env` automatically (via `python-dotenv`) when present.
+
+Key variables:
+
+- PostgreSQL: `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, `DB_PASSWORD`
+- Redis: `REDIS_HOST`, `REDIS_PORT`, `REDIS_PASSWORD`
+- MinIO: `MINIO_ENDPOINT`, `MINIO_ACCESS_KEY`, `MINIO_SECRET_KEY`, `MINIO_SECURE`
+
+1. Install dependencies & run
 
 ```bash
-# 后端依赖
 cd backend
 pip install -r requirements.txt
-
-# 前端依赖
-cd frontend
-npm install
+python app.py --port 5001
 ```
 
-### 启动服务
+1. (Optional) Database migrations
 
 ```bash
-# 启动后端服务 (端口5000)
 cd backend
-python run.py
+python manage.py db upgrade
+```
 
-# 启动前端服务 (端口3000)
+### Frontend
+
+1. Create environment file
+
+Copy [frontend/.env.example](file:///Users/linzhiyuan/Documents/AI/ai_flow_design/frontend/.env.example) to `frontend/.env` and update values.
+
+1. Install dependencies & run
+
+```bash
 cd frontend
+npm install
 npm run dev
 ```
 
-## 使用说明
+The dev server runs on `http://localhost:3000` and proxies:
 
-1. 从左侧节点面板拖拽节点到画布
-2. 连接节点形成数据处理流程
-3. 配置每个节点的参数
-4. 执行整个流程并查看结果
+- `/api` -> `VITE_API_BASE_URL`
+- `/minio` -> `VITE_API_MINIO_URL`
 
-## 示例流程
+## Usage
 
-1. **CSV 导入** → 输出 pandas DataFrame
-2. **数据补全** → 处理缺失值
-3. **随机森林** → 训练模型并配置参数
-4. **保存模型** → 持久化训练好的模型
-5. **差分进化优化** → 使用保存的模型进行优化
-6. **图表展示** → 可视化优化结果
+1. Drag nodes from the left panel onto the canvas
+2. Connect nodes to define the data flow
+3. Configure node parameters in the right panel
+4. Run the flow and inspect node outputs / artifacts / charts
+
+## Development Notes
+
+### How Node Execution Works
+
+- Frontend nodes are defined in `frontend/src/utils/nodeTypes.js`
+- Backend routes node execution requests to executors via a factory mapping in `backend/services/node_execution_engine.py`
+- Large objects (DataFrame / model / scaler / numpy arrays) are persisted to MinIO using `backend/services/executors/data_manager.py`
+
+### Adding a New Node Type
+
+1. Add node definition in `frontend/src/utils/nodeTypes.js` (label, inputs/outputs, config schema)
+2. Implement executor logic under `backend/services/executors/`
+3. Register node type mapping in `backend/services/node_execution_engine.py`
+
+## Model & Scaler Artifacts
+
+Training outputs (models/scalers) and large intermediate data are stored in MinIO; metadata is stored in PostgreSQL.
+
+## Troubleshooting
+
+- If MinIO returns `InvalidBucketName`, ensure the bucket name contains only lowercase letters, numbers and `-`.
+- If the UI cannot call backend APIs, check `frontend/.env` and the Vite proxy settings in `frontend/vite.config.js`.
+- If migrations fail, confirm PostgreSQL connection settings in `backend/.env` and rerun `python manage.py db upgrade`.
+
+## License
+
+Apache-2.0. See [LICENSE](file:///Users/linzhiyuan/Documents/AI/ai_flow_design/LICENSE).
